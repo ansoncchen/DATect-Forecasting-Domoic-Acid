@@ -83,19 +83,29 @@ class TestForecastingPipeline:
         importance = result["feature_importance"]
         assert importance and sum(importance.values()) == pytest.approx(1.0)
 
-    def test_importance_reported_when_features_have_no_history(self):
-        """The 30-day OAD columns start in 2012; earlier forecasts still name what they used."""
-        def importance(date):
-            return self.engine.generate_single_forecast(
-                data_path=str(self.parquet_path), forecast_date=date, site="Newport",
-                task="regression", model_type="ensemble",
-            )["feature_importance"]
+    def test_forecast_uses_only_inputs_that_can_be_kept_current(self):
+        """Every input is past DA or the calendar, whatever else the dataset holds."""
+        used = self.engine.generate_single_forecast(
+            data_path=str(self.parquet_path), forecast_date="2018-06-11", site="Newport",
+            task="regression", model_type="ensemble",
+        )["feature_importance"]
+        calendar = {"sin_day_of_year", "cos_day_of_year", "month"}
+        past_da = ("last_observed_da_raw", "weeks_since_last_spike", "raw_obs_roll_", "da_raw_prev_obs_")
+        assert calendar < set(used)
+        assert [name for name in set(used) - calendar if not name.startswith(past_da)] == []
 
-        early, late = importance("2010-06-07"), importance("2018-06-11")
-        assert sum(early.values()) == pytest.approx(1.0)
-        missing = set(late) - set(early)
-        assert missing and all("30day" in name for name in missing)
-        assert set(early) < set(late)
+    def test_importance_named_when_a_feature_has_no_values(self, monkeypatch):
+        """The transformer drops an all-empty feature; the others keep their own names."""
+        frame = self.engine._load_feature_frame().copy()
+        frame["raw_obs_roll_std_12"] = np.nan
+        monkeypatch.setattr(self.engine, "_feature_frame_cache", frame)
+        result = self.engine.generate_single_forecast(
+            data_path=str(self.parquet_path), forecast_date="2018-06-11", site="Newport",
+            task="regression", model_type="ensemble",
+        )
+        importance = result["feature_importance"]
+        assert "raw_obs_roll_std_12" not in importance and "raw_obs_roll_max_12" in importance
+        assert sum(importance.values()) == pytest.approx(1.0)
 
     def test_leak_stops_the_run(self, monkeypatch):
         """A failed leak check must raise, not quietly drop the forecast."""

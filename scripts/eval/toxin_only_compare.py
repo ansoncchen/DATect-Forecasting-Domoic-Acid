@@ -1,6 +1,8 @@
 """Score the declared toxin-only comparison (docs/FORECAST_EXPERIMENTS.md §3d).
 
-    python scripts/eval/toxin_only_compare.py <candidate F parquet>
+    python scripts/eval/toxin_only_compare.py <candidate F parquet> <candidate A parquet>
+
+A is the served model of the time: results/chronological/ at commit 8c046755.
 """
 import sys
 
@@ -14,7 +16,6 @@ ensure_repo_root()
 import config  # noqa: E402
 from forecasting.metrics import exceeds  # noqa: E402
 
-SERVED = "results/chronological/chronological_regression_ensemble_20030101_20240101.parquet"
 KEY = ["site", "date"]
 THR = config.SPIKE_THRESHOLD
 
@@ -37,7 +38,7 @@ def alert_counts(d: pd.DataFrame) -> dict:
 
 
 def main() -> None:
-    a, f = load(SERVED), load(sys.argv[1])
+    a, f = load(sys.argv[2]), load(sys.argv[1])
     same = len(a) == len(f) and (a[KEY].values == f[KEY].values).all()
     if not (same and np.allclose(a["actual_da"], f["actual_da"])):
         raise SystemExit(f"row sets differ: {len(a)} and {len(f)}")

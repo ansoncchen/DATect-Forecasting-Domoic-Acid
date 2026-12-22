@@ -32,6 +32,12 @@ $PY scripts/eval/chronological_eval.py --window 2019-01-01:2022-01-01
 step "chronological holdout window"
 $PY scripts/eval/chronological_eval.py --window 2022-01-01:2024-01-01
 
+step "chronological, all years (the error band's history)"
+$PY scripts/eval/chronological_eval.py --window 2003-01-01:2024-01-01
+
+step "error band"
+$PY scripts/eval/conformal_band_eval.py
+
 for seed in 42 43 44 45 46; do
     step "multi-seed $seed"
     $PY scripts/eval/multi_seed_baseline.py --seed "$seed" --out-dir golden_multi_seed

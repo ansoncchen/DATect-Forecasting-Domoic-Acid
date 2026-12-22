@@ -27,9 +27,9 @@ describe('record sentences', () => {
 })
 
 describe('rangeAtRisesText', () => {
-  it('states how often the range held at sudden rises, as counts', () => {
+  it('states how often the range held at sudden rises, as all-sites counts', () => {
     expect(rangeAtRisesText({ band: { onsetsInside: 11 }, onsets: { n: 27 } })).toBe(
-      'The likely range describes typical weeks, not jumps: it held at 11 of 27 sudden rises. The rise alert is there for those.')
+      'The likely range describes typical weeks, not jumps: across all sites it held at 11 of 27 sudden rises. The rise alert is there for those.')
   })
 })
 
@@ -56,7 +56,7 @@ describe('bandVsAlertText', () => {
 
 describe('score sentences', () => {
   it('captions the score as a score, not a chance', () => {
-    expect(scoreCaption(20)).toBe('classifier score for a jump to ≥ 20 µg/g next week. Not a calibrated chance.')
+    expect(scoreCaption(20)).toBe('classifier score for 20 µg/g or more next week. Not a calibrated chance.')
   })
   it('lists the cutoffs from config, leaving out levels with none', () => {
     const levels = [

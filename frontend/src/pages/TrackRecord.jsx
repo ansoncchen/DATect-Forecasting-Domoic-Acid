@@ -150,7 +150,9 @@ function TrackRecordPage({ config }) {
                     note={scope.alarms.n > scope.alarms.followed ? `${scope.alarms.falseNearMiss} of the false alarms came close (10–20 µg/g)` : null}
                   />
                 </dl>
-                {scope.onsets.n > 0 && <p className="mt-4 text-sm text-gray-700 max-w-3xl">{rangeAtRisesText(scope)}</p>}
+                {data.overall.onsets.n > 0 && (
+                  <p className="mt-4 text-sm text-gray-700 max-w-3xl">{rangeAtRisesText(data.overall)}</p>
+                )}
                 <p className="mt-2 text-xs text-gray-500">{jumpDefinition(config.spikeThreshold)}</p>
                 <More summary="Show statistics" className="mt-3">
                   <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-3 text-sm">

@@ -2,6 +2,8 @@
 
 DATect deploys as one container: the FastAPI backend serves the API and the built React app from the same origin, with the precomputed store baked into the image. It runs on Render's free tier (no billing account).
 
+**Live:** https://datect.onrender.com since 2026-11-12, now with the store built at `edf64987` (deployed 2026-11-17 by the publish workflow). The earlier Cloud Run services are not running (billing was disabled when last checked, 2026-11-05) and the Vercel projects were deleted.
+
 ```
 Hyak (Spark)                     GitHub                                     Render (free)
 datect_spark/store.sbatch  ──→   prerelease store-<commit>/store.tar.gz ──→  web service from

@@ -100,7 +100,7 @@ python run_datect.py
 | `sbatch datect_spark/store.sbatch` | Build the precomputed store on Spark (Hyak only) |
 | `python scripts/data/rebuild_final_output.py --recompute measurements` | Rebuild `da`/`pn` columns of the dataset offline after a change to the raw CSVs or their parsing |
 | `python scripts/data/export_oad_features.py <checkpoint>` then `rebuild_final_output.py --recompute oad` | Switch or refresh the OAD input and features |
-| `python dataset-creation.py` | Full dataset rebuild from source (re-downloads every satellite and climate series from NOAA ERDDAP; slow and often fails). Use the offline rebuild above for anything else |
+| `python scripts/data/dataset_creation.py` | Full dataset rebuild from source (re-downloads every satellite and climate series from NOAA ERDDAP; slow and often fails). Use the offline rebuild above for anything else |
 | `bash scripts/eval/golden_baseline.sh <git-ref>` | Re-run every evaluation behind a reported number (Hyak) |
 | `sbatch datect_spark/retune.sbatch` | Propose weights for the retired per-site configuration (Spark, Hyak); the served model does not use them |
 | `gh workflow run publish-image.yml -f store_tag=store-<commit>` | Build, check and publish the production image that Render runs (`render.yaml`) |
@@ -119,7 +119,6 @@ Further `DATECT_*` variables for experiments (feature drops, per-site overrides,
 ```
 DATect-Forecasting-Domoic-Acid/
 ├── run_datect.py                   # Local launcher (API + dashboard + browser)
-├── dataset-creation.py             # Full dataset build from source downloads
 ├── config.py                       # Sites, data sources, structural constants
 ├── config/
 │   └── tuned_hyperparameters.json  # All tuned values + provenance
@@ -144,7 +143,7 @@ DATect-Forecasting-Domoic-Acid/
 │   └── processed/                  # final_output.parquet, oad_scores.parquet, oad_cloud_fractions.parquet
 ├── scripts/
 │   ├── eval/                       # Evaluation, ablation, golden baseline
-│   └── data/                       # Offline dataset rebuild, OAD feature export
+│   └── data/                       # Offline dataset rebuild, full build from downloads, OAD feature export
 ├── results/                        # Committed outputs behind reported numbers
 │                                   # (chronological, multi_seed, paper_metrics, final_verification,
 │                                   #  ablation, tuning_provenance)
@@ -159,7 +158,7 @@ DATect-Forecasting-Domoic-Acid/
 └── CITATION.cff
 ```
 
-`dataset-creation.py` caches satellite data in `data/intermediate/` (not committed).
+`scripts/data/dataset_creation.py` caches satellite data in `data/intermediate/` (not committed).
 
 ## Using the Dashboard
 
@@ -235,7 +234,7 @@ Every job checks its output against the existing pipeline exactly. Measurements,
 | [docs/CORRECTED_NUMBERS.md](docs/CORRECTED_NUMBERS.md) | All reported numbers and their history |
 | [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md) | Reproducing the paper's claims; evaluation and tuning script index |
 | [docs/PIPELINE_DEEP_DIVE.md](docs/PIPELINE_DEEP_DIVE.md) | Forecast pipeline, temporal safeguards, API flow |
-| [docs/DATA_PIPELINE_DETAILED.md](docs/DATA_PIPELINE_DETAILED.md) | `dataset-creation.py` |
+| [docs/DATA_PIPELINE_DETAILED.md](docs/DATA_PIPELINE_DETAILED.md) | `scripts/data/dataset_creation.py` |
 | [docs/OAD_INTEGRATION_RESULTS.md](docs/OAD_INTEGRATION_RESULTS.md) | How OAD features enter DATect and what was learned |
 | [docs/HYAK_SETUP.md](docs/HYAK_SETUP.md) | Hyak (UW Klone) cluster workflow |
 | [datect_spark/RESULTS.md](datect_spark/RESULTS.md) | Spark, Delta Lake and MLflow on Hyak: re-tune, MODIS lake, forecast serving; parity, sizes, timings |

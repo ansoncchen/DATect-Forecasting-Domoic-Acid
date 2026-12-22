@@ -30,7 +30,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 
 1. **Never re-download ERDDAP data.** MODIS satellite chunks, PDO, ONI and BEUTI all come
    from NOAA ERDDAP, which is too unreliable to re-fetch, and there is no local satellite
-   cache, so `dataset-creation.py` end-to-end would re-download everything. Treat the
+   cache, so `scripts/data/dataset_creation.py` end-to-end would re-download everything. Treat the
    environmental columns in `data/processed/final_output.parquet` as frozen and use
    `scripts/data/rebuild_final_output.py` for anything derived from local files.
 2. **Heavy compute runs on Hyak** (the precomputed store's Spark build, retrospective/multi-seed/
@@ -98,7 +98,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 - **`final_output.parquet`:** lowercase `date`/`site` columns; `date` is a `"MM/DD/YYYY"`
   string (`pd.to_datetime` before joins, `.dt.strftime("%m/%d/%Y")` before writing); 33
   columns including 16 OAD features.
-- **Adding a column in `dataset-creation.py`:** the `final_core_cols` list in `main()` is an
+- **Adding a column in `scripts/data/dataset_creation.py`:** the `final_core_cols` list in `main()` is an
   allow-list; a new column is silently dropped unless added there (or appended like the
   `sat_*` / OAD columns).
 - **The decay fill cascades:** each filled week seeds the next gap, so `*_MAX_GAP_WEEKS` does
@@ -214,7 +214,7 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 | `forecasting/raw_model_factory.py`, `classification_adapter.py` | XGB/RF/Ridge builders; threshold categories and the binary spike classifier |
 | `backend/api.py` | FastAPI: forecasts, track record, history, visualizations, `/api/metrics/summary` |
 | `frontend/` | React + Vite dashboard (trimmed Plotly bundle in `src/utils/Plot.js`) |
-| `dataset-creation.py` | Full dataset build (downloads; see hard rule 1) |
+| `scripts/data/dataset_creation.py` | Full dataset build (downloads; see hard rule 1) |
 | `scripts/eval/`, `scripts/data/` | Evaluation, offline data tools (tuning: `datect_spark/retune.py`) |
 | `datect_spark/` | Spark 4 + Delta + MLflow on Hyak: weight tuner, MODIS -> Delta lake (makes `oad_cloud_fractions.parquet`), the precomputed store (`RESULTS.md`) |
 | `backend/precomputed.py` | The precomputed store: loads its Delta tables with deltalake (no JVM) for the API |

@@ -38,7 +38,7 @@ data/processed/oad_cloud_fractions.parquet          (tracked; exported from the 
                                                      datect_spark/modis_lake.py export,
                                                      independent of the checkpoint)
    └─ forecasting/oad_features.py: add_oad_features()
-        called by dataset-creation.py and scripts/data/rebuild_final_output.py --recompute oad
+        called by scripts/data/dataset_creation.py and scripts/data/rebuild_final_output.py --recompute oad
         → 16 oad_* columns in data/processed/final_output.parquet
 ```
 

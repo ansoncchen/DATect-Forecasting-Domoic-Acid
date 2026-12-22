@@ -10,12 +10,14 @@ Downloads and processes:
 
 Combines into unified weekly time series with temporal safeguards.
 Configuration in config.py. Typically takes 30-60 minutes.
+Run from the repo root: python scripts/data/dataset_creation.py
 """
 
 import pandas as pd
 import numpy as np
 import json
 import os
+import sys
 import requests
 import tempfile
 import xarray as xr
@@ -23,9 +25,11 @@ from datetime import datetime
 from tqdm import tqdm
 import warnings
 import shutil
-import config
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import config
 from forecasting.measurements import parse_da_values, parse_dates, parse_pn_values
 from forecasting.oad_features import add_oad_features, OAD_FEATURES_ALL
 

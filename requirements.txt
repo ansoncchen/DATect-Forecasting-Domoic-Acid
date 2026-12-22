@@ -26,7 +26,7 @@ scipy>=1.12.0         # Spectral analysis
 SALib>=1.4.7          # Sobol sensitivity analysis
 tqdm>=4.66.0
 
-# Data pipeline (dataset-creation.py)
+# Data pipeline (scripts/data/dataset_creation.py)
 xarray>=2024.1.0
 netcdf4>=1.6.0
 numba>=0.59.0         # Optional JIT for BEUTI interpolation

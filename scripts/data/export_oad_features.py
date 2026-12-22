@@ -4,7 +4,7 @@
 The OAD subproject (oad/) writes per-checkpoint regional anomaly scores to
 oad/outputs/scores/<checkpoint>.parquet (generated on Hyak, not tracked). DATect
 reads a single tracked copy, data/processed/oad_scores.parquet, which
-dataset-creation.py / rebuild_final_output.py turn into the oad_* features.
+dataset_creation.py / rebuild_final_output.py turn into the oad_* features.
 This script selects the checkpoint, validates the schema and writes that copy.
 
 The companion cloud-fraction input, data/processed/oad_cloud_fractions.parquet,

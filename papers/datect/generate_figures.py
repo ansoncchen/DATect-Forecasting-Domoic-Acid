@@ -316,7 +316,7 @@ def generate_fig3_architecture():
         s.edge('usgs', 'wdoh', style='invis')
 
     # ═══ Row 2: Data Pipeline ═══
-    dot.node('pipeline', 'Data Pipeline  (dataset-creation.py)\n'
+    dot.node('pipeline', 'Data Pipeline  (dataset_creation.py)\n'
              'Feature engineering, gap-filling, lag computation',
              fillcolor=C_PROC, fontsize='10')
 

@@ -9,8 +9,6 @@ Reads from:
     results/paper_metrics/table2_per_site.csv          (Figure 2; same run as Table 2)
     results/spike_metrics_seed123/spike_metrics_by_model.csv  (Figure 4; same run as Table 5)
     results/multi_seed/baseline_seed42_predictions.parquet  (seed 42 development sample)
-    store/spectral, store/correlation (precomputed store, Delta tables synced from Hyak;
-                                       DATECT_PRECOMPUTED_DIR overrides store/)
     config.py                          (site coordinates)
 
 Outputs to:
@@ -22,8 +20,6 @@ Outputs to:
     papers/datect/figures/fig4_waterfall_timeseries.png
     papers/datect/figures/fig5_feature_importance.png
     papers/datect/figures/fig6_feature_heatmap.png
-    papers/datect/figures/fig7_correlation_heatmap.png
-    papers/datect/figures/fig8_spectral_density.png
 """
 
 import sys
@@ -64,7 +60,6 @@ plt.rcParams.update({
 OUTDIR = os.path.join(os.path.dirname(__file__), 'figures')
 os.makedirs(OUTDIR, exist_ok=True)
 
-STORE_DIR = os.environ.get('DATECT_PRECOMPUTED_DIR', os.path.join(REPO_ROOT, 'store'))
 SEED42_PARQUET = os.path.join(REPO_ROOT, 'results', 'multi_seed', 'baseline_seed42_predictions.parquet')
 RESULTS_DIR = os.path.join(REPO_ROOT, 'results')
 
@@ -127,16 +122,6 @@ def load_xgboost_parquet():
     (each point's XGBoost fit does not depend on the model reported), so the
     ensemble run's column serves."""
     return pd.read_parquet(SEED42_PARQUET)
-
-
-def load_store_chart(table, site):
-    """A chart's Plotly JSON from the precomputed store (read as stored: the paper
-    figures use whatever store is synced, whatever its config hash)."""
-    from deltalake import DeltaTable
-
-    df = DeltaTable(os.path.join(STORE_DIR, table)).to_pandas()
-    row = df[df['site'] == site].iloc[0]
-    return json.loads(row['plots_json' if table == 'spectral' else 'plot_json'])
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -316,7 +301,7 @@ def generate_fig3_architecture():
         s.edge('usgs', 'wdoh', style='invis')
 
     # ═══ Row 2: Data Pipeline ═══
-    dot.node('pipeline', 'Data Pipeline  (dataset-creation.py)\n'
+    dot.node('pipeline', 'Data Pipeline  (dataset_creation.py)\n'
              'Feature engineering, gap-filling, lag computation',
              fillcolor=C_PROC, fontsize='10')
 
@@ -687,124 +672,6 @@ def generate_fig6_feature_heatmap():
 
 
 # ═════════════════════════════════════════════════════════════════════════════
-#  FIGURE 7: Correlation Heatmap (Twin Harbors)
-# ═════════════════════════════════════════════════════════════════════════════
-
-def generate_fig7_correlation():
-    """Feature correlation heatmap for Twin Harbors, converted from the store's Plotly JSON."""
-    from matplotlib.colors import LinearSegmentedColormap
-
-    plotly_data = load_store_chart('correlation', 'Twin Harbors')
-
-    z = np.array(plotly_data['data'][0]['z'])
-    x_labels = plotly_data['data'][0]['x']
-    y_labels = plotly_data['data'][0]['y']
-
-    # Clean labels
-    clean = lambda s: s.replace('_', ' ').replace('da raw ', 'DA ') if isinstance(s, str) else str(s)
-    x_clean = [clean(l) for l in x_labels]
-    y_clean = [clean(l) for l in y_labels]
-
-    # Custom colormap matching frontend: red (negative) → white (zero) → blue (positive)
-    frontend_colors = [
-        (0.0,  (178/255, 24/255, 43/255)),   # -1.0: dark red
-        (0.25, (239/255, 138/255, 98/255)),   # -0.5: light red
-        (0.5,  (1.0, 1.0, 1.0)),             #  0.0: white
-        (0.75, (103/255, 169/255, 207/255)),  # +0.5: light blue
-        (1.0,  (33/255, 102/255, 172/255)),   # +1.0: dark blue
-    ]
-    cmap = LinearSegmentedColormap.from_list('frontend_rdbu', frontend_colors)
-
-    fig, ax = plt.subplots(figsize=(8, 7))
-
-    # Full matrix (no triangular mask) — matching frontend display
-    # Build annotation array with conditional font colors
-    annot_colors = np.where(np.abs(z) > 0.7, 'white', 'black')
-
-    sns.heatmap(z, xticklabels=x_clean, yticklabels=y_clean,
-                cmap=cmap, center=0, vmin=-1, vmax=1,
-                linewidths=0.3, linecolor='white', ax=ax,
-                cbar_kws={'label': 'Pearson Correlation (r)', 'shrink': 0.8,
-                          'ticks': [-1, -0.5, 0, 0.5, 1]},
-                annot=True, fmt='.2f', annot_kws={'size': 5.5})
-
-    # Apply conditional font colors (white text on dark cells)
-    for i, text_row in enumerate(ax.texts):
-        row_idx = i // z.shape[1]
-        col_idx = i % z.shape[1]
-        text_row.set_color(annot_colors[row_idx, col_idx])
-
-    ax.set_title('Feature Correlation Matrix — Twin Harbors')
-    ax.tick_params(axis='x', rotation=45, labelsize=6)
-    ax.tick_params(axis='y', rotation=0, labelsize=6)
-
-    fig.tight_layout()
-    outpath = os.path.join(OUTDIR, 'fig7_correlation_heatmap.png')
-    fig.savefig(outpath)
-    plt.close(fig)
-    print(f"  Saved: {outpath}")
-
-
-# ═════════════════════════════════════════════════════════════════════════════
-#  FIGURE 8: Power Spectral Density
-# ═════════════════════════════════════════════════════════════════════════════
-
-def generate_fig8_spectral():
-    """Power spectral density plot from the store's Plotly data."""
-    plots = load_store_chart('spectral', 'all_sites')
-
-    # The first plot in the list is typically the PSD
-    psd_plot = plots[0]
-
-    fig, ax = plt.subplots(figsize=(6, 4))
-
-    colors = ['#2874a6', '#c0392b', '#27ae60', '#8e44ad', '#e67e22']
-    for i, trace in enumerate(psd_plot['data']):
-        x = trace.get('x', [])
-        y = trace.get('y', [])
-        name = trace.get('name', f'Trace {i}')
-        color = colors[i % len(colors)]
-        mode = trace.get('mode', 'lines')
-
-        if 'lines' in mode:
-            ax.plot(x, y, label=name, color=color, linewidth=1.2, alpha=0.8)
-        if 'markers' in mode:
-            ax.scatter(x, y, label=name, color=color, s=10, alpha=0.8)
-
-    # Check if the plot uses log scale
-    layout = psd_plot.get('layout', {})
-    xaxis = layout.get('xaxis', {})
-    yaxis = layout.get('yaxis', {})
-
-    if xaxis.get('type') == 'log':
-        ax.set_xscale('log')
-    if yaxis.get('type') == 'log':
-        ax.set_yscale('log')
-
-    # Handle both string and dict title formats from Plotly JSON
-    def get_title(obj, key, default=''):
-        val = obj.get(key, default)
-        if isinstance(val, dict):
-            return val.get('text', default)
-        return val if isinstance(val, str) else default
-
-    ax.set_xlabel(get_title(xaxis, 'title', 'Frequency'))
-    ax.set_ylabel(get_title(yaxis, 'title', 'Power Spectral Density'))
-    ax.set_title(get_title(layout, 'title', 'Power Spectral Density — All Sites'))
-
-    ax.legend(fontsize=7, framealpha=0.9, edgecolor='#cccccc')
-    ax.spines['top'].set_visible(False)
-    ax.spines['right'].set_visible(False)
-    ax.grid(True, alpha=0.3, linewidth=0.5)
-
-    fig.tight_layout()
-    outpath = os.path.join(OUTDIR, 'fig8_spectral_density.png')
-    fig.savefig(outpath)
-    plt.close(fig)
-    print(f"  Saved: {outpath}")
-
-
-# ═════════════════════════════════════════════════════════════════════════════
 #  FIGURE 4: Waterfall Time Series (DA across all sites)
 # ═════════════════════════════════════════════════════════════════════════════
 
@@ -886,7 +753,6 @@ def main():
     print("DATect Paper Figure Generation")
     print("=" * 50)
     print(f"Output directory: {OUTDIR}")
-    print(f"Store directory:  {STORE_DIR}")
     print()
 
     generators = [
@@ -898,8 +764,6 @@ def main():
         ("Appendix Figure: Waterfall Time Series", generate_fig4_waterfall),
         ("Figure 5: Feature Importance (Top 15)", generate_fig5_feature_importance),
         ("Figure 6: Feature Importance Heatmap", generate_fig6_feature_heatmap),
-        ("Figure 7: Correlation Heatmap (Twin Harbors)", generate_fig7_correlation),
-        ("Figure 8: Power Spectral Density", generate_fig8_spectral),
     ]
 
     for name, func in generators:

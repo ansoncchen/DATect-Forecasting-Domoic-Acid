@@ -382,7 +382,7 @@ in both windows. Raw outputs: `/gscratch/scrubbed/ac283/experiments/raw/` (Hyak)
   on top of no clip, bias correction is −0.024 (validation) and +0.004 (2015–2018), and a
   20% persistence blend is −0.009. They compensate for the clip and are not worth porting
   once it is relaxed. This matches the parent's Spark re-tune (commit `e76647bd`,
-  `results/tuning_provenance/retune_spark/`): 7 of 10 sites chose no quantile clip, and
+  outputs at tag `pre-cleanup-2026-12`): 7 of 10 sites chose no quantile clip, and
   after that per-site weights could not be told apart from one shared rule.
 - **Structural changes are ties for R²:** the per-site feature subsets, monotone
   constraints, recency weights, hyperparameter nudges, OAD, ONI, discharge, PN, satellite
@@ -663,8 +663,9 @@ decision.
 - The random forest's forecasts *with* the per-beach feature lists and hyperparameters,
   from the committed all-years run.
 
-**Validation result and pick** (Hyak job 43274247 at `fa8160d2`, 19.6 min; outputs in
-`results/one_algorithm/`; scored by `scripts/eval/one_algorithm_compare.py ... validation`).
+**Validation result and pick** (Hyak job 43274247 at `fa8160d2`, 19.6 min; summary in
+`results/one_algorithm/`; scored by `scripts/eval/one_algorithm_compare.py ... validation`,
+which is with its input rows at tag `model-choice-evidence`, `59bb0597`).
 Committed before the holdout was read.
 
 | | 2015–2018 R² / MAE | 2019–2021 R² / MAE | 2019–2021 alert: onsets caught, quiet weeks alarmed |

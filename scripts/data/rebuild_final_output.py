@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Rebuild data/processed/final_output.parquet offline, without downloading anything.
 
-dataset-creation.py rebuilds everything from scratch, which re-downloads every
+dataset_creation.py rebuilds everything from scratch, which re-downloads every
 MODIS satellite chunk and the PDO / ONI / BEUTI series from NOAA ERDDAP (slow
 and unreliable). This script keeps every environmental column of the existing
 parquet exactly as it is (climate indices, streamflow, BEUTI, the 7 satellite
 columns) and recomputes only the columns derived from files in this repo, with
-the same functions dataset-creation.py uses:
+the same functions dataset_creation.py uses:
 
   da, pn   weekly toxin and Pseudo-nitzschia from data/raw/{da,pn}-input
            (process_da / process_pn, then compile_da_pn's biological decay fill)
@@ -25,7 +25,6 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import sys
 from pathlib import Path
@@ -37,13 +36,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_dataset_creation():
-    """Import dataset-creation.py (hyphenated, so via importlib) without running main()."""
+    """Import dataset_creation.py, next to this script, without running main()."""
     os.chdir(ROOT)
     sys.path.insert(0, str(ROOT))
-    spec = importlib.util.spec_from_file_location("dataset_creation", ROOT / "dataset-creation.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    import dataset_creation
+    return dataset_creation
 
 
 def rebuild(module, existing: pd.DataFrame, recompute: str) -> pd.DataFrame:

@@ -60,19 +60,13 @@ Run from `OAD_ROOT` (the sbatch files live in its `hyak/` directory):
 ```bash
 cd /gscratch/stf/ac283/oad_current
 
-# End to end: download → cube → train (2D + 3D sweeps) → infer → evaluate
-sbatch hyak/full_pipeline.sbatch
-sbatch --export=ALL,SKIP_DOWNLOAD=1 hyak/full_pipeline.sbatch          # data already present
-sbatch --export=ALL,START=2003-01-01,END=2010-12-31 hyak/full_pipeline.sbatch
-
-# Or in pieces:
 sbatch hyak/download.sbatch                                  # 1. ERDDAP download, then cube build
                                                              #    (SKIP_CUBE=1 for parallel per-channel jobs)
 sbatch --dependency=afterok:<id> hyak/verify_files.sbatch    #    gate: every channel complete
 sbatch hyak/build_cube.sbatch                                # 2. standalone data/cube.zarr build
 sbatch --export=ALL,MODE=temporal_sweep hyak/train.sbatch    # 3. training (MODE: see below)
 sbatch --export=ALL,MASK_RATIO=0.70 hyak/mae_train.sbatch    #    or masked-AE training at one ratio
-sbatch hyak/infer.sbatch                                     # 4. scores for all methods
+sbatch hyak/infer.sbatch                                     # 4. scores for all methods, then evaluation
 sbatch hyak/sanity_checks.sbatch                             # 5. cloud confound + multi-step lead sweep
 ```
 
@@ -103,13 +97,12 @@ chunks; training reads the full array into RAM on a node with ≥ 64 GB.
 ## Local dev (code only)
 
 Needs an environment with the parent `requirements.txt` and `oad/requirements.txt`
-(the project's `.venv` has no torch or zarr). Run from `oad/`; outputs go to
+(the project's `.venv` has no torch or zarr) and a cube at `data/cube.zarr`. Run from `oad/`; outputs go to
 `oad/models/` and `oad/outputs/`.
 
 ```bash
-python scripts/make_synthetic_cube.py --out data/cube_synth.zarr --n-times 120
-python scripts/03_train_ae.py --cube data/cube_synth.zarr --latent 32 --epochs 5 --debug
-python scripts/04_run_inference.py --cube data/cube_synth.zarr --all-ae --baselines-only --baselines-3d
+python scripts/03_train_ae.py --latent 32 --epochs 5 --debug
+python scripts/04_run_inference.py --all-ae --baselines-only --baselines-3d
 python scripts/05_evaluate.py
 python scripts/06_summarize_results.py
 ```
@@ -127,13 +120,12 @@ oad/
 ├── config.py                       # hyperparameters, paths, channels
 ├── requirements.txt                # torch, zarr, shapely, matplotlib, dask
 ├── hyak/
-│   ├── full_pipeline.sbatch        # download → cube → train → infer → evaluate
 │   ├── download.sbatch             # ERDDAP download
 │   ├── verify_files.sbatch         # gate: each channel covers enough months
 │   ├── build_cube.sbatch           # standalone cube build
 │   ├── train.sbatch                # training (MODE override)
 │   ├── mae_train.sbatch            # masked-AE training (2D + 3D) at one MASK_RATIO
-│   ├── infer.sbatch                # inference for all methods
+│   ├── infer.sbatch                # inference for all methods, then evaluation
 │   └── sanity_checks.sbatch        # cloud confound + multi-step forecastability
 ├── src/
 │   ├── regions.py                  # 5 region polygons (Overall + 4 subregions)
@@ -154,13 +146,11 @@ oad/
 │   ├── 06_summarize_results.py     # numeric summary
 │   ├── 07_cloud_confound.py        # corr(score, valid-pixel fraction)
 │   ├── 08_multistep_forecast.py    # forecastability at lead ∈ {1, 7, 14, 28, 56} days
-│   ├── plot_annual_cycle.py        # score annual cycle stacked by year
 │   ├── make_paper_figures_mae070.py  # regenerates the mae070 paper figures
-│   ├── make_poster_assets.py       # poster schematics
-│   └── make_synthetic_cube.py      # synthetic cube for unit testing
+│   └── make_poster_assets.py       # study-region map (fig1 of both papers) and schematics
 ├── data/                           # (not tracked) raw NetCDFs + cube.zarr
 ├── models/                         # (not tracked) AE checkpoints
-└── outputs/                        # scores + figures (not tracked); poster_assets/ is tracked
+└── outputs/                        # scores + figures (not tracked); only poster_assets/map_cache/ is tracked
 ```
 
 ## Agent / workspace notes
@@ -234,6 +224,5 @@ See "SANITY-CHECK CAVEATS" in `RESULTS.md`.
 | `build_cube.sbatch` | ckpt | Standalone cube build; `CUBE_ARGS` passes flags to `02_build_cube.py`. |
 | `train.sbatch` | gpu-2080ti | Training. `MODE` ∈ {snapshot, temporal, snapshot_sweep, temporal_sweep, snapshot_ablate, temporal_ablate, smoke}. |
 | `mae_train.sbatch` | ckpt (rtx6k) | **Phase C MAE training only.** Trains 2D + 3D at the given `MASK_RATIO`. Chain several with `--dependency=afterany:PREV`. |
-| `infer.sbatch` | gpu-2080ti | Inference. `FLAGS=` overrides the default `--all-ae --baselines-only --baselines-3d`. |
-| `full_pipeline.sbatch` | gpu-2080ti | End to end (download → cube → train → infer → eval). |
+| `infer.sbatch` | gpu-2080ti | Inference, then `05_evaluate.py` and `06_summarize_results.py`. `FLAGS=` overrides the default `--all-ae --baselines-only --baselines-3d`. |
 | `sanity_checks.sbatch` | ckpt | `07_cloud_confound.py` + `08_multistep_forecast.py`. |

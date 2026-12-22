@@ -143,6 +143,61 @@ def test_prediction_clip_q_in_valid_range():
 
 
 # --------------------------------------------------------------------------
+# Grid-search winners: the JSON and the runtime dict must match this snapshot
+# --------------------------------------------------------------------------
+
+# Expected per-site grid-winner configs as of the 2026-05-23 leak-free CV.
+# These came directly from results/tuning_provenance/grid_search_results/*_summary.json
+# and were promoted to config/tuned_hyperparameters.json in commit cdc2a32c.
+# If a future grid search produces different winners, update both this
+# fixture AND the JSON in the same commit.
+# The clip quantiles the search chose were later removed (null everywhere):
+# they were quantiles of mostly gap-filled targets and cost R² in every window.
+EXPECTED_GRID_WINNERS = {
+    "Cannon Beach":  {"ensemble_weights": (0.00, 1.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Clatsop Beach": {"ensemble_weights": (1.00, 0.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Coos Bay":      {"ensemble_weights": (0.00, 1.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Copalis":       {"ensemble_weights": (1.00, 0.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Gold Beach":    {"ensemble_weights": (1.00, 0.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Kalaloch":      {"ensemble_weights": (0.00, 1.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Long Beach":    {"ensemble_weights": (1.00, 0.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Newport":       {"ensemble_weights": (1.00, 0.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Quinault":      {"ensemble_weights": (1.00, 0.00, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+    "Twin Harbors":  {"ensemble_weights": (0.25, 0.75, 0.00), "prediction_clip_q": None, "prediction_clip_max": None},
+}
+
+
+def test_grid_winners_match_loaded_json():
+    """JSON must contain the snapshot of grid-winner overrides."""
+    from forecasting.tuned_config import get_per_site
+    sites = get_per_site()
+    for site, expected in EXPECTED_GRID_WINNERS.items():
+        actual = sites[site]
+        for key, exp_val in expected.items():
+            act_val = actual[key]
+            assert act_val == exp_val, (
+                f"{site}.{key}: expected {exp_val}, got {act_val}. "
+                "If grid search has been re-run, update EXPECTED_GRID_WINNERS in this test."
+            )
+
+
+def test_grid_winners_apply_to_runtime_dict(fresh_import):
+    """per_site_models.SITE_SPECIFIC_CONFIGS must reflect the JSON winners."""
+    # Re-import from the JSON to bypass any cached state
+    fresh_import(lambda name: "per_site_models" in name or "tuned_config" in name)
+    from forecasting.per_site_models import SITE_SPECIFIC_CONFIGS
+    for site, expected in EXPECTED_GRID_WINNERS.items():
+        cfg = SITE_SPECIFIC_CONFIGS[site]
+        for key, exp_val in expected.items():
+            act_val = cfg[key]
+            assert act_val == exp_val, (
+                f"Runtime {site}.{key}: expected {exp_val}, got {act_val}. "
+                "Likely cause: per_site_models.py was hand-edited and drifted "
+                "from config/tuned_hyperparameters.json."
+            )
+
+
+# --------------------------------------------------------------------------
 # Cache + reproducibility
 # --------------------------------------------------------------------------
 

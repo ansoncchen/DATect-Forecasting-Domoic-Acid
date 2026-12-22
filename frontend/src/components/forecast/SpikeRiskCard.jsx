@@ -50,7 +50,6 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
   // A level's record describes weeks the classifier scored, so it does not stand behind a week it did not.
   const record = levelName && score != null ? holdout?.overall.levels[levelName] : null
   const recent = (recentMeasurements ?? []).slice(-5)
-  const placeholders = config.levels.filter((l) => l.placeholder)
 
   return (
     <Panel className="p-5">
@@ -73,8 +72,8 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
         <More summary="How this alert works" className="mt-4 pt-3 border-t border-gray-200">
           <div className="space-y-3 text-sm">
             <p className="text-gray-700">
-              The alert has three levels. It moves up from Quiet when a separate model, trained only to spot sudden
-              rises, gives a high score, or when the forecast itself reaches {config.regressionAlert} µg/g.
+              The alert has three levels. It moves up from Quiet when a separate model, trained to spot weeks at{' '}
+              {threshold} µg/g or more, gives a high score, or when the forecast itself reaches {config.regressionAlert} µg/g.
             </p>
             {score != null && (
               <div>
@@ -112,11 +111,6 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
               <p>{jumpDefinition(threshold)}</p>
               {holdout && <p>{trackRecordText(holdout.overall, holdoutLabel)}</p>}
               {holdout?.perSite[site] && <p>{siteRecordText(site, holdout.perSite[site].onsets)}</p>}
-              {placeholders.map((l) => (
-                <p key={l.name} className="text-gray-400">
-                  The {l.name} cutoff is a placeholder until the alert experiments set the levels.
-                </p>
-              ))}
             </div>
           </div>
         </More>

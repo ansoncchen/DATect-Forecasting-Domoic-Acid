@@ -252,8 +252,8 @@ weights (nothing is clipped since #18), scored on yearly folds 2015–2021 (job
 Nothing was adopted: the proposal (`results/tuning_provenance/retune_weights/`)
 does worse on the holdout R². The old tuning stack is removed: the clip grid search,
 `tune_all.py` (which would have written the clip back into the tuned JSON), its
-sweeps, and `validate_tuned_on_holdout.py`. `results/tuning_provenance/` keeps their
-outputs. The current weights came from the removed grid search (promoted in
+sweeps, and `validate_tuned_on_holdout.py`. `results/tuning_provenance/` keeps
+the grid search's winners. The current weights came from the removed grid search (promoted in
 `cdc2a32c`). Its folds differ from these, which is why a re-run can propose other
 weights.
 
@@ -264,9 +264,13 @@ Delta tables, `DATECT_PRECOMPUTED_DIR`, read with deltalake (`backend/precompute
 | Table | Rows | Built by |
 |---|---:|---|
 | `forecasts` | 21,900 (section 3) | `forecast_serving.py precompute` |
-| `retrospective` | 8 slices × 1,054 records when measured; now 2 (regression/xgboost and regression/rf, the only slices the spectral analysis reads) | `precompute_store.py retrospective`: `run_retrospective_evaluation` unchanged, with joblib's backend set to Spark (joblibspark), so Spark executes the engine's own per-point forecasts |
+| `retrospective` | 8 slices × 1,054 records | `precompute_store.py retrospective`: `run_retrospective_evaluation` unchanged, with joblib's backend set to Spark (joblibspark), so Spark executes the engine's own per-point forecasts |
 | `spectral` | 11 (10 sites + all) | `precompute_store.py visuals`, one Spark task per chart |
 | `correlation` | 10 | same |
+
+The last three tables, their builder (`precompute_store.py`) and the charts that read
+them have since been removed; they are at tag `pre-cleanup-2026-12`. The store now holds
+`forecasts` only.
 
 Every table carries the config hash. It now also covers `backend/visualizations.py`,
 `backend/records.py` (where stored rows are serialized), the contents of `*_JSON`
@@ -304,7 +308,7 @@ tables take 1.2 MB (`results/store/saved_store.json`).
   holds. Before, it was a Saturday, and `new Date()` shifted it a day in US time zones.
 - The image build refuses a store that is not complete and current for the image
   (`python -m backend.precomputed check`). A stale store would otherwise make every
-  retrospective request recompute on the server, which takes minutes. The image uses
+  forecast recompute on the server. The image uses
   Python 3.10 like the Hyak env, and the env's packages are frozen in
   `datect_spark/env-freeze.txt`.
 - The production table was not rebuilt in #23. It was built after the engine cleanup and
@@ -319,8 +323,8 @@ tables take 1.2 MB (`results/store/saved_store.json`).
   now run from a `git archive` on the node's local disk (`/tmp`, 358 GB, no quota),
   read the MODIS files in place, and copy only their result JSONs out
   (`datect_spark/hyak_stage.sh`). The lake is rebuilt on each run.
-- Compute nodes set `http_proxy`, and its `no_proxy` lacks `127.0.0.1`. The latency
-  harness therefore talks to the local API with proxy settings ignored.
+- Compute nodes set `http_proxy`, and its `no_proxy` lacks `127.0.0.1`. Scripts
+  that start a local API therefore call it with proxy settings ignored.
 - No ERDDAP data was downloaded. The tabular features (M4) were not rebuilt on Spark,
   so the "13.9 GB" is the satellite imagery alone.
 
@@ -331,14 +335,13 @@ tables take 1.2 MB (`results/store/saved_store.json`).
 L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"
 sbatch $L datect_spark/modis_lake.sbatch                                  # MODIS -> Delta + parity
 sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # timed reference
-sbatch $L --export=ALL,MAIN_SHA=$(git rev-parse origin/main) datect_spark/serving.sbatch
 sbatch $L datect_spark/retune.sbatch                                      # weight tuner (proposes only)
 sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch
-sbatch $L --export=ALL,STEPS="retrospective save visuals save" datect_spark/store.sbatch
 ```
 
 Result JSONs: `results/spark_lake/` (MODIS, export), `results/serving/` (precompute,
-parity, latency before/after), `results/tuning_provenance/retune_weights/` (tuner) and
+parity, latency before/after; the latency harness is at tag
+`pre-cleanup-2026-12`), `results/tuning_provenance/retune_weights/` (tuner) and
 `results/store/` (store build, endpoint-body gate).
 
 ## Resume bullets (numbers from the runs above)

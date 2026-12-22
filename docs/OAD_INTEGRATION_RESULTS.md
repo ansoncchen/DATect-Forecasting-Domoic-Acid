@@ -32,8 +32,8 @@ metrics are reported only in [`CORRECTED_NUMBERS.md`](CORRECTED_NUMBERS.md).
   reach the beach forecast, which points to onshore transport and shellfish
   uptake as the missing link. A hand-built version of that idea (wind reversals, the
   mooring, lagged offshore scores) was tested in November 2026 and none of seven variants
-  passed (branch `claude/transport-trigger`, §7). The learned transport model of
-  [`superpowers/`](superpowers/) was never built.
+  passed (branch `claude/transport-trigger`, §7). The learned transport model planned
+  before it was never built.
 
 ## 2. Data flow
 
@@ -45,7 +45,7 @@ data/processed/oad_cloud_fractions.parquet          (tracked; exported from the 
                                                      datect_spark/modis_lake.py export,
                                                      independent of the checkpoint)
    └─ forecasting/oad_features.py: add_oad_features()
-        called by dataset-creation.py and scripts/data/rebuild_final_output.py --recompute oad
+        called by scripts/data/dataset_creation.py and scripts/data/rebuild_final_output.py --recompute oad
         → 16 oad_* columns in data/processed/final_output.parquet
 ```
 

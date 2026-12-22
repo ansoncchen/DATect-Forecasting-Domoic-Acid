@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   trackRecordText, siteRecordText, bandVsAlertText,
   scoreCaption, levelCutoffsText, classifierConditionText, recentValuesText, jumpDefinition,
-  alertPlain, levelRecordPlain, weakSiteText,
+  alertPlain, levelRecordPlain, weakSiteText, rangeAtRisesText,
 } from './copy'
 
 const overall = {
@@ -23,6 +23,13 @@ describe('record sentences', () => {
       'Newport: 5 of 6 jumps caught; 5 of 13 alarms followed by one.')
     expect(siteRecordText('Kalaloch', { n: 0, caught: 0, quiet: 30, quietAlarmed: 0 })).toBe(
       'Kalaloch: no jumps to ≥ 20; no alarms.')
+  })
+})
+
+describe('rangeAtRisesText', () => {
+  it('states how often the range held at sudden rises, as all-sites counts', () => {
+    expect(rangeAtRisesText({ band: { onsetsInside: 11 }, onsets: { n: 27 } })).toBe(
+      'The likely range describes typical weeks, not jumps: across all sites it held at 11 of 27 sudden rises. The rise alert is there for those.')
   })
 })
 
@@ -49,7 +56,7 @@ describe('bandVsAlertText', () => {
 
 describe('score sentences', () => {
   it('captions the score as a score, not a chance', () => {
-    expect(scoreCaption(20)).toBe('classifier score for a jump to ≥ 20 µg/g next week. Not a calibrated chance.')
+    expect(scoreCaption(20)).toBe('classifier score for 20 µg/g or more next week. Not a calibrated chance.')
   })
   it('lists the cutoffs from config, leaving out levels with none', () => {
     const levels = [

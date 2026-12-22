@@ -1,7 +1,6 @@
 """The precomputed store (backend/precomputed.py): Delta tables read with deltalake,
 and the API's fallback to computing on demand."""
 import datetime
-import json
 
 import numpy as np
 import pandas as pd
@@ -24,16 +23,6 @@ def _result(site="Newport", day="2019-06-03", task="regression"):
         "ensemble_weights": [1.0, 0.0, 0.0],
         "predicted_category": 1, "spike_probability": 0.023508291691541672, "spike_alert": False,
     }
-
-
-def _records(model="xgboost"):
-    """Retrospective records as retrospective_records builds them (the rows the store's
-    retrospective table holds for a slice)."""
-    days = pd.date_range("2019-01-07", periods=30, freq="7D")
-    return [{"date": d.strftime("%Y-%m-%d"), "site": "Newport", "actual_da": float(i % 7),
-             "predicted_da": float(i % 5) + (0.5 if model == "rf" else 0.0),
-             "actual_category": 0, "predicted_category": 0, "anchor_date": d.strftime("%Y-%m-%d")}
-            for i, d in enumerate(days)]
 
 
 def test_codec_round_trips_exactly_with_types():
@@ -90,7 +79,7 @@ def _reset(monkeypatch):
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    """A store directory with all four tables. Forecasts: Newport 2019-06-03 (both
+    """A store directory: Newport 2019-06-03 (both
     tasks), an insufficient-data entry, and a row from another config, which must not
     be served."""
     deltalake = pytest.importorskip("deltalake")
@@ -105,16 +94,6 @@ def store(tmp_path, monkeypatch):
     df["model_version"] = "datect-forecaster/7"
     root = tmp_path / "gold"
     deltalake.write_deltalake(str(root / "forecasts"), df)
-    deltalake.write_deltalake(str(root / "retrospective"), pd.DataFrame(
-        [{"task": "regression", "model_type": m, "records_json": json.dumps(_records(m)),
-          "config_hash": current} for m in ("xgboost", "rf")]))
-    deltalake.write_deltalake(str(root / "spectral"), pd.DataFrame(
-        [{"site": "Newport", "plots_json": json.dumps([{"data": [], "layout": {"title": "n"}}]),
-          "config_hash": current},
-         {"site": pf.ALL_SITES, "plots_json": json.dumps([{"data": [], "layout": {"title": "all"}}]),
-          "config_hash": current}]))
-    deltalake.write_deltalake(str(root / "correlation"), pd.DataFrame(
-        [{"site": "Newport", "plot_json": json.dumps({"data": [{"z": [[1.0]]}]}), "config_hash": current}]))
     monkeypatch.setenv(pf.STORE_ENV, str(root))
     _reset(monkeypatch)
     return str(root)
@@ -128,22 +107,17 @@ def test_store_hits_misses_and_ignores_stale_rows(store):
     assert pf.forecast("Newport", "2003-01-13", "regression", "ensemble") == pf.Hit(None, "datect-forecaster/7")
     assert pf.forecast("Newport", "2019-06-03", "regression", "naive") is None
     assert pf.forecast("Coos Bay", "2019-06-03", "regression", "ensemble") is None
-    assert pf.retrospective("regression", "xgboost") == _records("xgboost")
-    assert pf.retrospective("classification", "ensemble") is None
-    assert pf.spectral(None)[0]["layout"]["title"] == "all"
-    assert pf.correlation("Newport") == {"data": [{"z": [[1.0]]}]}
-    assert pf.correlation("Coos Bay") is None
 
 
-def test_a_store_without_some_tables_serves_the_rest(tmp_path, monkeypatch):
+def test_tables_the_api_does_not_read_are_ignored(tmp_path, monkeypatch):
+    # Stores built before the Data explorer was cut also hold chart tables
     deltalake = pytest.importorskip("deltalake")
     deltalake.write_deltalake(str(tmp_path / "correlation"), pd.DataFrame(
-        [{"site": "Newport", "plot_json": "{}", "config_hash": pf.config_hash()}]))
+        [{"site": "Newport", "plot_json": "{}", "config_hash": "stale"}]))
     monkeypatch.setenv(pf.STORE_ENV, str(tmp_path))
     _reset(monkeypatch)
-    assert pf.correlation("Newport") == {}
     assert pf.forecast("Newport", "2019-06-03", "regression", "ensemble") is None
-    assert set(pf.status()["tables"]) == {"correlation"}
+    assert pf.status()["tables"] == {}
 
 
 def test_unreadable_row_is_a_miss_not_an_error(tmp_path, monkeypatch):
@@ -203,44 +177,12 @@ def test_enhanced_endpoint_serves_hits_and_computes_misses(store, monkeypatch):
         {k: v for k, v in computed.items() if k not in strip}
 
 
-def test_visualizations_serve_the_store(store, monkeypatch):
-    from backend import api
-
-    calls = []
-    monkeypatch.setattr(api, "generate_spectral_analysis",
-                        lambda data, site, **kw: calls.append((site, kw)) or [{"computed": True}])
-    with TestClient(api.app) as client:
-        assert client.get("/api/visualizations/correlation/Newport").json()["source"] == "precomputed"
-        assert client.get("/api/visualizations/spectral/all").json()["plots"][0]["layout"]["title"] == "all"
-        assert calls == []
-        computed = client.get("/api/visualizations/spectral/Coos Bay").json()
-    # A miss computes, with the store's XGBoost and Random Forest slices as model traces
-    assert computed["source"] == "computed" and calls[0][0] == "Coos Bay"
-    pd.testing.assert_frame_equal(calls[0][1]["xgb_results"], pd.DataFrame(_records("xgboost")))
-    pd.testing.assert_frame_equal(calls[0][1]["rf_results"], pd.DataFrame(_records("rf")))
-
-
-def test_spectral_traces_from_records_match_a_results_frame():
-    # The store keeps retrospective records (date strings); the file cache kept the
-    # results DataFrame (datetimes). Both must give the same spectral plots.
-    from backend.visualizations import generate_spectral_analysis
-
-    data = pd.read_parquet(f"{pf.REPO_ROOT}/data/processed/final_output.parquet")
-    records = pd.DataFrame(_records("xgboost") * 3)
-    frame = records.assign(date=pd.to_datetime(records["date"]))
-    a = generate_spectral_analysis(data.copy(), "Newport", records, records.assign(predicted_da=records["predicted_da"] + 1))
-    b = generate_spectral_analysis(data.copy(), "Newport", frame, frame.assign(predicted_da=frame["predicted_da"] + 1))
-    assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
-    assert any(t["name"] == "XGBoost Predictions" for t in a[0]["data"])
-
-
 def test_health_reports_the_store(store):
     from backend import api
 
     with TestClient(api.app) as client:
         health = client.get("/health").json()
     assert health["precomputed"]["tables"]["forecasts"]["entries"] == 3
-    assert health["precomputed"]["tables"]["retrospective"]["entries"] == 2
 
 
 def test_health_without_a_store(monkeypatch):
@@ -265,36 +207,22 @@ def test_unreadable_store_falls_back_without_retrying(tmp_path, monkeypatch):
 
 def test_check_requires_every_table_current(store, tmp_path):
     # The image build runs this: a deployed store must be complete and current,
-    # or the API would recompute retrospectives (minutes each) on Cloud Run
+    # or the API would recompute its forecasts on the server
     problems = pf.check_store(store)
     assert any("forecasts" in p and "stale" in p for p in problems)  # the fixture's stale row
     assert pf.check_store(str(tmp_path / "nowhere")) == [f"{tmp_path / 'nowhere'}: no such directory"]
     deltalake = pytest.importorskip("deltalake")
     good = tmp_path / "good"
     current = pf.config_hash()
-    for name, row in {"forecasts": {"site": "Newport", "forecast_date": datetime.date(2019, 6, 3),
-                                    "task": "regression", "model_type": "ensemble",
-                                    "result_json": pf.encode(None), "model_version": "v"},
-                      "retrospective": {"task": "regression", "model_type": "ensemble", "records_json": "[]"},
-                      "spectral": {"site": pf.ALL_SITES, "plots_json": "[]"},
-                      "correlation": {"site": "Newport", "plot_json": "{}"}}.items():
-        deltalake.write_deltalake(str(good / name), pd.DataFrame([{**row, "config_hash": current}]))
+    deltalake.write_deltalake(str(good / "forecasts"), pd.DataFrame(
+        [{"site": "Newport", "forecast_date": datetime.date(2019, 6, 3), "task": "regression",
+          "model_type": "ensemble", "result_json": pf.encode(None), "model_version": "v",
+          "config_hash": current}]))
+    # A chart table left over from an older store does not count, even when stale
+    deltalake.write_deltalake(str(good / "correlation"), pd.DataFrame(
+        [{"site": "Newport", "plot_json": "{}", "config_hash": "stale"}]))
     assert pf.check_store(str(good)) == []
     assert pf.check_store(str(good), require=("forecasts", "nope")) == ["nope: missing"]
-
-
-def test_one_bad_table_does_not_disable_the_others(store, monkeypatch):
-    import shutil
-
-    shutil.rmtree(f"{store}/spectral/_delta_log")
-    import os
-    os.makedirs(f"{store}/spectral/_delta_log")
-    with open(f"{store}/spectral/_delta_log/00000000000000000000.json", "w") as f:
-        f.write("not json")
-    _reset(monkeypatch)
-    assert pf.correlation("Newport") == {"data": [{"z": [[1.0]]}]}
-    assert pf.spectral(None) is None
-    assert "error" in pf.status()["tables"]["spectral"]
 
 
 def test_config_hash_covers_row_serialization_and_python(monkeypatch, tmp_path):
@@ -337,19 +265,3 @@ def test_write_sample_stores_regression_forecasts_only(tmp_path, monkeypatch):
     assert pf.write_sample(str(tmp_path), [("Newport", "2019-06-03"), ("Kalaloch", "2019-06-03")]) == 2
     tasks = deltalake.DeltaTable(str(tmp_path / "forecasts")).to_pandas()["task"]
     assert set(tasks) == {"regression"}
-
-
-def test_store_builds_only_the_slices_spectral_reads():
-    # One list, in backend/precomputed.py; the store builder takes it as SLICES. Read the
-    # builder's assignment from source: importing datect_spark may need Spark
-    import ast
-
-    assert pf.SPECTRAL_SLICES == (("regression", "xgboost"), ("regression", "rf"))
-    assert set(pf.SPECTRAL_TRACE) == {model for _, model in pf.SPECTRAL_SLICES}
-    with open(f"{pf.REPO_ROOT}/datect_spark/precompute_store.py") as f:
-        tree = ast.parse(f.read())
-    value = next(n.value for n in tree.body if isinstance(n, ast.Assign)
-                 and any(getattr(t, "id", None) == "SLICES" for t in n.targets))
-    assert isinstance(value, ast.Name) and value.id == "SPECTRAL_SLICES"
-    assert any(isinstance(n, ast.ImportFrom) and n.module == "backend.precomputed"
-               and "SPECTRAL_SLICES" in {a.name for a in n.names} for n in tree.body)

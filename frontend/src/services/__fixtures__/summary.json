@@ -1,8 +1,4 @@
 {
- "holdout_window": {
-  "start": "2022-01-01",
-  "end": "2024-01-01"
- },
  "overall": {
   "n": 409,
   "n_spikes": 84,
@@ -296,11 +292,6 @@
    "spike_precision": 0.4375,
    "spike_f2": 0.7291666666666666
   }
- },
- "multi_seed": {
-  "n_seeds": 5,
-  "r2_mean": 0.42878946931540324,
-  "r2_std": 0.10782895928003783
  },
  "reliability": {
   "holdout": {
@@ -1776,7 +1767,6 @@
  },
  "source": {
   "chronological": "results/chronological/chronological_regression_ensemble_20220101_20240101.json",
-  "band": "results/conformal_band/band_predictions.parquet",
-  "multi_seed": "results/multi_seed/*_predictions.parquet"
+  "band": "results/conformal_band/band_predictions.parquet"
  }
 }

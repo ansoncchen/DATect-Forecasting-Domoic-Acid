@@ -28,14 +28,13 @@ Run everything from the repository root. Locally, use a virtual environment with
 | Design perturbations (Appendix Table A2) | `results/ablation/paper_perturbations_results.json` (`paper_sensitivity_study.py --study perturbations`) |
 | Per-site R² by seed (Appendix Table A3) | `results/multi_seed/per_site_r2_by_seed.csv` (`scripts/eval/seed_stability_table.py`) |
 | Spike-classifier feature importance | `results/spike_classifier/importance_by_seed.csv` (`scripts/eval/spike_classifier_importance.py`) |
-| Per-anchor tuning on vs off (measured then; the tuning was since removed); tuned vs baseline configs | `results/holdout_validation/*_predictions.parquet` |
 | How each tuned value was chosen | `config/tuned_hyperparameters.json` (`provenance`) and `results/tuning_provenance/` |
 | OAD vs ESP mooring correlations | [`../oad/OAD_STORYLINE.md`](../oad/OAD_STORYLINE.md), Chapter 9 |
 
 Every headline, 5-seed, paper-sample, spike and error-band result comes from the re-run
 at commit `edf64987` (one random forest at every beach, trained only on weeks with a last
 known value; golden baseline below). The ablation
-and sensitivity studies describe the retired per-site configuration at `93518c7d`. `results/holdout_validation/` and
+and sensitivity studies describe the retired per-site configuration at `93518c7d`. The grid-search winners in
 `results/tuning_provenance/` predate the cleanup: they document how the per-site
 configuration was chosen and are not re-run.
 
@@ -56,8 +55,7 @@ print(f'spike recall {ov[\"spike_recall\"]:.3f}  precision {ov[\"spike_precision
 ```
 
 The 5-seed confirmation is the holdout-window R² of each seed's predictions, with the
-sample standard deviation. The API reports the same mean (`GET /api/metrics/summary`,
-which the dashboard shows) with the population standard deviation (0.122 instead of 0.137):
+sample standard deviation:
 
 ```bash
 .venv/bin/python -c "
@@ -196,12 +194,11 @@ sbatch -o ~/datect-spark-logs/%x-%j.out -e ~/datect-spark-logs/%x-%j.err datect_
 
 Its `holdout` step scores the proposal and the current weights once on 2022–2023;
 confirm with the chronological eval before adopting. After a change to the JSON run
-`pytest tests/test_tuned_config.py tests/test_grid_winners_apply.py`: the second file
-pins the current weights, so new weights must update the JSON and that fixture in the
-same commit. The earlier sweeps (per-site XGBoost perturbations, global XGBoost
+`pytest tests/test_tuned_config.py`: its `EXPECTED_GRID_WINNERS` pins the current
+weights, so new weights must update the JSON and that fixture in the same commit. The earlier sweeps (per-site XGBoost perturbations, global XGBoost
 defaults, spike classifier) and the orchestrator that assembled them
-(`scripts/tune/tune_all.py`) were removed; their outputs stay in
-`results/tuning_provenance/` as the record behind the current JSON.
+(`scripts/tune/tune_all.py`) were removed; their outputs are at tag
+`pre-cleanup-2026-12`.
 
 ---
 
@@ -223,8 +220,6 @@ and changes into it. None of these are imported by the API or `run_datect.py`.
 | `golden_baseline.sh` / `.sbatch` | Re-run every reported evaluation for a git ref (Hyak) | worktree under `/gscratch/scrubbed/$USER/golden/` |
 | `compare_golden.py` | Diff two golden runs | stdout |
 | `autocorrelation_diagnostic.py` | Per-site lag-1 autocorrelation; ρ² bounds a persistence-only forecast | stdout |
-| `quick_raw_retrospective_compare.py` | Fast naive vs Ridge vs ensemble comparison on a small sample of raw DA | stdout / `--output-json` |
-| `tiny_sequence_baseline.py` | sklearn MLP on the last K weekly feature windows, same leak-free rows | stdout |
 | `_repo.py`, `_subprocess.py` | Helpers: repo-root setup; run engine code in a fresh interpreter so `DATECT_*` variables take effect | — |
 
 **`scripts/data/`**
@@ -243,7 +238,7 @@ config/tuned_hyperparameters.json        all tuned values + per-key provenance
    ├── forecasting/tuned_config.py       loads it once per process
    ├── forecasting/per_site_models.py    SITE_SPECIFIC_CONFIGS
    ├── config.py                         global model params, spike thresholds, eval windows
-   └── tests/test_tuned_config.py, tests/test_grid_winners_apply.py
+   └── tests/test_tuned_config.py
 
 papers/datect/datect_paper_mdpi.tex
    ├── Abstract, Table 3, Conclusions    results/chronological/

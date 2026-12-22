@@ -1,6 +1,6 @@
 # Data Pipeline
 
-How `data/processed/final_output.parquet` is built: the full pipeline in `dataset-creation.py`, the offline rebuild scripts that should be used for most changes, the measurement-parsing rules, and the reasoning behind each temporal safeguard.
+How `data/processed/final_output.parquet` is built: the full pipeline in `scripts/data/dataset_creation.py`, the offline rebuild scripts that should be used for most changes, the measurement-parsing rules, and the reasoning behind each temporal safeguard.
 
 **Related docs:** [`PIPELINE_DEEP_DIVE.md`](PIPELINE_DEEP_DIVE.md) covers how the forecasting engine consumes this file.
 
@@ -15,7 +15,7 @@ How `data/processed/final_output.parquet` is built: the full pipeline in `datase
 
 ## Rebuilding: use the offline path first
 
-`dataset-creation.py` rebuilds everything from scratch, which re-downloads every MODIS chunk and the PDO / ONI / BEUTI series from NOAA ERDDAP plus USGS streamflow. There is no tracked satellite cache and ERDDAP downloads are slow and unreliable, so **do not re-run it for changes that only touch measurements or OAD features**. Use:
+`scripts/data/dataset_creation.py` rebuilds everything from scratch, which re-downloads every MODIS chunk and the PDO / ONI / BEUTI series from NOAA ERDDAP plus USGS streamflow. There is no tracked satellite cache and ERDDAP downloads are slow and unreliable, so **do not re-run it for changes that only touch measurements or OAD features**. Use:
 
 ```bash
 # da, pn: re-parse data/raw/{da,pn}-input and redo the decay fill
@@ -29,7 +29,7 @@ How `data/processed/final_output.parquet` is built: the full pipeline in `datase
 .venv/bin/python scripts/data/rebuild_final_output.py --recompute all --check
 ```
 
-The script imports `dataset-creation.py`'s own functions (`process_da`, `process_pn`, `compile_da_pn`, `add_oad_features`) without running `main()`, keeps every environmental and satellite column unchanged, and preserves the existing row order, column order, dtypes and date format. It prints per-column change counts. Recompute only what changed: the `*_30day_trend` OAD columns use `np.polyfit`, whose last bits differ across machines.
+The script imports `scripts/data/dataset_creation.py`'s own functions (`process_da`, `process_pn`, `compile_da_pn`, `add_oad_features`) without running `main()`, keeps every environmental and satellite column unchanged, and preserves the existing row order, column order, dtypes and date format. It prints per-column change counts. Recompute only what changed: the `*_30day_trend` OAD columns use `np.polyfit`, whose last bits differ across machines.
 
 **Switching the OAD checkpoint.** DATect reads one tracked copy of a checkpoint's regional scores, `data/processed/oad_scores.parquet` (currently `ae_3d_l32_c4_t4_s42_mae070`). To change it:
 
@@ -41,11 +41,11 @@ The script imports `dataset-creation.py`'s own functions (`process_da`, `process
 
 The export checks the schema (`date, region, method, aggregation, score, checkpoint`), a single method with `aggregation == "mean"`, every region a DATect site maps to, and unique `(date, region)`. The cloud-fraction input does not depend on the checkpoint. The MODIS Delta lake produces it (`python -m datect_spark.modis_lake export` on Hyak, from the gold `oad_region_valid_frac` table; see `datect_spark/RESULTS.md`).
 
-Run the full `dataset-creation.py` only when environmental or satellite sources themselves change (new date range, new variable). Heavy runs belong on Hyak (see [`HYAK_SETUP.md`](HYAK_SETUP.md)).
+Run the full `scripts/data/dataset_creation.py` only when environmental or satellite sources themselves change (new date range, new variable). Heavy runs belong on Hyak (see [`HYAK_SETUP.md`](HYAK_SETUP.md)).
 
 ## Measurement parsing (`forecasting/measurements.py`)
 
-One implementation shared by `dataset-creation.py` (weekly `da`/`pn`) and `raw_data_forecaster.load_raw_da_measurements` (evaluation targets, and every measurement the API shows):
+One implementation shared by `scripts/data/dataset_creation.py` (weekly `da`/`pn`) and `raw_data_forecaster.load_raw_da_measurements` (evaluation targets, and every measurement the API shows):
 
 | Function | Rule |
 |---|---|
@@ -55,7 +55,7 @@ One implementation shared by `dataset-creation.py` (weekly `da`/`pn`) and `raw_d
 
 DA files use one of two schemas: `CollectDate` + `Domoic Result`, or `Harvest Month` / `Harvest Date` / `Harvest Year` + `Domoic Acid`. PN files need a `Date` column and exactly one column whose name contains both "pseudo" and "nitzschia". CSVs are read with pandas (Polars rejected several raw files). Same-day DA samples are kept as separate rows in the CSVs; every consumer aggregates them with **max** (weekly `da` here, weekly training targets and the one-row-per-site-day evaluation targets in `raw_data_forecaster`).
 
-## Full pipeline (`dataset-creation.py` `main()`)
+## Full pipeline (`scripts/data/dataset_creation.py` `main()`)
 
 1. **CSV → Parquet** for the DA/PN inputs (temporary files, deleted at the end).
 2. **Satellite** (`generate_satellite_parquet`): for each site and variable in `config.SATELLITE_DATA`, download month-sized chunks from ERDDAP (avoids output caps), stitch, and average over a per-site bounding box (0.2° for the seven northern sites, 0.4° for Newport, Coos Bay and Gold Beach). The result is cached at `config.SATELLITE_CACHE_PATH` (`data/intermediate/satellite_data_intermediate.parquet`, git-ignored) and reused unless `FORCE_SATELLITE_REPROCESSING = True` in the script.

@@ -1,14 +1,16 @@
 """
-Response bodies of the API's precomputed endpoints, hashed for a before/after gate.
+Response bodies of the API's slow or chart endpoints, hashed for a before/after gate.
 
-Starts the API from ``--repo`` (as forecast_latency.py does), requests the spectral
-analysis of each site and of all sites, and each site's correlation heatmap, and
-records the sha256 of each body without the fields that only say where it was served
-from. Two runs, e.g. the old file cache and the Delta store, pass the gate when every hash
-matches (``--compare-to``). Bodies are also written gzipped for inspecting a mismatch.
+Starts the API from ``--repo`` with uvicorn on a free local port, requests each site's
+forecast for two weeks and the Data explorer's charts, and records the sha256 of each
+body without the fields that only say where it was served from. Two runs, e.g. an older
+commit's API and this one's reading the store, pass the gate when every hash matches
+(``--compare-to``). Both commits must return the same response fields: one that adds or
+drops a field (as when ``graphs`` and ``ensemble`` left the forecast) changes the hash of
+every such body. Bodies are also written gzipped for inspecting a mismatch.
 
 Usage:
-    ENABLE_PRECOMPUTED_CACHE=true python scripts/eval/endpoint_bodies.py \
+    python scripts/eval/endpoint_bodies.py \
         --repo /path/to/old-checkout --out results/store/bodies_before.json
     DATECT_PRECOMPUTED_DIR=$LAKE/gold python scripts/eval/endpoint_bodies.py --repo . \
         --out results/store/bodies_after.json --compare-to results/store/bodies_before.json
@@ -20,17 +22,53 @@ import gzip
 import hashlib
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
 
 import pandas as pd
+import requests
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from forecast_latency import HTTP, _free_port, _git_sha, _wait_healthy  # noqa: E402
+# Requests to the local API must not go through a proxy: Hyak compute nodes set
+# http_proxy, and its no_proxy lists localhost but not 127.0.0.1 (the proxy answers 503)
+HTTP = requests.Session()
+HTTP.trust_env = False
 
 # Where a body says it was served from: excluded from the hash
-SERVING_FIELDS = {"cache", "cached", "source", "precomputed"}
+SERVING_FIELDS = {"source", "model_version"}
+WEEKS = ("2019-06-03", "2023-12-25")  # Mondays, so a store holds them
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _wait_healthy(url: str, proc: subprocess.Popen, timeout: float) -> float:
+    t0 = time.perf_counter()
+    while time.perf_counter() - t0 < timeout:
+        if proc.poll() is not None:
+            raise RuntimeError(f"API exited with code {proc.returncode}")
+        try:
+            if HTTP.get(url + "/health", timeout=2).ok:
+                return time.perf_counter() - t0
+        except requests.RequestException:
+            pass
+        time.sleep(0.2)
+    raise TimeoutError("API did not become healthy")
+
+
+def _git_sha(repo: str) -> str:
+    """HEAD, or the REVISION file of a ``git archive`` copy."""
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo,
+                         capture_output=True, text=True).stdout.strip()
+    revision = os.path.join(repo, "REVISION")
+    if not sha and os.path.exists(revision):
+        with open(revision) as f:
+            sha = f.read().strip()
+    return sha
 
 
 def body_sha256(body: dict) -> str:
@@ -39,12 +77,13 @@ def body_sha256(body: dict) -> str:
 
 
 def requests_for(repo: str) -> list[tuple[str, str, str, dict | None]]:
-    """(name, method, path, json body) for every precomputed endpoint."""
+    """(name, method, path, json body) for every request compared."""
     sites = sorted(pd.read_parquet(os.path.join(repo, "data", "processed", "final_output.parquet"),
                                    columns=["site"])["site"].unique())
-    out = [("spectral/all", "GET", "/api/visualizations/spectral/all", None)]
-    out += [(f"spectral/{s}", "GET", f"/api/visualizations/spectral/{s}", None) for s in sites]
-    out += [(f"correlation/{s}", "GET", f"/api/visualizations/correlation/{s}", None) for s in sites]
+    out = [(f"forecast/{s}/{day}", "POST", "/api/forecast/enhanced", {"site": s, "date": day})
+           for s in sites for day in WEEKS]
+    out += [("waterfall", "GET", "/api/visualizations/waterfall", None)]
+    out += [(f"comparison/{s}", "GET", f"/api/visualizations/comparison/{s}", None) for s in sites]
     return out
 
 

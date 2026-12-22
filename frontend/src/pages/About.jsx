@@ -121,8 +121,8 @@ function AboutPage({ config }) {
             </li>
           )}
           <li>
-            The alert&apos;s score is not a probability. The forecast page shows how often weeks at each alert level were
-            actually followed by a rise.
+            The alert&apos;s score is not a probability. The Track record page shows how often weeks at each alert level
+            were actually followed by a rise.
           </li>
           <li>Not for making real harvest decisions: always follow official closure notices.</li>
         </ul>

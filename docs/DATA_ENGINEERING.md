@@ -359,7 +359,7 @@ every Spark output is checked against.
 |---|---|---|
 | Evaluation (headline, golden, multi-seed) | joblib engine | Final: the reference implementation |
 | Forecast serving | Delta store (`backend/precomputed.py`, `DATECT_PRECOMPUTED_DIR`), on-demand fallback | Live since 2026-11-12 (#23, #30, #31); the store is rebuilt on Hyak after each change to a hashed input, last at `edf64987` |
-| Dashboard precompute (retrospective, spectral, heatmaps) | The same Delta store, built on Spark (`datect_spark/precompute_store.py`) | Done (#23): 29 of 29 endpoint bodies equal to the old file cache's (parsed, serving fields removed), which is deleted |
+| Dashboard precompute (retrospective, spectral, heatmaps) | Was in the same Delta store, built on Spark (`precompute_store.py`, at tag `pre-cleanup-2026-12`) | Done (#23): 29 of 29 endpoint bodies equal to the old file cache's (parsed, serving fields removed), which is deleted. Removed since, with the charts that read it |
 | Ensemble weight tuning | `datect_spark/retune.py` (weights only) | Done (#23): the old grid search and tuning scripts are deleted |
 | Cloud fractions for the forecast features | Delta lake `export` writes `oad_cloud_fractions.parquet` | Done (#23): byte-identical to the committed file |
 | Autoencoder training data | `cube.zarr` from `oad/scripts/02_build_cube.py` | Stays: the autoencoder trains on the dense cube |
@@ -412,7 +412,7 @@ path only after its replacement reproduced the old output exactly.
 L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"
 sbatch $L datect_spark/modis_lake.sbatch                                  # MODIS -> Delta + parity
 sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # timed xarray reference
-sbatch $L --export=ALL,MAIN_SHA=$(git rev-parse origin/main) datect_spark/serving.sbatch
+sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch
 sbatch $L datect_spark/retune.sbatch                                     # weight re-tune + MLflow
 
 # Golden baseline for any git ref, then compare two runs
@@ -432,11 +432,9 @@ DATECT_PRECOMPUTED_DIR=/path/to/store python3 run_datect.py
 | `datect_spark/retune.py` | Weight re-tune on Spark with MLflow tracking |
 | `datect_spark/forecast_serving.py` | Spark precompute, MLflow registry, serving parity |
 | `datect_spark/hyak_stage.sh`, `*.sbatch` | Node-local staging and Slurm jobs |
-| `backend/precomputed.py` | delta-rs loader for the store's tables, config hash, lookup with fallback |
-| `datect_spark/precompute_store.py` | Spark build of the store's retrospective, spectral and correlation tables |
+| `backend/precomputed.py` | delta-rs loader for the store's table, config hash, lookup with fallback |
 | `backend/band.py`, `backend/track_record.py` | Serve-time error band; track record and per-site reliability |
-| `scripts/eval/forecast_latency.py` | Before/after latency harness |
 | `scripts/eval/golden_baseline.sh`, `compare_golden.py` | Golden baselines and byte-level comparison |
 | `scripts/data/rebuild_final_output.py` | Offline feature rebuild, no downloads |
 | `forecasting/measurements.py` | The shared measurement parser |
-| `results/spark_lake/`, `results/serving/`, `results/store/`, `results/tuning_provenance/retune_weights/`, `results/tuning_provenance/retune_spark/` | Result files behind the numbers above, except the first re-tune's timings and run counts (section 2) |
+| `results/spark_lake/`, `results/serving/`, `results/store/`, `results/tuning_provenance/retune_weights/` | Result files behind the numbers above, except the first re-tune's (section 2; its outputs are at tag `pre-cleanup-2026-12`) |

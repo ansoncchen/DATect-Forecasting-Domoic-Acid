@@ -1,19 +1,16 @@
 """
-The API's precomputed store: Delta tables built on Spark, read with deltalake.
+The API's precomputed store: a Delta table built on Spark, read with deltalake.
 
-One directory (``DATECT_PRECOMPUTED_DIR``, the lake's ``gold/``) holds four tables:
+``DATECT_PRECOMPUTED_DIR`` (the lake's ``gold/``) holds one table:
 
     forecasts      generate_single_forecast output per (site, date, task, model), as
                    lossless JSON (:func:`encode`); datect_spark/forecast_serving.py
-    retrospective  regression/xgboost and regression/rf retrospective records, the
-                   model traces of the spectral plots
-    spectral       /api/visualizations/spectral plots per site ("all_sites" for all)
-    correlation    /api/visualizations/correlation heatmap per site
-                   (the last three: datect_spark/precompute_store.py)
 
-The API loads them once with ``deltalake`` (delta-rs: Rust, no JVM) into in-memory
-dicts and answers from them. A missing table or key, or a row built from other code,
+The API loads it once with ``deltalake`` (delta-rs: Rust, no JVM) into an in-memory
+dict and answers from it. A missing table or key, or a row built from other code,
 config, data or library versions (``config_hash``), falls back to computing on demand.
+Other tables in the directory are ignored (stores built before the Data explorer was
+cut also hold retrospective, spectral and correlation tables).
 Unset ``DATECT_PRECOMPUTED_DIR`` = always compute.
 
 ``python -m backend.precomputed sample <dir> --site S --date D`` writes a small
@@ -24,7 +21,6 @@ from __future__ import annotations
 import argparse
 import glob
 import hashlib
-import json
 import logging
 import os
 import platform
@@ -46,16 +42,7 @@ STORE_ENV = "DATECT_PRECOMPUTED_DIR"
 FORECAST_TASKS = ("regression",)
 COLUMNS = {
     "forecasts": ["site", "forecast_date", "task", "model_type", "result_json", "model_version", "config_hash"],
-    "retrospective": ["task", "model_type", "records_json", "config_hash"],
-    "spectral": ["site", "plots_json", "config_hash"],
-    "correlation": ["site", "plot_json", "config_hash"],
 }
-ALL_SITES = "all_sites"
-# The retrospective slices the store holds: the spectral analysis's XGBoost and Random
-# Forest model traces, and nothing else reads them. SPECTRAL_TRACE names each slice's
-# trace (generate_spectral_analysis takes xgb_results and rf_results).
-SPECTRAL_SLICES = (("regression", "xgboost"), ("regression", "rf"))
-SPECTRAL_TRACE = {"xgboost": "xgb", "rf": "rf"}
 
 
 # ── What a stored row depends on ─────────────────────────────────────────────
@@ -111,7 +98,7 @@ class Hit(NamedTuple):
 
 
 class Store:
-    """The four tables of one store directory, indexed in memory."""
+    """The tables of one store directory (COLUMNS), indexed in memory."""
 
     def __init__(self, root: str, expected_hash: str | None = None):
         self.root = root
@@ -121,7 +108,7 @@ class Store:
         for name, columns in COLUMNS.items():
             path = os.path.join(root, name)
             if not os.path.isdir(path):
-                continue  # an optional table: its requests are computed
+                continue  # its requests are computed
             try:
                 self._load(name, columns, path)
             except Exception as exc:  # one unreadable table must not disable the others
@@ -137,15 +124,10 @@ class Store:
         stale: dict[str, int] = {}
         for values in zip(*(rows[c] for c in columns)):
             row = dict(zip(columns, values))
-            if name == "forecasts":
-                if row["result_json"] is None:
-                    continue  # the engine raised; on demand it raises again
-                key = (row["site"], row["forecast_date"].isoformat(), row["task"], row["model_type"])
-                payload = (row["result_json"], row["model_version"])
-            else:  # key columns, then the JSON payload, then the hash
-                key, payload = tuple(row[c] for c in columns[:-2]), row[columns[-2]]
-                if payload is None:
-                    continue
+            if row["result_json"] is None:
+                continue  # the engine raised; on demand it raises again
+            key = (row["site"], row["forecast_date"].isoformat(), row["task"], row["model_type"])
+            payload = (row["result_json"], row["model_version"])
             if row["config_hash"] != self.expected_hash:
                 stale[row["config_hash"]] = stale.get(row["config_hash"], 0) + 1
                 continue
@@ -167,25 +149,6 @@ class Store:
         except Exception as exc:  # a bad row is a miss: compute on demand
             logger.warning("Unreadable precomputed forecast %s (%s)", key, exc)
             return None
-
-    def _json(self, table: str, key: tuple):
-        text = self._index[table].get(key)
-        if text is None:
-            return None
-        try:
-            return json.loads(text)
-        except Exception as exc:
-            logger.warning("Unreadable precomputed %s row %s (%s)", table, key, exc)
-            return None
-
-    def retrospective(self, task: str, model_type: str) -> list | None:
-        return self._json("retrospective", (task, model_type))
-
-    def spectral(self, site: str | None) -> list | None:
-        return self._json("spectral", (site or ALL_SITES,))
-
-    def correlation(self, site: str) -> dict | None:
-        return self._json("correlation", (site,))
 
 
 _store: Store | None = None
@@ -232,7 +195,7 @@ def status() -> dict | None:
 def check_store(root: str, require: tuple[str, ...] = tuple(COLUMNS)) -> list[str]:
     """Why ``root`` is not a complete store current for this environment (empty: it
     is). The image build runs this, so a deploy never ships a store whose requests
-    would all be recomputed (a retrospective takes minutes)."""
+    would all be recomputed."""
     if not os.path.isdir(root):
         return [f"{root}: no such directory"]
     store = Store(root)
@@ -254,21 +217,6 @@ def check_store(root: str, require: tuple[str, ...] = tuple(COLUMNS)) -> list[st
 def forecast(site: str, forecast_date, task: str, model_type: str) -> Hit | None:
     store = load_from_env()
     return store.forecast(site, forecast_date, task, model_type) if store is not None else None
-
-
-def retrospective(task: str, model_type: str) -> list | None:
-    store = load_from_env()
-    return store.retrospective(task, model_type) if store is not None else None
-
-
-def spectral(site: str | None) -> list | None:
-    store = load_from_env()
-    return store.spectral(site) if store is not None else None
-
-
-def correlation(site: str) -> dict | None:
-    store = load_from_env()
-    return store.correlation(site) if store is not None else None
 
 
 # ── A small forecasts table without Spark (local checks, CI) ────────────────

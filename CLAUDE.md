@@ -7,7 +7,7 @@ results live in `docs/CORRECTED_NUMBERS.md`; this file holds how to work here.
 
 ```bash
 python3 run_datect.py                         # API (:8000) + frontend (:3000) + browser
-.venv/bin/python -m pytest tests/ -q          # test suite (~1 min, order-independent)
+.venv/bin/python -m pytest tests/ -q          # test suite (~20 s, order-independent)
 cd frontend && npm run lint && npm run build  # frontend checks
 
 # Data: rebuild final_output.parquet offline (never re-download; see below)
@@ -21,7 +21,6 @@ bash scripts/eval/golden_baseline.sh <git-ref> <label>
 python scripts/eval/compare_golden.py <golden_root>/<a> <golden_root>/<b>
 
 gh workflow run publish-image.yml -f store_tag=store-<commit>          # image, then the Render deploy (datect.onrender.com)
-PROJECT_ID=<gcp-project> ./deploy/deploy_gcloud.sh                     # Cloud Run (needs billing)
 ```
 
 Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install with
@@ -31,7 +30,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 
 1. **Never re-download ERDDAP data.** MODIS satellite chunks, PDO, ONI and BEUTI all come
    from NOAA ERDDAP, which is too unreliable to re-fetch, and there is no local satellite
-   cache, so `dataset-creation.py` end-to-end would re-download everything. Treat the
+   cache, so `scripts/data/dataset_creation.py` end-to-end would re-download everything. Treat the
    environmental columns in `data/processed/final_output.parquet` as frozen and use
    `scripts/data/rebuild_final_output.py` for anything derived from local files.
 2. **Heavy compute runs on Hyak** (the precomputed store's Spark build, retrospective/multi-seed/
@@ -87,7 +86,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 - **Track record and reliability** (`backend/track_record.py`): window summaries are computed
   server-side from `results/chronological` joined with `results/conformal_band`; R²/MAE come
   verbatim from the runs' JSON. The dashboard computes no metric in the browser.
-  `config.SITE_STATES` (from latitude) is the API's site -> state map; two analysis scripts
+  `config.SITE_STATES` (from latitude) maps each site to its state; two analysis scripts
   (`spike_detection_eval.py`, `spike_env_lead_analysis.py`) still list states by hand.
 - **The pooled spike classifier** is trained on a pooled imputer/MinMax encoding of all
   sites; test rows must be encoded with that same transformer (returned by
@@ -99,7 +98,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 - **`final_output.parquet`:** lowercase `date`/`site` columns; `date` is a `"MM/DD/YYYY"`
   string (`pd.to_datetime` before joins, `.dt.strftime("%m/%d/%Y")` before writing); 33
   columns including 16 OAD features.
-- **Adding a column in `dataset-creation.py`:** the `final_core_cols` list in `main()` is an
+- **Adding a column in `scripts/data/dataset_creation.py`:** the `final_core_cols` list in `main()` is an
   allow-list; a new column is silently dropped unless added there (or appended like the
   `sat_*` / OAD columns).
 - **The decay fill cascades:** each filled week seeds the next gap, so `*_MAX_GAP_WEEKS` does
@@ -107,8 +106,8 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 - **API handlers are plain `def`** (FastAPI runs them in its thread pool). Model work inside
   `async def` blocks the event loop for every user. Settings such as task/model travel with
   each request; the server holds no per-user state (there is no `POST /api/config`).
-- **The precomputed store** (`backend/precomputed.py`, `DATECT_PRECOMPUTED_DIR`): four Delta tables
-  (forecasts, retrospective, spectral, correlation) built on Spark by `datect_spark/store.sbatch`.
+- **The precomputed store** (`backend/precomputed.py`, `DATECT_PRECOMPUTED_DIR`): one Delta table
+  (forecasts) built on Spark by `datect_spark/store.sbatch`; other tables in an older store are ignored.
   A row is served only if its `config_hash` matches the running API's: a hash of
   `forecasting/*.py`, `config.py`, `backend/visualizations.py`, `backend/records.py` (how stored
   rows are written: change the row format there, never in `api.py`), the tuned JSON,
@@ -118,9 +117,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
   Python version. Any change there makes the store stale (misses, computed on demand; `/health`
   reports it) until it is rebuilt, and the image build refuses a stale store. The image pins
   those libraries and Python 3.10 to the Hyak Spark env (`constraints.txt`,
-  `datect_spark/env-freeze.txt`); change them together. Only the `ensemble` model's forecasts are precomputed. The
-  retrospective table holds only the `regression/xgboost` and `regression/rf` slices, the
-  spectral plots' model traces.
+  `datect_spark/env-freeze.txt`); change them together. Only the `ensemble` model's forecasts are precomputed.
 - **Tests:** use the `fast_models` (class-scoped model shrinking, restored afterwards) and
   `fresh_import` (re-import config modules for one test, originals restored) fixtures in
   `tests/conftest.py`. Never mutate shared config dicts without restoring them; tests must
@@ -145,7 +142,7 @@ subprocess environment (see `scripts/eval/_subprocess.py`):
 | `DATECT_FEATURE_SUBSET_MODE` | `all` removes per-site subsets; `minimal` forces a 4-feature subset |
 | `DATECT_TEMPORAL_HOLDOUT_CUTOFF` | holdout start for `eval_paper_metrics --temporal-holdout` (default 2022-01-01) |
 | `DATECT_PARALLEL_BACKEND` | joblib backend (default `loky`) |
-| `DATECT_PRECOMPUTED_DIR` | API only: directory of the precomputed store's Delta tables; hits are served, misses computed |
+| `DATECT_PRECOMPUTED_DIR` | API only: directory of the precomputed store's Delta table; hits are served, misses computed |
 
 Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `WORKERS`,
 `DATECT_USE_GRANIAN`, `VITE_API_URL`) are documented in `docs/DEPLOYMENT_GUIDE.md`. Set `ALLOWED_ORIGINS` in production.
@@ -175,8 +172,8 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
   unreliable.
 - **Results files:** `results/chronological` (headline), `results/multi_seed`,
   `results/paper_metrics`, `results/ablation`, `results/final_verification`,
-  `results/holdout_validation`, `results/tuning_provenance`, `results/conformal_band`. The
-  dashboard reads the first two through `GET /api/metrics/summary`.
+  `results/tuning_provenance`, `results/conformal_band`. The
+  dashboard reads the first and the last through `GET /api/metrics/summary`.
 - **Error band:** `forecasting/conformal.py` calibrates each forecast only on errors of
   forecasts measured by its anchor; `docs/ERROR_BAND.md` holds the declared protocol. Its
   input is the all-years run `chronological_eval.py --window 2003-01-01:2024-01-01`,
@@ -217,13 +214,13 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 | `forecasting/raw_model_factory.py`, `classification_adapter.py` | XGB/RF/Ridge builders; threshold categories and the binary spike classifier |
 | `backend/api.py` | FastAPI: forecasts, track record, history, visualizations, `/api/metrics/summary` |
 | `frontend/` | React + Vite dashboard (trimmed Plotly bundle in `src/utils/Plot.js`) |
-| `dataset-creation.py` | Full dataset build (downloads; see hard rule 1) |
+| `scripts/data/dataset_creation.py` | Full dataset build (downloads; see hard rule 1) |
 | `scripts/eval/`, `scripts/data/` | Evaluation, offline data tools (tuning: `datect_spark/retune.py`) |
 | `datect_spark/` | Spark 4 + Delta + MLflow on Hyak: weight tuner, MODIS -> Delta lake (makes `oad_cloud_fractions.parquet`), the precomputed store (`RESULTS.md`) |
-| `backend/precomputed.py` | The precomputed store: loads its Delta tables with deltalake (no JVM) for the API |
+| `backend/precomputed.py` | The precomputed store: loads its Delta table with deltalake (no JVM) for the API |
 | `backend/band.py`, `backend/track_record.py` | Serve-time error band; track record and per-site reliability summaries |
 | `oad/` | Ocean Anomaly Detection subproject (MODIS autoencoder; see `oad/README.md`) |
-| `papers/` | `datect/`, `oad_mdpi/`, `oad_cvpr/`, `poster/` |
+| `papers/` | `datect/`, `oad_mdpi/`, `oad_cvpr/` |
 
 **Models:** one random forest with shared settings at every beach (served as `ensemble`, weights
 (0, 1, 0); chosen over XGBoost in `docs/FORECAST_EXPERIMENTS.md` §3c); naive persistence

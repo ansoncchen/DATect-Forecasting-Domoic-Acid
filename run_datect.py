@@ -110,7 +110,7 @@ class DATectLauncher:
         data_file = self.project_root / "data/processed/final_output.parquet"
         if not data_file.exists():
             print("Data file not found at data/processed/final_output.parquet")
-            print("Please run 'python dataset-creation.py' first")
+            print("Please run 'python scripts/data/dataset_creation.py' first")
             return False
         try:
             subprocess.run(["node", "--version"], check=True, capture_output=True)

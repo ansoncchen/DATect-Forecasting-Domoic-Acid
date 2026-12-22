@@ -53,17 +53,6 @@
   "spike_probability": 0.04719996824860573,
   "spike_alert": false
  },
- "ensemble": {
-  "naive_prediction": 6.3,
-  "xgb_prediction": 5.040693283081055,
-  "rf_prediction": 5.661140230779626,
-  "ensemble_prediction": 5.040693283081055,
-  "ensemble_weights": [
-   1.0,
-   0.0,
-   0.0
-  ]
- },
  "band": {
   "lo": 0.17973613474426997,
   "hi": 12.180996640788369,

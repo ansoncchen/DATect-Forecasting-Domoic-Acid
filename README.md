@@ -81,7 +81,7 @@ It uses the fastest tools it finds: `uv` or `pip` for Python, `bun` or `npm` for
 
 ### Precomputed store (optional)
 
-Forecasts and spectral analyses are slow to compute on a laptop. The precomputed store (Delta tables) is built on Hyak with Spark, never locally, and the deployed image serves it; `run_datect.py` points the API at `./store` when it exists (see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)). A store's rows are served only where the config hash matches: the same code, data, model-library versions (`constraints.txt`), Python version (3.10) and CPU architecture (x86_64) as the Hyak env that built it. On a laptop (arm64, other versions) every row shows as stale on `/health` and requests are computed; check a store against the image instead (`docker build --platform linux/amd64 ...`, whose build fails unless the store is complete and current).
+Forecasts are slow to compute on a laptop. The precomputed store (a Delta table) is built on Hyak with Spark, never locally, and the deployed image serves it; `run_datect.py` points the API at `./store` when it exists (see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)). A store's rows are served only where the config hash matches: the same code, data, model-library versions (`constraints.txt`), Python version (3.10) and CPU architecture (x86_64) as the Hyak env that built it. On a laptop (arm64, other versions) every row shows as stale on `/health` and requests are computed; check a store against the image instead (`docker build --platform linux/amd64 ...`, whose build fails unless the store is complete and current).
 
 ```bash
 # On Hyak, at the commit you run (rows from other code, config or data are not served):
@@ -102,18 +102,17 @@ python run_datect.py
 | `sbatch datect_spark/store.sbatch` | Build the precomputed store on Spark (Hyak only) |
 | `python scripts/data/rebuild_final_output.py --recompute measurements` | Rebuild `da`/`pn` columns of the dataset offline after a change to the raw CSVs or their parsing |
 | `python scripts/data/export_oad_features.py <checkpoint>` then `rebuild_final_output.py --recompute oad` | Switch or refresh the OAD input and features |
-| `python dataset-creation.py` | Full dataset rebuild from source (re-downloads every satellite and climate series from NOAA ERDDAP; slow and often fails). Use the offline rebuild above for anything else |
+| `python scripts/data/dataset_creation.py` | Full dataset rebuild from source (re-downloads every satellite and climate series from NOAA ERDDAP; slow and often fails). Use the offline rebuild above for anything else |
 | `bash scripts/eval/golden_baseline.sh <git-ref>` | Re-run every evaluation behind a reported number (Hyak) |
 | `sbatch datect_spark/retune.sbatch` | Propose weights for the retired per-site configuration (Spark, Hyak); the served model does not use them |
 | `gh workflow run publish-image.yml -f store_tag=store-<commit>` | Build, check and publish the production image that Render runs (`render.yaml`) |
-| `PROJECT_ID=<gcp-project> ./deploy/deploy_gcloud.sh` | Deploy to Google Cloud Run (needs billing) |
 
 ## Environment Variables
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `ALLOWED_ORIGINS` | unset | Comma-separated CORS origins; unset allows only localhost dev servers, so set it in production |
-| `DATECT_PRECOMPUTED_DIR` | unset (`run_datect.py` sets `./store` if it exists) | Directory of the precomputed store's Delta tables (forecasts, retrospective, spectral, correlation; built on Spark). Rows whose config hash matches are served; everything else is computed on demand |
+| `DATECT_PRECOMPUTED_DIR` | unset (`run_datect.py` sets `./store` if it exists) | Directory of the precomputed store's Delta table (forecasts; built on Spark). Rows whose config hash matches are served; everything else is computed on demand |
 
 Further `DATECT_*` variables for experiments (feature drops, per-site overrides, ablations) are documented in [CLAUDE.md](CLAUDE.md).
 
@@ -122,7 +121,6 @@ Further `DATECT_*` variables for experiments (feature drops, per-site overrides,
 ```
 DATect-Forecasting-Domoic-Acid/
 ├── run_datect.py                   # Local launcher (API + dashboard + browser)
-├── dataset-creation.py             # Full dataset build from source downloads
 ├── config.py                       # Sites, data sources, structural constants
 ├── config/
 │   └── tuned_hyperparameters.json  # All tuned values + provenance
@@ -149,14 +147,13 @@ DATect-Forecasting-Domoic-Acid/
 │   └── processed/                  # final_output.parquet, oad_scores.parquet, oad_cloud_fractions.parquet
 ├── scripts/
 │   ├── eval/                       # Evaluation, ablation, golden baseline
-│   └── data/                       # Offline dataset rebuild, OAD feature export
+│   └── data/                       # Offline dataset rebuild, full build from downloads, OAD feature export
 ├── results/                        # Committed outputs behind reported numbers
 │                                   # (chronological, multi_seed, paper_metrics, conformal_band,
 │                                   #  spark_lake, serving, store, ablation, tuning_provenance, ...)
 ├── datect_spark/                   # Spark + Delta Lake + MLflow on Hyak (re-tune, MODIS lake, serving)
 ├── oad/                            # Ocean Anomaly Detection subproject (MODIS autoencoder)
-├── papers/                         # datect/, oad_mdpi/, oad_cvpr/, poster/
-├── deploy/                         # cloudbuild.yaml, deploy_gcloud.sh
+├── papers/                         # datect/, oad_mdpi/, oad_cvpr/
 ├── docs/                           # Documentation (below)
 ├── tests/                          # Pytest suite
 ├── Dockerfile.production
@@ -165,13 +162,13 @@ DATect-Forecasting-Domoic-Acid/
 └── CITATION.cff
 ```
 
-`dataset-creation.py` caches satellite data in `data/intermediate/` (not committed).
+`scripts/data/dataset_creation.py` caches satellite data in `data/intermediate/` (not committed).
 
 ## Using the Dashboard
 
 1. Forecast: pick a site and a forecast date. The page shows the predicted DA with its error range, the spike alert level, the latest measurement before the forecast, and, for a past week, what happened.
 2. Track record: how the forecasts performed on the 2022–2023 holdout and the 2019–2021 validation windows.
-3. Data explorer and About: charts of the underlying data, and the method and its limits.
+3. Data explorer and About: the toxin at every site and the algae beside it over time, and the method and its limits.
 
 **Risk categories** (left-closed bins; a value on a boundary belongs to the higher category):
 
@@ -192,7 +189,7 @@ All tunable values live in `config/tuned_hyperparameters.json`. The served model
 sbatch -o ~/datect-spark-logs/%x-%j.out -e ~/datect-spark-logs/%x-%j.err datect_spark/retune.sbatch
 ```
 
-Evaluations are listed in [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md); `results/tuning_provenance/` keeps the outputs of the earlier sweeps behind the current JSON.
+Evaluations are listed in [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md); `results/tuning_provenance/` keeps the winners of the grid search behind the current JSON.
 
 To re-run every evaluation behind a reported number for a commit, use the golden baseline (`scripts/eval/golden_baseline.sh`, then `scripts/eval/compare_golden.py` to diff two runs).
 
@@ -206,7 +203,7 @@ Env-var overlays (`DATECT_HPARAM_OVERRIDE_JSON`, `DATECT_SPIKE_CLASSIFIER_JSON`,
 L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"
 sbatch $L datect_spark/modis_lake.sbatch                                  # MODIS NetCDFs -> bronze/silver/gold Delta
 sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # time the reference cube scripts
-sbatch $L --export=ALL,MAIN_SHA=$(git rev-parse origin/main) datect_spark/serving.sbatch  # latency, precompute, parity
+sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch  # precompute, parity
 sbatch datect_spark/retune.sbatch                                         # weight re-tune of the retired per-site configuration
 ```
 
@@ -243,14 +240,13 @@ Every job checks its output against the existing pipeline exactly. Measurements,
 | [docs/ERROR_BAND.md](docs/ERROR_BAND.md) | The 80% conformal band: protocol and results |
 | [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md) | Tracing and reproducing the reported numbers; evaluation and tuning script index |
 | [docs/PIPELINE_DEEP_DIVE.md](docs/PIPELINE_DEEP_DIVE.md) | Forecast pipeline, temporal safeguards, API flow |
-| [docs/DATA_PIPELINE_DETAILED.md](docs/DATA_PIPELINE_DETAILED.md) | `dataset-creation.py` |
+| [docs/DATA_PIPELINE_DETAILED.md](docs/DATA_PIPELINE_DETAILED.md) | `scripts/data/dataset_creation.py` |
 | [docs/OAD_INTEGRATION_RESULTS.md](docs/OAD_INTEGRATION_RESULTS.md) | How OAD features enter DATect and what was learned |
 | [docs/HYAK_SETUP.md](docs/HYAK_SETUP.md) | Hyak (UW Klone) cluster workflow |
 | [docs/DATA_ENGINEERING.md](docs/DATA_ENGINEERING.md) | Overview of the data systems: lake, training runs, batch forecasts, reproducibility |
 | [datect_spark/RESULTS.md](datect_spark/RESULTS.md) | Spark, Delta Lake and MLflow on Hyak: re-tune, MODIS lake, forecast serving; parity, sizes, timings |
-| [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Store rebuild on Hyak; Render (free) and Cloud Run deploys |
+| [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Store rebuild on Hyak; Render (free) deploy |
 | [docs/VISUALIZATIONS_GUIDE.md](docs/VISUALIZATIONS_GUIDE.md) | Reading the dashboard charts |
-| [docs/superpowers/](docs/superpowers/) | Dated design specs and plans (transport-aware forecasting, never built as designed; dashboard; engine cleanup) |
 | [oad/README.md](oad/README.md), [oad/RESULTS.md](oad/RESULTS.md), [oad/OAD_STORYLINE.md](oad/OAD_STORYLINE.md) | OAD subproject: workflow, results, narrative |
 
 ## Deployment
@@ -261,17 +257,6 @@ The app runs as one container (API, built frontend and the precomputed store) on
 2. `gh workflow run publish-image.yml -f store_tag=store-<commit>` builds the image (refusing a stale store), checks that it serves a precomputed forecast and pushes `ghcr.io/ansoncchen/datect`.
 3. The workflow's last step triggers the Render deploy (with the `RENDER_DEPLOY_HOOK` secret set); Render runs that image as the free web service defined in `render.yaml`, live at https://datect.onrender.com.
 
-The Google Cloud Run path needs billing enabled. Copy the Hyak-built store into `./store` first, built at the commit you deploy; the deploy script bakes it into the image and stops if `./store` is missing or empty. Then:
-
-```bash
-gcloud auth login
-export PROJECT_ID=your-gcp-project-id
-export REGION=us-west1               # optional; this is the default
-./deploy/deploy_gcloud.sh
-```
-
-The script enables the required APIs, builds with Cloud Build (`deploy/cloudbuild.yaml`) and deploys the `datect-api` Cloud Run service. See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
-
 ## Troubleshooting
 
 | Issue | Solution |
@@ -281,7 +266,6 @@ The script enables the required APIs, builds with Cloud Build (`deploy/cloudbuil
 | Port 8000 or 3000 in use | The launcher frees them on macOS/Linux; otherwise `lsof -ti:8000,3000 \| xargs kill` |
 | Node.js missing or older than 18 | Install a current version from [nodejs.org](https://nodejs.org/) or `brew upgrade node` |
 | Forecasts are slow | Use the Hyak-built store in `./store`; `/health` shows whether its rows match this code (stale rows are computed on demand) |
-| Deploy fails on authentication | `gcloud auth list`, `gcloud auth application-default login`, check `PROJECT_ID` |
 
 ## License
 

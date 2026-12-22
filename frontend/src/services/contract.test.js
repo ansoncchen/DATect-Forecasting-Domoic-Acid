@@ -28,11 +28,9 @@ describe('contract adapters', () => {
     expect(f.recentMeasurements.at(-1)).toEqual(f.lastMeasurement)
   })
 
-  it('maps parts, drivers and provenance', () => {
+  it('maps drivers, most important first', () => {
     const f = toForecast(forecastFixture)
-    expect(f.parts).toEqual({ xgb: 5.040693283081055, rf: 5.661140230779626, naive: 6.3, weights: [1, 0, 0] })
     expect(f.drivers[0].importance).toBeGreaterThanOrEqual(f.drivers[1].importance)
-    expect(f.provenance).toEqual({ source: 'computed', modelVersion: null, trainingSamples: 1093 })
     expect(f.bandPExceed).toBe(0.046)
   })
 
@@ -47,7 +45,7 @@ describe('contract adapters', () => {
   it('keeps measurements on a failed forecast', () => {
     const f = toForecast(forecastFailedFixture)
     expect(f.error).toBeTruthy(); expect(f.value).toBeNull(); expect(f.alert).toBeNull(); expect(f.band).toBeNull()
-    expect(f.parts).toBeNull(); expect(f.drivers).toEqual([])
+    expect(f.drivers).toEqual([])
     expect(f.anchorDate).toBe('2002-12-30')
     expect(f.lastMeasurement).toBeTruthy(); expect(f.recentMeasurements).toHaveLength(6)
   })
@@ -73,7 +71,7 @@ describe('contract adapters', () => {
   it('builds config thresholds, levels, categories and site order', () => {
     const c = toConfig(configFixture, sitesFixture)
     expect(c.spikeThreshold).toBe(20); expect(c.regressionAlert).toBe(12); expect(c.classifierCutoff).toBe(0.1)
-    expect(c.levels.find(l => l.name === 'Warning')).toMatchObject({ cutoff: 0.35, placeholder: false })
+    expect(c.levels.find(l => l.name === 'Warning')).toEqual({ name: 'Warning', cutoff: 0.35 })
     expect(c.windows.holdout.label).toBe('2022–2023'); expect(c.windows.validation.label).toBe('2019–2021')
     expect(c.categories.map(k => k.lo)).toEqual([0, 5, 20, 40]); expect(c.categories.at(-1).hi).toBe(Infinity)
     expect(c.categories.map(k => k.label)).toEqual(['Low', 'Moderate', 'High', 'Extreme'])
@@ -85,22 +83,20 @@ describe('contract adapters', () => {
   it('maps the holdout reliability summary', () => {
     const r = toSummary(summaryFixture).reliability.holdout
     expect(r.overall.onsets).toEqual({ n: 27, caught: 19, quiet: 292, quietAlarmed: 87 })
-    expect(r.overall.alarms).toEqual({ n: 106, followed: 19, falseBelow5: 21, false5To10: 18, falseNearMiss: 48 })
+    expect(r.overall.alarms).toEqual({ n: 106, followed: 19, falseNearMiss: 48 })
     expect(r.overall.levels.Watch).toEqual({ weeks: 68, followed: 9 })
     expect(r.overall.levels.Warning).toEqual({ weeks: 38, followed: 10 })
+    expect(r.overall.band.onsetsInside).toBe(summaryFixture.reliability.holdout.summary.band.onsets_inside)
     expect(r.perSite.Newport.band).toMatchObject({ inside: 23, nBanded: 48 })
     expect(r.perSite.Newport.onsets).toEqual({ n: 6, caught: 5, quiet: 24, quietAlarmed: 8 })
     expect(r.perSite['Cannon Beach'].n).toBe(2); expect(r.perSite['Cannon Beach'].r2).toBeNull()
   })
 
-  it('maps the headline from overall and per_site', () => {
+  it('maps the headline from overall', () => {
     const s = toSummary(summaryFixture)
     expect(s.headline.overall.n).toBe(409)
     expect(s.headline.overall.r2.value).toBeCloseTo(0.516, 3)
     expect(s.headline.overall.r2.ci).toHaveLength(2)
-    expect(s.headline.overall.spike.recall).toBeCloseTo(0.845, 3)
-    expect(s.headline.perSite.Newport.nSpikes).toBe(16)
-    expect(s.source).toEqual(summaryFixture.source)
   })
 
   it('normalizes r2 sent as a number or as [v, lo, hi]', () => {
@@ -113,7 +109,7 @@ describe('contract adapters', () => {
   it('maps all-sites rows with the fields the endpoint lacks as null', () => {
     const rows = toAllSites(allSitesFixture)
     expect(rows).toHaveLength(10)
-    expect(rows[0]).toMatchObject({ site: 'Kalaloch', date: '2023-12-25', error: null, parts: null, categoryChances: expect.any(Array) })
+    expect(rows[0]).toMatchObject({ site: 'Kalaloch', date: '2023-12-25', error: null, categoryChances: expect.any(Array) })
     expect(rows[0].recentMeasurements).toEqual([])
     expect(rows[0].drivers).toEqual([])
   })

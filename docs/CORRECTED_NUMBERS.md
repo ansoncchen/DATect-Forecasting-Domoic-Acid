@@ -268,7 +268,8 @@ but it is one seed; see the deterministic per-site check below.
 
 **Per-site configuration on the deterministic windows** (`chronological_eval.py` with
 `DATECT_USE_PER_SITE_MODELS=false`, Hyak job 42671548;
-`results/chronological_no_per_site/`). "Off" meant, at `93518c7d`, equal XGB/RF
+`results/chronological_no_per_site/`; the prediction rows of both runs, behind the
+paired intervals, are in commit `c2c5e08e`). "Off" meant, at `93518c7d`, equal XGB/RF
 weights, no per-site feature subsets and no per-site hyperparameters; since
 `1c9206c6` off is the random forest alone, the served model.
 
@@ -472,7 +473,8 @@ run's forest column exactly (635, 409 and 3,510 of 3,510 rows).
 | 5 seeds, all years (20%) | R² 0.448 ± 0.034, MAE 6.32 | R² 0.407 ± 0.035, MAE 6.75 | — |
 | Paper sample (seed 123, 40%, all years) | R² 0.464, MAE 6.61 | R² 0.447, MAE 7.04 | — |
 
-Paired intervals from `scripts/eval/one_algorithm_compare.py` (2,000 row resamples).
+Paired intervals from `scripts/eval/one_algorithm_compare.py` (2,000 row resamples);
+the script and its input rows are at tag `model-choice-evidence` (`59bb0597`).
 Both deterministic windows are ties, with log-scale R² up (holdout 0.370 → 0.413,
 validation 0.343 → 0.387) and the hybrid alert unchanged or one onset better.
 
@@ -603,7 +605,7 @@ pre-cleanup golden run (`compare_golden.py`).
 | Commit | Change | Effect on reported numbers |
 |---|---|---|
 | `81718fff` | Models seeded by `MODEL_SEED = 42`, separate from the sampling seed | None: published runs already trained with 42 in loky workers |
-| `9c435f59` | Per-anchor XGB tuning off by default (`DATECT_PER_ANCHOR_TUNING`) | None for reported numbers (all ran with it off). Tuning changes 23% of predictions without improving skill (pooled R² 0.414 on vs 0.417 off) |
+| `9c435f59` | Per-anchor XGB tuning off by default (`DATECT_PER_ANCHOR_TUNING`) | None for reported numbers (all ran with it off). Tuning changes 23% of predictions without improving skill (pooled R² 0.414 on vs 0.417 off; prediction rows in `results/holdout_validation/` at tag `pre-cleanup-2026-12`) |
 | `af778bd1` | One spike rule: actual ≥ 20, alert ≥ 12; left-closed categories | Spike counts and `weeks_since_last_spike` |
 | `6ac5ea78` | `"<1"` → LOD/2 = 0.5 (339 readings); PN `"12,345"` parsed (1,604 values); dates stripped | 5 more holdout and 3 more validation test points; training targets |
 | `a3368361` | OAD features from the `mae070` checkpoint | Within noise (see ablation) |

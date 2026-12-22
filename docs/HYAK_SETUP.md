@@ -41,7 +41,7 @@ cd /gscratch/stf/$USER/DATect-Forecasting-Domoic-Acid     # your clone
 $PY -m pip install -r requirements.txt -r requirements-dev.txt -r oad/requirements.txt
 ```
 
-`requirements.txt` covers the engine, API and `dataset-creation.py`; `requirements-dev.txt` adds pytest, ruff and matplotlib; `oad/requirements.txt` adds torch, zarr and dask for the OAD subproject. Call the interpreter by path (no activation needed). DATect sbatch files take it from `DATECT_PY`:
+`requirements.txt` covers the engine, API and `scripts/data/dataset_creation.py`; `requirements-dev.txt` adds pytest, ruff and matplotlib; `oad/requirements.txt` adds torch, zarr and dask for the OAD subproject. Call the interpreter by path (no activation needed). DATect sbatch files take it from `DATECT_PY`:
 
 ```bash
 export DATECT_PY=/gscratch/stf/$USER/envs/datect_scratch/bin/python
@@ -93,7 +93,7 @@ Prediction parquets must match exactly; metric tables may differ only within a r
 sbatch -o ~/datect-spark-logs/%x-%j.out -e ~/datect-spark-logs/%x-%j.err datect_spark/store.sbatch
 ```
 
-It runs on the node's local disk (the shared scratch filesystems refuse writes when full) and saves the store's Delta tables to `~/datect-store/<commit>/`. Copy that to `./store` on your machine (see [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)).
+It runs on the node's local disk (the shared scratch filesystems refuse writes when full) and saves the store's Delta table to `~/datect-store/<commit>/`. Copy that to `./store` on your machine (see [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)).
 
 ## OAD subproject
 

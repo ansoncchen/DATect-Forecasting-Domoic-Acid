@@ -74,6 +74,16 @@ export function siteRecordText(site, onsets) {
   return `${site}: ${jumps}; ${followed}.`
 }
 
+/**
+ * How the likely range did at sudden rises, where it holds far less often than overall. Pass the
+ * all-sites record: one site has too few rises to show it.
+ * @param {import('../services/contract').Reliability} overall
+ * @returns {string}
+ */
+export function rangeAtRisesText({ band, onsets }) {
+  return `The likely range describes typical weeks, not jumps: across all sites it held at ${band.onsetsInside} of ${onsets.n} sudden rises. The rise alert is there for those.`
+}
+
 const COUNT_WORDS = ['one', 'two', 'three', 'four', 'five']
 
 /**
@@ -100,7 +110,7 @@ export function jumpDefinition(threshold) {
  * @returns {string}
  */
 export function scoreCaption(threshold) {
-  return `classifier score for a jump to ≥ ${threshold} µg/g next week. Not a calibrated chance.`
+  return `classifier score for ${threshold} µg/g or more next week. Not a calibrated chance.`
 }
 
 /**

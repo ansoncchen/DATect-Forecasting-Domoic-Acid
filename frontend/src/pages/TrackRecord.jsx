@@ -3,12 +3,13 @@ import { useConfig } from '../context/ConfigContext'
 import { getSiteHistory, getTrackRecord } from '../services/datect'
 import { buildGroundTraces } from '../lib/groundTraces'
 import { exportCsv } from '../lib/csv'
-import { jumpDefinition } from '../lib/copy'
+import { jumpDefinition, rangeAtRisesText } from '../lib/copy'
 import { formatPct, formatStat, formatValue } from '../lib/format'
 import Panel from '../components/ui/Panel'
 import More from '../components/ui/More'
 import Caution from '../components/ui/Caution'
 import Plot from '../utils/Plot'
+import AlertLevelTable from '../components/trackrecord/AlertLevelTable'
 import WindowSelector from '../components/trackrecord/WindowSelector'
 import PerSiteTable, { RangeHeld } from '../components/trackrecord/PerSiteTable'
 import PredictedVsActualChart from '../components/trackrecord/PredictedVsActualChart'
@@ -149,7 +150,10 @@ function TrackRecordPage({ config }) {
                     note={scope.alarms.n > scope.alarms.followed ? `${scope.alarms.falseNearMiss} of the false alarms came close (10–20 µg/g)` : null}
                   />
                 </dl>
-                <p className="mt-4 text-xs text-gray-500">{jumpDefinition(config.spikeThreshold)}</p>
+                {data.overall.onsets.n > 0 && (
+                  <p className="mt-4 text-sm text-gray-700 max-w-3xl">{rangeAtRisesText(data.overall)}</p>
+                )}
+                <p className="mt-2 text-xs text-gray-500">{jumpDefinition(config.spikeThreshold)}</p>
                 <More summary="Show statistics" className="mt-3">
                   <dl className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-3 text-sm">
                     <Item label="N">{scope.n}</Item>
@@ -183,6 +187,18 @@ function TrackRecordPage({ config }) {
               </>
             )}
           </Panel>
+
+          {scope && (
+            <Panel className="p-5">
+              <h2 className="text-base font-semibold">What each alert level meant, {site || 'all sites'}</h2>
+              <p className="text-sm text-gray-600 mt-0.5 max-w-3xl">
+                How many weeks at each level were followed by a sudden rise. Weeks already at or above{' '}
+                {config.spikeThreshold} µg/g are left out, because the alert does not apply to them.
+                {site && ' One site has few rises, so read these as counts, not rates.'}
+              </p>
+              <AlertLevelTable reliability={scope} config={config} />
+            </Panel>
+          )}
 
           <Panel className="p-5">
             <h2 className="text-base font-semibold">Compared with simpler methods, {site || 'all sites'}</h2>

@@ -7,7 +7,7 @@ import { windowLabel } from '../lib/format'
  *
  * @typedef {{
  *   spikeThreshold: number, regressionAlert: number, classifierCutoff: number,
- *   levels: { name: string, cutoff: number | null, placeholder: boolean }[],
+ *   levels: { name: string, cutoff: number | null }[],
  *   categories: { lo: number, hi: number, label: string }[],
  *   windows: { validation: Window, holdout: Window },
  *   bandLevel: number, newestMeasurement: string, latestWeek: string,
@@ -98,7 +98,7 @@ export function toConfig(raw, rawSites) {
     spikeThreshold: raw.spike_threshold,
     regressionAlert: raw.regression_alert_threshold,
     classifierCutoff: raw.classifier_alert_cutoff,
-    levels: raw.alert_levels.map((l) => ({ name: l.name, cutoff: l.cutoff, placeholder: l.placeholder })),
+    levels: raw.alert_levels.map((l) => ({ name: l.name, cutoff: l.cutoff })),
     categories: raw.category_labels.map((label, i) => ({
       lo: bins[i],
       hi: bins[i + 1] === null ? Infinity : bins[i + 1],

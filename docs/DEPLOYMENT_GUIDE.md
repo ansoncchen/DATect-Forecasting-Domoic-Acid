@@ -76,7 +76,7 @@ Three stages:
 
 1. **Python deps** (`python:3.10-slim`, the Hyak Spark env's Python): `uv pip install -r requirements.txt -c constraints.txt`.
 2. **Frontend** (`node:22-slim`): `npm ci`, `npm run build` → `frontend/dist`.
-3. **Runtime** (`python:3.10-slim`): copies `backend/`, `forecasting/`, `data/`, `config/` (needed: `config.py` loads `config/tuned_hyperparameters.json` at import), `config.py`, `results/chronological`, `results/multi_seed` and `results/conformal_band` (read by `GET /api/metrics/summary`, the track record and the error band), `store/`, and the built frontend. The build fails early if `store/` or `frontend/dist` is missing, `import fastapi, granian, deltalake, config` fails, or the store is not complete and current for the image (skipped with `--build-arg REQUIRE_CURRENT_STORE=0`, which CI's stub store uses). Runs as a non-root user on port 8080 with a `/health` healthcheck; starts Granian (`DATECT_USE_GRANIAN=1`, the default) or Uvicorn.
+3. **Runtime** (`python:3.10-slim`): copies `backend/`, `forecasting/`, `data/`, `config/` (needed: `config.py` loads `config/tuned_hyperparameters.json` at import), `config.py`, `results/chronological` and `results/conformal_band` (read by `GET /api/metrics/summary`, the track record and the error band), `store/`, and the built frontend. The build fails early if `store/` or `frontend/dist` is missing, `import fastapi, granian, deltalake, config` fails, or the store is not complete and current for the image (skipped with `--build-arg REQUIRE_CURRENT_STORE=0`, which CI's stub store uses). Runs as a non-root user on port 8080 with a `/health` healthcheck; starts Granian (`DATECT_USE_GRANIAN=1`, the default) or Uvicorn.
 
 Build inputs are whitelisted: `.dockerignore` admits only what the Dockerfile copies. A new directory the image needs must be added to both.
 
@@ -117,5 +117,5 @@ curl https://SERVICE_URL/api/metrics/summary
 |---|---|
 | Docker build fails at `ls -la ./store/` | `store/` absent from the build context. Build the store on Hyak and copy it (sections 1–2). |
 | Container exits at startup | Check the logs; startup errors reach them (no stderr redirection). A missing `COPY` (e.g. `config/`) shows up as an import error. |
-| `/api/metrics/summary` returns 404 | `results/chronological` missing from the image (without `results/multi_seed` the multi-seed fields are empty). |
+| `/api/metrics/summary` returns 404 | `results/chronological` missing from the image. |
 | Forecasts, retrospective or spectral views are slow | `/health` shows why: no store, or its rows are stale (`stale_rows` > 0: built from other code, config, data or library versions). Rebuild the store at the deployed commit. Forecasts are precomputed for weekly dates and the `ensemble` model only; other requests are always computed. |

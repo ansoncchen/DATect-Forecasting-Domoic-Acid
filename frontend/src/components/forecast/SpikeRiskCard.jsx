@@ -50,7 +50,6 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
   // A level's record describes weeks the classifier scored, so it does not stand behind a week it did not.
   const record = levelName && score != null ? holdout?.overall.levels[levelName] : null
   const recent = (recentMeasurements ?? []).slice(-5)
-  const placeholders = config.levels.filter((l) => l.placeholder)
 
   return (
     <Panel className="p-5">
@@ -112,11 +111,6 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
               <p>{jumpDefinition(threshold)}</p>
               {holdout && <p>{trackRecordText(holdout.overall, holdoutLabel)}</p>}
               {holdout?.perSite[site] && <p>{siteRecordText(site, holdout.perSite[site].onsets)}</p>}
-              {placeholders.map((l) => (
-                <p key={l.name} className="text-gray-400">
-                  The {l.name} cutoff is a placeholder until the alert experiments set the levels.
-                </p>
-              ))}
             </div>
           </div>
         </More>

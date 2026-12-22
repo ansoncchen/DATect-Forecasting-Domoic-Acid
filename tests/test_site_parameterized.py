@@ -11,7 +11,6 @@ Exercises:
 from pathlib import Path
 import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -24,7 +23,6 @@ from forecasting.per_site_models import (
     apply_site_rf_params,
 )
 from forecasting.oad_features import SITE_TO_REGION
-from backend.api import app
 from backend.visualizations import (
     generate_correlation_heatmap,
     generate_sensitivity_analysis,
@@ -134,19 +132,7 @@ class TestSiteParameterized:
         # Returns either an empty list (if N < 20 for test slice) or list of plots
         assert isinstance(plots, list)
 
-    # 3. FastAPI endpoints (10 sites = 10 tests)
-    @pytest.mark.parametrize("site", SITES)
-    def test_api_historical_endpoint_for_site(self, site):
-        """Verify historical endpoints return valid JSON and status 200 for every site."""
-        with TestClient(app) as client:
-            site_slug = site.lower().replace(" ", "-")
-            response = client.get(f"/api/historical/{site_slug}")
-            assert response.status_code == 200
-            data = response.json()
-            assert data["rows"] and data["series"].startswith("raw measurements")
-            assert data["site"] == site
-
-    # 4. End-to-End Pipeline Combinatorics (10 sites × 4 dates × 5 models = 200 tests)
+    # 3. End-to-End Pipeline Combinatorics (10 sites × 4 dates × 5 models = 200 tests)
     @pytest.mark.parametrize("site", SITES)
     @pytest.mark.parametrize("date", DATES)
     @pytest.mark.parametrize("model", MODELS)
@@ -169,7 +155,7 @@ class TestSiteParameterized:
         assert "predicted_da" in result and result["predicted_category"] in (0, 1, 2, 3)
         assert "naive_prediction" in result
 
-    # 5. Temporal Integrity Boundaries (20 tests)
+    # 4. Temporal Integrity Boundaries (20 tests)
     @pytest.mark.parametrize("anchor_offset", range(1, 21))
     def test_verify_no_leakage_bounds(self, anchor_offset):
         """Verify that any date overlap throws AssertionError in leakage checker."""

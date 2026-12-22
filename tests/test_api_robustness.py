@@ -55,15 +55,9 @@ def test_resolve_site_mapping():
     assert resolve_site("Unknown Site") == "Unknown Site"  # returns input as fallback
 
 
-def test_api_root_and_health():
-    """Verify basic health check and root endpoints return status 200."""
+def test_api_health():
+    """Verify the health check returns status 200."""
     with TestClient(app) as client:
-        # Test Root
-        response = client.get("/api")
-        assert response.status_code == 200
-        assert "DATect" in response.json()["message"]
-
-        # Test Health
         response = client.get("/health")
         assert response.status_code == 200
         assert response.json()["status"] == "healthy"
@@ -95,11 +89,9 @@ def test_metrics_summary_reads_committed_results():
         response = client.get("/api/metrics/summary")
         assert response.status_code == 200
         data = response.json()
-        assert data["holdout_window"]["start"] == "2022-01-01"
         assert len(data["overall"]["r2"]) == 3  # point estimate and bootstrap CI
         assert data["overall"]["n"] > 0
         assert data["per_site"]
-        assert data["multi_seed"]["n_seeds"] == 5
 
 
 def test_config_exposes_protocol_constants():
@@ -115,8 +107,8 @@ def test_config_exposes_protocol_constants():
     assert c["band_level"] == 0.8
     levels = {lv["name"]: lv for lv in c["alert_levels"]}
     assert list(levels) == ["Quiet", "Watch", "Warning"]
-    assert levels["Warning"]["placeholder"] is False and levels["Warning"]["cutoff"] == 0.35
-    assert levels["Watch"]["placeholder"] is False
+    assert levels["Quiet"]["cutoff"] is None and levels["Watch"]["cutoff"] == config.SPIKE_ALERT_PROB_THRESHOLD
+    assert levels["Warning"]["cutoff"] == 0.35
     assert c["category_bins"] == [0, 5, 20, 40, None] and len(c["category_labels"]) == 4
     assert c["eval_windows"]["holdout_start"] == "2022-01-01"
     assert c["sites_north_to_south"][0] == "Kalaloch" and c["sites_north_to_south"][-1] == "Gold Beach"
@@ -124,7 +116,6 @@ def test_config_exposes_protocol_constants():
     newest = load_raw_da_measurements()["date"].max().date().isoformat()
     assert c["newest_measurement_date"] == newest
     assert c["latest_forecast_week"] == sites["date_range"]["max"]
-    assert c["forecast_model"] == config.FORECAST_MODEL   # existing keys stay
 
 
 def test_summary_reliability_per_site():
@@ -143,19 +134,6 @@ def test_site_states_follow_the_columbia_border():
     import config
     assert config.SITE_STATES["Clatsop Beach"] == "OR" and config.SITE_STATES["Cannon Beach"] == "OR"
     assert config.SITE_STATES["Copalis"] == "WA" and config.SITE_STATES["Newport"] == "OR"
-
-
-def test_historical_returns_raw_measurements():
-    """/api/historical serves the real measurements (one per site-day at the max), not the gap-filled weekly series."""
-    from forecasting.raw_data_forecaster import load_raw_da_measurements
-    m = load_raw_da_measurements()
-    expected = m[m["site"] == "Newport"].sort_values("date")
-    with TestClient(app) as client:
-        body = client.get("/api/historical/newport", params={"limit": 100000}).json()
-        assert client.get("/api/historical/atlantis").status_code == 404
-    assert body["site"] == "Newport" and "raw measurements" in body["series"]
-    assert body["rows"] == [{"date": d.date().isoformat(), "value": float(v)}
-                            for d, v in zip(expected["date"], expected["da_raw"])]
 
 
 def test_metrics_summary_is_computed_once_per_process():

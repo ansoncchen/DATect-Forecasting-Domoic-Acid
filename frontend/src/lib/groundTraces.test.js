@@ -14,9 +14,9 @@ const cfg = {
   spikeThreshold: 20,
   bandLevel: 0.8,
   levels: [
-    { name: 'Quiet', cutoff: null, placeholder: false },
-    { name: 'Watch', cutoff: 12, placeholder: false },
-    { name: 'Warning', cutoff: 0.3, placeholder: false },
+    { name: 'Quiet', cutoff: null },
+    { name: 'Watch', cutoff: 12 },
+    { name: 'Warning', cutoff: 0.3 },
   ],
 }
 const allX = (traces) => traces.flatMap((t) => t.x ?? [])

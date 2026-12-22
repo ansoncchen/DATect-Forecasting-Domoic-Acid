@@ -7,7 +7,7 @@ import logging
 import os
 from pathlib import Path
 from datetime import datetime, date
-from typing import Dict, List, Literal, Optional
+from typing import Dict, List, Literal
 from functools import lru_cache
 
 import numpy as np
@@ -31,7 +31,6 @@ from backend.visualizations import (
     generate_time_series_comparison,
     generate_waterfall_plot,
     generate_spectral_analysis,
-    generate_band_plot,
 )
 from backend import precomputed, track_record
 from backend.records import clean_for_json  # noqa: F401 (re-exported)
@@ -127,16 +126,6 @@ class ForecastRequest(BaseModel):
 class SiteInfo(BaseModel):
     sites: List[str]
     date_range: Dict[str, date]
-    site_mapping: Dict[str, str]
-
-@app.get("/api")
-def root():
-    """Root endpoint with API information."""
-    return {
-        "message": "DATect API - Domoic Acid Forecasting System",
-        "version": "1.0.0",
-            "docs": "/docs"
-    }
 
 @app.get("/health")
 def health_check():
@@ -153,57 +142,25 @@ def get_sites():
         data['date'] = pd.to_datetime(data['date'])
         
         sites = sorted(data['site'].unique().tolist())
-        # Also provide lowercase versions for easier API access
-        site_mapping = {site.lower().replace(' ', '-'): site for site in sites}
         date_range = {
             "min": data['date'].min().date(),
             "max": data['date'].max().date()
         }
         
-        return SiteInfo(sites=sites, date_range=date_range, site_mapping=site_mapping)
+        return SiteInfo(sites=sites, date_range=date_range)
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to load site information: {str(e)}")
-
-@app.get("/api/historical/{site}")
-def get_historical_data(
-    site: str,
-    start_date: Optional[date] = None,
-    end_date: Optional[date] = None,
-    limit: int = 1000
-):
-    """Real DA measurements at a site, one per site-day at the max: not the
-    gap-filled weekly series the models train on."""
-    actual_site = _known_site(site)
-    m = _raw_measurements()
-    rows = m[m["site"] == actual_site]
-    if start_date:
-        rows = rows[rows["date"] >= _request_date(start_date)]
-    if end_date:
-        rows = rows[rows["date"] <= _request_date(end_date)]
-    rows = rows.sort_values("date").tail(limit)
-    return {
-        "site": actual_site,
-        "series": "raw measurements, one per site-day at the max",
-        "count": len(rows),
-        "rows": [{"date": d.date().isoformat(), "value": float(v)} for d, v in zip(rows["date"], rows["da_raw"])],
-    }
-
 
 @lru_cache(maxsize=1)
 def _load_metrics_summary() -> dict:
     """Headline evaluation metrics, read from the committed results in results/.
 
     The dashboard shows these instead of hardcoding numbers that drift from the
-    latest evaluation: the deterministic chronological holdout (overall and per
-    site) and the 5-seed bootstrap confirmation on the same window.
+    latest evaluation: the deterministic chronological holdout, overall and per
+    site, and the reliability counts of both windows.
     """
-    import glob
     import json
-
-    from sklearn.metrics import r2_score
-
-    from forecasting.tuned_config import get_eval_windows
 
     window = get_eval_windows()
     start, end = window["holdout_start"], window["holdout_end"]
@@ -212,13 +169,6 @@ def _load_metrics_summary() -> dict:
     chrono = json.loads(
         (results / "chronological" / f"chronological_regression_ensemble_{tag}.json").read_text()
     )
-
-    seed_r2 = []
-    for path in sorted(glob.glob(str(results / "multi_seed" / "*_predictions.parquet"))):
-        df = pd.read_parquet(path, columns=["date", "actual_da", "predicted_da"])
-        df["date"] = pd.to_datetime(df["date"])
-        held = df[(df["date"] >= start) & (df["date"] < end)]
-        seed_r2.append(float(r2_score(held["actual_da"], held["predicted_da"])))
 
     reliability = {}
     for name in ("holdout", "validation"):
@@ -229,19 +179,12 @@ def _load_metrics_summary() -> dict:
         }
 
     return {
-        "holdout_window": {"start": start, "end": end},
         "overall": chrono["overall"],
         "per_site": chrono["per_site"],
-        "multi_seed": {
-            "n_seeds": len(seed_r2),
-            "r2_mean": float(np.mean(seed_r2)) if seed_r2 else None,
-            "r2_std": float(np.std(seed_r2)) if seed_r2 else None,
-        },
         "reliability": reliability,
         "source": {
             "chronological": f"results/chronological/chronological_regression_ensemble_{tag}.json",
             "band": track_record.BAND_PREDICTIONS_PATH,
-            "multi_seed": "results/multi_seed/*_predictions.parquet",
         },
     }
 
@@ -298,7 +241,7 @@ def get_site_history(site: str, since: date = date(2019, 1, 1), until: date | No
 
 @app.get("/api/metrics/summary")
 def get_metrics_summary():
-    """Headline holdout metrics (overall, per site, multi-seed) from results/."""
+    """Headline holdout metrics (overall, per site, reliability) from results/."""
     try:
         return clean_for_json(_load_metrics_summary())
     except FileNotFoundError as e:
@@ -309,11 +252,6 @@ def get_metrics_summary():
 def get_config():
     """Get current system configuration."""
     return {
-        "forecast_mode": config.FORECAST_MODE,
-        "forecast_task": config.FORECAST_TASK,
-        "forecast_model": config.FORECAST_MODEL,
-        "forecast_horizon_weeks": config.FORECAST_HORIZON_WEEKS,
-        "forecast_horizon_days": config.FORECAST_HORIZON_DAYS,
         "spike_threshold": config.SPIKE_THRESHOLD,
         "regression_alert_threshold": config.SPIKE_REGRESSION_ALERT_THRESHOLD,
         "classifier_alert_cutoff": config.SPIKE_ALERT_PROB_THRESHOLD,
@@ -338,15 +276,11 @@ def _latest_forecast_week() -> pd.Timestamp:
 
 
 def _alert_levels() -> list:
-    """The dashboard's alert levels, each with its rule and cutoff."""
-    p, r, w = (config.SPIKE_ALERT_PROB_THRESHOLD, config.SPIKE_REGRESSION_ALERT_THRESHOLD,
-               config.ALERT_WARNING_PROB_CUTOFF)
+    """The dashboard's alert levels, each with the classifier score it starts from."""
     return [
-        {"name": "Quiet", "rule": "no alert condition holds", "cutoff": None, "placeholder": False},
-        {"name": "Watch", "rule": f"classifier probability >= {p:g} or forecast >= {r:g} µg/g",
-         "cutoff": p, "placeholder": False},
-        {"name": "Warning", "rule": f"classifier probability >= {w:g}", "cutoff": w,
-         "placeholder": False},
+        {"name": "Quiet", "cutoff": None},
+        {"name": "Watch", "cutoff": config.SPIKE_ALERT_PROB_THRESHOLD},
+        {"name": "Warning", "cutoff": config.ALERT_WARNING_PROB_CUTOFF},
     ]
 
 # Visualization endpoints
@@ -595,7 +529,7 @@ def _no_forecast(site: str, forecast_date: pd.Timestamp, error: str, source: dic
         "anchor_date": anchor.date().isoformat(), "error": error,
         "band": None, "band_reason": None, "band_p_exceed": None, "category_probabilities": None,
         "alert": None, "last_measurement": recent[-1] if recent else None,
-        "recent_measurements": recent, "graphs": {},
+        "recent_measurements": recent,
         **(source or {"source": "computed", "model_version": None}),
     }
 
@@ -633,25 +567,6 @@ def _forecast_payload(site: str, forecast_date: pd.Timestamp, model_type: str) -
         warning_cutoff=config.ALERT_WARNING_PROB_CUTOFF, threshold=config.SPIKE_THRESHOLD,
     )
 
-    graphs = {}
-    if band_info is not None:
-        xgb_pred, rf_pred = result.get("xgb_prediction"), result.get("rf_prediction")
-        graphs["level_range"] = {
-            "type": "gradient_uncertainty",
-            "gradient_plot": generate_band_plot(
-                band_info, predicted,
-                xgb_prediction=float(xgb_pred) if xgb_pred is not None else None,
-                rf_prediction=float(rf_pred) if rf_pred is not None else None,
-                threshold=config.SPIKE_THRESHOLD),
-            "band": band_info,
-        }
-        graphs["category_range"] = {
-            "type": "category_range", "source": "range",
-            "predicted_category": int(np.searchsorted(config.DA_CATEGORY_BINS[1:-1], predicted, side="right")),
-            "class_probabilities": band_info["category_probabilities"],
-            "category_labels": CATEGORY_LABELS,
-        }
-
     ensemble = {k: result[k] for k in ("naive_prediction", "xgb_prediction", "rf_prediction",
                                        "ensemble_prediction", "ensemble_weights") if k in result}
     return {
@@ -668,7 +583,6 @@ def _forecast_payload(site: str, forecast_date: pd.Timestamp, model_type: str) -
         "alert": alert,
         "last_measurement": last,
         "recent_measurements": recent,
-        "graphs": graphs,
         **source,
     }
 

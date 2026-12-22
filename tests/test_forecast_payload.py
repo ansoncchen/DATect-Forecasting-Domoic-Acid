@@ -62,9 +62,6 @@ def test_enhanced_forecast_calls_the_engine_once_and_returns_the_band(client):
     assert body["anchor_date"] == "2019-05-27"
     assert body["band"] == expected and body["band_p_exceed"] == expected["p_exceed"]
     assert body["category_probabilities"] == expected["category_probabilities"]
-    cat = body["graphs"]["category_range"]
-    assert cat["source"] == "range" and cat["class_probabilities"] == expected["category_probabilities"]
-    assert body["graphs"]["level_range"]["band"] == expected
     # The blocks the current dashboard reads stay where they were
     assert body["regression"]["training_samples"] == 600 and "feature_importance" in body["regression"]
     assert body["ensemble"]["ensemble_weights"] == [0.5, 0.5, 0.0]
@@ -121,7 +118,6 @@ def test_no_band_before_enough_past_errors(client):
     body = _post(client, "Kalaloch", "2004-06-07")
     assert body["success"] is True and body["band"] is None
     assert body["band_p_exceed"] is None and body["category_probabilities"] is None
-    assert "level_range" not in body["graphs"] and "category_range" not in body["graphs"]
 
 
 def test_all_sites_returns_every_site_for_one_week(client):
@@ -163,7 +159,7 @@ def test_band_only_for_the_ensemble(client):
     client.use(_Engine(predicted=5.3))
     linear = _post(client, "Kalaloch", "2019-06-03", model="linear")
     assert linear["band"] is None and linear["band_reason"] == "calibrated for the ensemble only"
-    assert linear["category_probabilities"] is None and "level_range" not in linear["graphs"]
+    assert linear["category_probabilities"] is None
     assert _post(client, "Kalaloch", "2019-06-03")["band_reason"] is None
 
 
@@ -232,7 +228,6 @@ def test_dates_outside_the_supported_range_are_rejected(client):
     assert r.status_code == 422
     assert client.get("/api/sites/Newport/history", params={"since": "0002-12-23"}).status_code == 422
     assert client.get("/api/sites/Newport/history", params={"until": "0002-12-23"}).status_code == 422
-    assert client.get("/api/historical/newport", params={"start_date": "0002-12-23"}).status_code == 422
 
 
 def test_a_future_date_says_it_is_past_the_data(client):

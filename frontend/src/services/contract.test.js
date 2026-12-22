@@ -73,7 +73,7 @@ describe('contract adapters', () => {
   it('builds config thresholds, levels, categories and site order', () => {
     const c = toConfig(configFixture, sitesFixture)
     expect(c.spikeThreshold).toBe(20); expect(c.regressionAlert).toBe(12); expect(c.classifierCutoff).toBe(0.1)
-    expect(c.levels.find(l => l.name === 'Warning')).toMatchObject({ cutoff: 0.35, placeholder: false })
+    expect(c.levels.find(l => l.name === 'Warning')).toEqual({ name: 'Warning', cutoff: 0.35 })
     expect(c.windows.holdout.label).toBe('2022–2023'); expect(c.windows.validation.label).toBe('2019–2021')
     expect(c.categories.map(k => k.lo)).toEqual([0, 5, 20, 40]); expect(c.categories.at(-1).hi).toBe(Infinity)
     expect(c.categories.map(k => k.label)).toEqual(['Low', 'Moderate', 'High', 'Extreme'])

@@ -86,7 +86,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 - **Track record and reliability** (`backend/track_record.py`): window summaries are computed
   server-side from `results/chronological` joined with `results/conformal_band`; R²/MAE come
   verbatim from the runs' JSON. The dashboard computes no metric in the browser.
-  `config.SITE_STATES` (from latitude) is the API's site -> state map; two analysis scripts
+  `config.SITE_STATES` (from latitude) maps each site to its state; two analysis scripts
   (`spike_detection_eval.py`, `spike_env_lead_analysis.py`) still list states by hand.
 - **The pooled spike classifier** is trained on a pooled imputer/MinMax encoding of all
   sites; test rows must be encoded with that same transformer (returned by
@@ -173,7 +173,7 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 - **Results files:** `results/chronological` (headline), `results/multi_seed`,
   `results/paper_metrics`, `results/ablation`, `results/final_verification`,
   `results/tuning_provenance`, `results/conformal_band`. The
-  dashboard reads the first two through `GET /api/metrics/summary`.
+  dashboard reads the first and the last through `GET /api/metrics/summary`.
 - **Error band:** `forecasting/conformal.py` calibrates each forecast only on errors of
   forecasts measured by its anchor; `docs/ERROR_BAND.md` holds the declared protocol. Its
   input is the all-years run `chronological_eval.py --window 2003-01-01:2024-01-01`,

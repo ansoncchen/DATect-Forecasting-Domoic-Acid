@@ -5,7 +5,9 @@ Starts the API from ``--repo`` with uvicorn on a free local port, requests each 
 forecast for two weeks and the Data explorer's charts, and records the sha256 of each
 body without the fields that only say where it was served from. Two runs, e.g. an older
 commit's API and this one's reading the store, pass the gate when every hash matches
-(``--compare-to``). Bodies are also written gzipped for inspecting a mismatch.
+(``--compare-to``). Both commits must return the same response fields: one that adds or
+drops a field (as when ``graphs`` and ``ensemble`` left the forecast) changes the hash of
+every such body. Bodies are also written gzipped for inspecting a mismatch.
 
 Usage:
     python scripts/eval/endpoint_bodies.py \

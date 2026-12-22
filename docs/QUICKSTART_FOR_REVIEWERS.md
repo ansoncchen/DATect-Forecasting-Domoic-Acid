@@ -53,8 +53,7 @@ print(f'spike recall {ov[\"spike_recall\"]:.3f}  precision {ov[\"spike_precision
 "
 ```
 
-The 5-seed confirmation is the holdout-window R² of each seed's predictions. The
-API computes it the same way (`GET /api/metrics/summary`, which the dashboard shows):
+The 5-seed confirmation is the holdout-window R² of each seed's predictions:
 
 ```bash
 .venv/bin/python -c "

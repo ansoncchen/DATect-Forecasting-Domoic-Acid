@@ -249,8 +249,8 @@ weights (nothing is clipped since #18), scored on yearly folds 2015–2021 (job
 Nothing was adopted: the proposal (`results/tuning_provenance/retune_weights/`)
 does worse on the holdout R². The old tuning stack is removed: the clip grid search,
 `tune_all.py` (which would have written the clip back into the tuned JSON), its
-sweeps, and `validate_tuned_on_holdout.py`. `results/tuning_provenance/` keeps their
-outputs. The current weights came from the removed grid search (promoted in
+sweeps, and `validate_tuned_on_holdout.py`. `results/tuning_provenance/` keeps
+the grid search's winners. The current weights came from the removed grid search (promoted in
 `cdc2a32c`). Its folds differ from these, which is why a re-run can propose other
 weights.
 

@@ -10,10 +10,11 @@ Inputs (all local):
   - oad/outputs/scores/ae_3d_l32_c4_t4_s42_mae070.parquet
   - /Users/ansonchen/Downloads/ChaBa ESP database.xlsx  (cELISA=pDA, SHA=Pn cells)
 
-Outputs written into BOTH paper figure dirs (papers/oad_mdpi/figures, papers/oad_cvpr/figures):
-  - fig4_climatology_timeseries.png
+Outputs, each written into the figure dirs of the papers that use it
+(papers/oad_mdpi/figures, papers/oad_cvpr/figures):
+  - fig4_climatology_timeseries.png  (CVPR)
   - fig5_esp_validation.png
-  - fig9_oad_esp_timeseries.png  (+ _wide for CVPR)
+  - fig9_oad_esp_timeseries.png  (MDPI; _wide for CVPR)
 
 Cloud-confound scatter (fig7) needs per-day valid-pixel fraction from the cube
 (Hyak only) and is NOT regenerated here.
@@ -29,7 +30,8 @@ from scipy.stats import pearsonr
 REPO = Path(__file__).resolve().parents[2]
 SCORES = REPO / "oad/outputs/scores/ae_3d_l32_c4_t4_s42_mae070.parquet"
 ESP_XLSX = Path("/Users/ansonchen/Downloads/ChaBa ESP database.xlsx")
-OUT_DIRS = [REPO / "papers/oad_mdpi/figures", REPO / "papers/oad_cvpr/figures"]
+MDPI = REPO / "papers/oad_mdpi/figures"
+CVPR = REPO / "papers/oad_cvpr/figures"
 
 NAVY = "#1d3557"
 PURPLE = "#5b2a86"
@@ -74,8 +76,8 @@ def boot_ci(x, y, n=2000, seed=42):
     return np.percentile(rs, [2.5, 97.5])
 
 
-def save(fig, name):
-    for d in OUT_DIRS:
+def save(fig, name, dirs=(MDPI, CVPR)):
+    for d in dirs:
         d.mkdir(parents=True, exist_ok=True)
         fig.savefig(d / name, dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -167,7 +169,10 @@ def fig9_timeseries(sc, pn, pda, wide=False):
     fig.suptitle("OAD score (mae070, purple) vs. in-water ESP measurements (markers) — 2016–2018 ChaBa deployments",
                  fontsize=9.5, weight="bold")
     fig.tight_layout()
-    save(fig, "fig9_oad_esp_timeseries_wide.png" if wide else "fig9_oad_esp_timeseries.png")
+    if wide:
+        save(fig, "fig9_oad_esp_timeseries_wide.png", [CVPR])
+    else:
+        save(fig, "fig9_oad_esp_timeseries.png", [MDPI])
 
 
 # ------------------------------------------------------------ fig4 climatology
@@ -193,7 +198,7 @@ def fig4_climatology(sc):
                       fontsize=10, weight="bold")
     axes[-1].set_xlabel("Year", fontsize=9)
     fig.tight_layout()
-    save(fig, "fig4_climatology_timeseries.png")
+    save(fig, "fig4_climatology_timeseries.png", [CVPR])
 
 
 # ------------------------------------------------------------ fig2 architecture
@@ -278,7 +283,7 @@ def fig6_seasonal(sc):
     ax.legend(fontsize=8, frameon=False)
     ax.tick_params(labelsize=8)
     fig.tight_layout()
-    save(fig, "fig6_seasonal_cycle_sw_wa.png")
+    save(fig, "fig6_seasonal_cycle_sw_wa.png", [MDPI])
 
 
 # ------------------------------------------------ fig8 event time series SW WA
@@ -305,7 +310,7 @@ def fig8_event(sc):
     ax.legend(fontsize=7.5, frameon=False, loc="upper left")
     ax.tick_params(labelsize=8)
     fig.tight_layout()
-    save(fig, "fig8_event_detection_sw_wa.png")
+    save(fig, "fig8_event_detection_sw_wa.png", [MDPI])
 
 
 def main():

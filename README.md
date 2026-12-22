@@ -148,10 +148,10 @@ DATect-Forecasting-Domoic-Acid/
 │   └── data/                       # Offline dataset rebuild, OAD feature export
 ├── results/                        # Committed outputs behind reported numbers
 │                                   # (chronological, multi_seed, paper_metrics, final_verification,
-│                                   #  holdout_validation, ablation, tuning_provenance)
+│                                   #  ablation, tuning_provenance)
 ├── datect_spark/                   # Spark + Delta Lake + MLflow on Hyak (re-tune, MODIS lake, serving)
 ├── oad/                            # Ocean Anomaly Detection subproject (MODIS autoencoder)
-├── papers/                         # datect/, oad_mdpi/, oad_cvpr/, poster/
+├── papers/                         # datect/, oad_mdpi/, oad_cvpr/
 ├── deploy/                         # cloudbuild.yaml, deploy_gcloud.sh
 ├── docs/                           # Documentation (below)
 ├── tests/                          # Pytest suite
@@ -188,7 +188,7 @@ All tunable values live in `config/tuned_hyperparameters.json`. The served model
 sbatch -o ~/datect-spark-logs/%x-%j.out -e ~/datect-spark-logs/%x-%j.err datect_spark/retune.sbatch
 ```
 
-Evaluations are listed in [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md); `results/tuning_provenance/` keeps the outputs of the earlier sweeps behind the current JSON.
+Evaluations are listed in [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md); `results/tuning_provenance/` keeps the winners of the grid search behind the current JSON.
 
 To re-run every evaluation behind a reported number for a commit, use the golden baseline (`scripts/eval/golden_baseline.sh`, then `scripts/eval/compare_golden.py` to diff two runs).
 
@@ -243,7 +243,6 @@ Every job checks its output against the existing pipeline exactly. Measurements,
 | [datect_spark/RESULTS.md](datect_spark/RESULTS.md) | Spark, Delta Lake and MLflow on Hyak: re-tune, MODIS lake, forecast serving; parity, sizes, timings |
 | [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Store rebuild on Hyak; Render (free) and Cloud Run deploys |
 | [docs/VISUALIZATIONS_GUIDE.md](docs/VISUALIZATIONS_GUIDE.md) | Reading the dashboard charts |
-| [docs/superpowers/](docs/superpowers/) | Design spec and plan for the upcoming transport-aware forecasting work |
 | [oad/README.md](oad/README.md), [oad/RESULTS.md](oad/RESULTS.md), [oad/OAD_STORYLINE.md](oad/OAD_STORYLINE.md) | OAD subproject: workflow, results, narrative |
 
 ## Deployment

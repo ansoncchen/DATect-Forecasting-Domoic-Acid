@@ -432,4 +432,4 @@ DATECT_PRECOMPUTED_DIR=/path/to/store python3 run_datect.py
 | `scripts/eval/golden_baseline.sh`, `compare_golden.py` | Golden baselines and byte-level comparison |
 | `scripts/data/rebuild_final_output.py` | Offline feature rebuild, no downloads |
 | `forecasting/measurements.py` | The shared measurement parser |
-| `results/spark_lake/`, `results/serving/`, `results/store/`, `results/tuning_provenance/retune_weights/`, `results/tuning_provenance/retune_spark/` | Result files behind the numbers above, except the first re-tune's timings and run counts (section 2) |
+| `results/spark_lake/`, `results/serving/`, `results/store/`, `results/tuning_provenance/retune_weights/` | Result files behind the numbers above, except the first re-tune's (section 2; its outputs are at tag `pre-cleanup-2026-12`) |

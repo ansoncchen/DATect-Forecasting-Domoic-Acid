@@ -173,7 +173,7 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
   unreliable.
 - **Results files:** `results/chronological` (headline), `results/multi_seed`,
   `results/paper_metrics`, `results/ablation`, `results/final_verification`,
-  `results/holdout_validation`, `results/tuning_provenance`, `results/conformal_band`. The
+  `results/tuning_provenance`, `results/conformal_band`. The
   dashboard reads the first two through `GET /api/metrics/summary`.
 - **Error band:** `forecasting/conformal.py` calibrates each forecast only on errors of
   forecasts measured by its anchor; `docs/ERROR_BAND.md` holds the declared protocol. Its
@@ -221,7 +221,7 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 | `backend/precomputed.py` | The precomputed store: loads its Delta tables with deltalake (no JVM) for the API |
 | `backend/band.py`, `backend/track_record.py` | Serve-time error band; track record and per-site reliability summaries |
 | `oad/` | Ocean Anomaly Detection subproject (MODIS autoencoder; see `oad/README.md`) |
-| `papers/` | `datect/`, `oad_mdpi/`, `oad_cvpr/`, `poster/` |
+| `papers/` | `datect/`, `oad_mdpi/`, `oad_cvpr/` |
 
 **Models:** one random forest with shared settings at every beach (served as `ensemble`, weights
 (0, 1, 0); chosen over XGBoost in `docs/FORECAST_EXPERIMENTS.md` §3c); naive persistence

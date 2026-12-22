@@ -3,6 +3,8 @@ models/
 outputs/scores/
 outputs/scores_*/
 outputs/figures/
+outputs/poster_assets/*
+!outputs/poster_assets/map_cache/
 outputs/download_log.csv
 __pycache__/
 *.pyc

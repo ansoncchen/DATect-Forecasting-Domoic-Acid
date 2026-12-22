@@ -444,7 +444,8 @@ run's forest column exactly (635, 409 and 3,510 of 3,510 rows).
 | 5 seeds, all years (20%) | R² 0.448 ± 0.034, MAE 6.32 | R² 0.407 ± 0.035, MAE 6.75 | — |
 | Paper sample (seed 123, 40%, all years) | R² 0.464, MAE 6.61 | R² 0.447, MAE 7.04 | — |
 
-Paired intervals from `scripts/eval/one_algorithm_compare.py` (2,000 row resamples).
+Paired intervals from `scripts/eval/one_algorithm_compare.py` (2,000 row resamples);
+the script and its input rows are at tag `model-choice-evidence` (`59bb0597`).
 Both deterministic windows are ties, with log-scale R² up (holdout 0.370 → 0.413,
 validation 0.343 → 0.387) and the hybrid alert unchanged or one onset better.
 

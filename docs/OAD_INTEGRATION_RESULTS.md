@@ -26,8 +26,7 @@ metrics are reported only in [`CORRECTED_NUMBERS.md`](CORRECTED_NUMBERS.md).
 - The OAD score does track *Pseudo-nitzschia* cell density at the offshore NEMO
   mooring (OAD_STORYLINE Chapter 9). The signal is present offshore but does not
   reach the beach forecast, which points to onshore transport and shellfish
-  uptake as the missing link. The planned transport-aware work is in
-  [`superpowers/`](superpowers/).
+  uptake as the missing link.
 
 ## 2. Data flow
 

@@ -160,7 +160,7 @@ oad/
 │   └── make_synthetic_cube.py      # synthetic cube for unit testing
 ├── data/                           # (not tracked) raw NetCDFs + cube.zarr
 ├── models/                         # (not tracked) AE checkpoints
-└── outputs/                        # scores + figures (not tracked); poster_assets/ is tracked
+└── outputs/                        # scores + figures (not tracked); only poster_assets/map_cache/ is tracked
 ```
 
 ## Agent / workspace notes

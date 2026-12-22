@@ -1,14 +1,14 @@
 """
-Response bodies of the API's precomputed endpoints, hashed for a before/after gate.
+Response bodies of the API's slow or chart endpoints, hashed for a before/after gate.
 
-Starts the API from ``--repo`` with uvicorn on a free local port, requests the spectral
-analysis of each site and of all sites, and each site's correlation heatmap, and
-records the sha256 of each body without the fields that only say where it was served
-from. Two runs, e.g. the old file cache and the Delta store, pass the gate when every hash
-matches (``--compare-to``). Bodies are also written gzipped for inspecting a mismatch.
+Starts the API from ``--repo`` with uvicorn on a free local port, requests each site's
+forecast for two weeks and the Data explorer's charts, and records the sha256 of each
+body without the fields that only say where it was served from. Two runs, e.g. an older
+commit's API and this one's reading the store, pass the gate when every hash matches
+(``--compare-to``). Bodies are also written gzipped for inspecting a mismatch.
 
 Usage:
-    ENABLE_PRECOMPUTED_CACHE=true python scripts/eval/endpoint_bodies.py \
+    python scripts/eval/endpoint_bodies.py \
         --repo /path/to/old-checkout --out results/store/bodies_before.json
     DATECT_PRECOMPUTED_DIR=$LAKE/gold python scripts/eval/endpoint_bodies.py --repo . \
         --out results/store/bodies_after.json --compare-to results/store/bodies_before.json
@@ -34,7 +34,8 @@ HTTP = requests.Session()
 HTTP.trust_env = False
 
 # Where a body says it was served from: excluded from the hash
-SERVING_FIELDS = {"cache", "cached", "source", "precomputed"}
+SERVING_FIELDS = {"source", "model_version"}
+WEEKS = ("2019-06-03", "2023-12-25")  # Mondays, so a store holds them
 
 
 def _free_port() -> int:
@@ -74,12 +75,13 @@ def body_sha256(body: dict) -> str:
 
 
 def requests_for(repo: str) -> list[tuple[str, str, str, dict | None]]:
-    """(name, method, path, json body) for every precomputed endpoint."""
+    """(name, method, path, json body) for every request compared."""
     sites = sorted(pd.read_parquet(os.path.join(repo, "data", "processed", "final_output.parquet"),
                                    columns=["site"])["site"].unique())
-    out = [("spectral/all", "GET", "/api/visualizations/spectral/all", None)]
-    out += [(f"spectral/{s}", "GET", f"/api/visualizations/spectral/{s}", None) for s in sites]
-    out += [(f"correlation/{s}", "GET", f"/api/visualizations/correlation/{s}", None) for s in sites]
+    out = [(f"forecast/{s}/{day}", "POST", "/api/forecast/enhanced", {"site": s, "date": day})
+           for s in sites for day in WEEKS]
+    out += [("waterfall", "GET", "/api/visualizations/waterfall", None)]
+    out += [(f"comparison/{s}", "GET", f"/api/visualizations/comparison/{s}", None) for s in sites]
     return out
 
 

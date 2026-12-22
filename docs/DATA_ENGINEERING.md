@@ -355,7 +355,7 @@ every Spark output is checked against.
 |---|---|---|
 | Evaluation (headline, golden, multi-seed) | joblib engine | Final: the reference implementation |
 | Forecast serving | Delta store (`backend/precomputed.py`, `DATECT_PRECOMPUTED_DIR`), on-demand fallback | The image ships the store (#23); the production store is rebuilt after the engine cleanup |
-| Dashboard precompute (retrospective, spectral, heatmaps) | The same Delta store, built on Spark (`datect_spark/precompute_store.py`) | Done (#23): 29 of 29 endpoint bodies byte-identical to the old file cache, which is deleted |
+| Dashboard precompute (retrospective, spectral, heatmaps) | Was in the same Delta store, built on Spark (`precompute_store.py`, at tag `pre-cleanup-2026-12`) | Done (#23): 29 of 29 endpoint bodies byte-identical to the old file cache, which is deleted. Removed since, with the charts that read it |
 | Ensemble weight tuning | `datect_spark/retune.py` (weights only) | Done (#23): the old grid search and tuning scripts are deleted |
 | Cloud fractions for the forecast features | Delta lake `export` writes `oad_cloud_fractions.parquet` | Done (#23): byte-identical to the committed file |
 | Autoencoder training data | `cube.zarr` from `oad/scripts/02_build_cube.py` | Stays: the autoencoder trains on the dense cube |
@@ -425,8 +425,7 @@ DATECT_PRECOMPUTED_DIR=/path/to/store python3 run_datect.py
 | `datect_spark/retune.py` | Weight re-tune on Spark with MLflow tracking |
 | `datect_spark/forecast_serving.py` | Spark precompute, MLflow registry, serving parity |
 | `datect_spark/hyak_stage.sh`, `*.sbatch` | Node-local staging and Slurm jobs |
-| `backend/precomputed.py` | delta-rs loader for the store's tables, config hash, lookup with fallback |
-| `datect_spark/precompute_store.py` | Spark build of the store's retrospective, spectral and correlation tables |
+| `backend/precomputed.py` | delta-rs loader for the store's table, config hash, lookup with fallback |
 | `backend/band.py`, `backend/track_record.py` | Serve-time error band; track record and per-site reliability |
 | `scripts/eval/golden_baseline.sh`, `compare_golden.py` | Golden baselines and byte-level comparison |
 | `scripts/data/rebuild_final_output.py` | Offline feature rebuild, no downloads |

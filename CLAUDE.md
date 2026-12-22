@@ -106,8 +106,8 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 - **API handlers are plain `def`** (FastAPI runs them in its thread pool). Model work inside
   `async def` blocks the event loop for every user. Settings such as task/model travel with
   each request; the server holds no per-user state (there is no `POST /api/config`).
-- **The precomputed store** (`backend/precomputed.py`, `DATECT_PRECOMPUTED_DIR`): four Delta tables
-  (forecasts, retrospective, spectral, correlation) built on Spark by `datect_spark/store.sbatch`.
+- **The precomputed store** (`backend/precomputed.py`, `DATECT_PRECOMPUTED_DIR`): one Delta table
+  (forecasts) built on Spark by `datect_spark/store.sbatch`; other tables in an older store are ignored.
   A row is served only if its `config_hash` matches the running API's: a hash of
   `forecasting/*.py`, `config.py`, `backend/visualizations.py`, `backend/records.py` (how stored
   rows are written: change the row format there, never in `api.py`), the tuned JSON,
@@ -117,9 +117,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
   Python version. Any change there makes the store stale (misses, computed on demand; `/health`
   reports it) until it is rebuilt, and the image build refuses a stale store. The image pins
   those libraries and Python 3.10 to the Hyak Spark env (`constraints.txt`,
-  `datect_spark/env-freeze.txt`); change them together. Only the `ensemble` model's forecasts are precomputed. The
-  retrospective table holds only the `regression/xgboost` and `regression/rf` slices, the
-  spectral plots' model traces.
+  `datect_spark/env-freeze.txt`); change them together. Only the `ensemble` model's forecasts are precomputed.
 - **Tests:** use the `fast_models` (class-scoped model shrinking, restored afterwards) and
   `fresh_import` (re-import config modules for one test, originals restored) fixtures in
   `tests/conftest.py`. Never mutate shared config dicts without restoring them; tests must
@@ -144,7 +142,7 @@ subprocess environment (see `scripts/eval/_subprocess.py`):
 | `DATECT_FEATURE_SUBSET_MODE` | `all` removes per-site subsets; `minimal` forces a 4-feature subset |
 | `DATECT_TEMPORAL_HOLDOUT_CUTOFF` | holdout start for `eval_paper_metrics --temporal-holdout` (default 2022-01-01) |
 | `DATECT_PARALLEL_BACKEND` | joblib backend (default `loky`) |
-| `DATECT_PRECOMPUTED_DIR` | API only: directory of the precomputed store's Delta tables; hits are served, misses computed |
+| `DATECT_PRECOMPUTED_DIR` | API only: directory of the precomputed store's Delta table; hits are served, misses computed |
 
 Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `WORKERS`,
 `DATECT_USE_GRANIAN`, `VITE_API_URL`) are documented in `docs/DEPLOYMENT_GUIDE.md`. Set `ALLOWED_ORIGINS` in production.
@@ -217,7 +215,7 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 | `scripts/data/dataset_creation.py` | Full dataset build (downloads; see hard rule 1) |
 | `scripts/eval/`, `scripts/data/` | Evaluation, offline data tools (tuning: `datect_spark/retune.py`) |
 | `datect_spark/` | Spark 4 + Delta + MLflow on Hyak: weight tuner, MODIS -> Delta lake (makes `oad_cloud_fractions.parquet`), the precomputed store (`RESULTS.md`) |
-| `backend/precomputed.py` | The precomputed store: loads its Delta tables with deltalake (no JVM) for the API |
+| `backend/precomputed.py` | The precomputed store: loads its Delta table with deltalake (no JVM) for the API |
 | `backend/band.py`, `backend/track_record.py` | Serve-time error band; track record and per-site reliability summaries |
 | `oad/` | Ocean Anomaly Detection subproject (MODIS autoencoder; see `oad/README.md`) |
 | `papers/` | `datect/`, `oad_mdpi/`, `oad_cvpr/` |

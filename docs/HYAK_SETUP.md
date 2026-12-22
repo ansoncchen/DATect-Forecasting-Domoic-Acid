@@ -93,7 +93,7 @@ Prediction parquets must match exactly; metric tables may differ only within a r
 sbatch -o ~/datect-spark-logs/%x-%j.out -e ~/datect-spark-logs/%x-%j.err datect_spark/store.sbatch
 ```
 
-It runs on the node's local disk (the shared scratch filesystems refuse writes when full) and saves the store's Delta tables to `~/datect-store/<commit>/`. Copy that to `./store` on your machine (see [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)).
+It runs on the node's local disk (the shared scratch filesystems refuse writes when full) and saves the store's Delta table to `~/datect-store/<commit>/`. Copy that to `./store` on your machine (see [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)).
 
 ## OAD subproject
 

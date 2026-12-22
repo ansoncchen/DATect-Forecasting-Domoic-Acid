@@ -10,7 +10,6 @@ from datetime import datetime, date
 from typing import Dict, List, Literal
 from functools import lru_cache
 
-import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,13 +24,7 @@ from backend.band import forecast_band
 from forecasting.metrics import alert_parts
 from forecasting.raw_data_forecaster import load_raw_da_measurements
 from forecasting.tuned_config import get_eval_windows
-from backend.visualizations import (
-    generate_correlation_heatmap,
-    generate_sensitivity_analysis,
-    generate_time_series_comparison,
-    generate_waterfall_plot,
-    generate_spectral_analysis,
-)
+from backend.visualizations import generate_time_series_comparison, generate_waterfall_plot
 from backend import precomputed, track_record
 from backend.records import clean_for_json  # noqa: F401 (re-exported)
 
@@ -283,57 +276,7 @@ def _alert_levels() -> list:
         {"name": "Warning", "cutoff": config.ALERT_WARNING_PROB_CUTOFF},
     ]
 
-# Visualization endpoints
-# NOTE: More specific routes must come before generic parameter routes
-@app.get("/api/visualizations/correlation/all")
-def get_correlation_heatmap_all():
-    """Generate correlation heatmap for all sites combined."""
-    try:
-        data = get_data_copy()
-        plot_data = generate_correlation_heatmap(data, site=None)
-        return {"success": True, "plot": plot_data, "cached": False, "source": "computed"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate correlation heatmap: {str(e)}")
-
-@app.get("/api/visualizations/correlation/{site}")
-def get_correlation_heatmap_single(site: str):
-    """Generate correlation heatmap for a single site."""
-    try:
-        data = get_data_copy()
-        actual_site = resolve_site(site)
-
-        cached_plot = precomputed.correlation(actual_site)
-        if cached_plot is not None:
-            return {"success": True, "plot": cached_plot, "cached": True, "source": "precomputed"}
-
-        plot_data = generate_correlation_heatmap(data, actual_site)
-        return {"success": True, "plot": plot_data, "cached": False, "source": "computed"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate correlation heatmap: {str(e)}")
-
-@app.get("/api/visualizations/sensitivity/all")
-def get_sensitivity_analysis_all():
-    """Generate sensitivity analysis plots for all sites combined."""
-    try:
-        data = get_data_copy()
-        plots = generate_sensitivity_analysis(data, site=None)
-        return {"success": True, "plots": plots}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate sensitivity analysis: {str(e)}")
-
-@app.get("/api/visualizations/sensitivity/{site}")
-def get_sensitivity_analysis_single(site: str):
-    """Generate sensitivity analysis plots for a single site."""
-    try:
-        data = get_data_copy()
-        actual_site = resolve_site(site)
-        
-        plots = generate_sensitivity_analysis(data, actual_site)
-        return {"success": True, "plots": plots}
-    except Exception as e:
-        logging.error(f"Error in sensitivity analysis: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to generate sensitivity analysis: {str(e)}")
-
+# Data explorer charts
 @app.get("/api/visualizations/comparison/{site}")
 def get_time_series_comparison_single(site: str):
     """Generate time series comparison for a single site."""
@@ -355,152 +298,6 @@ def get_waterfall_plot():
         return {"success": True, "plot": plot_data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate waterfall plot: {str(e)}")
-
-@app.get("/api/visualizations/spectral/all")
-def get_spectral_analysis_all():
-    """Spectral analysis for all sites combined (from the precomputed store when it has it)."""
-    try:
-        plots = precomputed.spectral(None)
-        
-        if plots is not None:
-            return {"success": True, "plots": plots, "cached": True, "source": "precomputed"}
-
-        # Compute on server (expensive - only for local development)
-        logging.warning("Computing spectral analysis on server - this is very expensive!")
-        data = get_data_copy()
-        plots = generate_spectral_analysis(data, site=None, **_spectral_model_results())
-        return {"success": True, "plots": plots, "cached": False, "source": "computed"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate spectral analysis: {str(e)}")
-
-@app.get("/api/visualizations/spectral/{site}")
-def get_spectral_analysis_single(site: str):
-    """Spectral analysis for a single site (from the precomputed store when it has it)."""
-    try:
-        data = get_data_copy()
-        actual_site = resolve_site(site)
-
-        plots = precomputed.spectral(actual_site)
-        
-        if plots is not None:
-            return {"success": True, "plots": plots, "cached": True, "source": "precomputed"}
-
-        # Compute on server (expensive - only for local development)
-        logging.warning(f"Computing spectral analysis for {actual_site} on server - this is very expensive!")
-        plots = generate_spectral_analysis(data, actual_site, **_spectral_model_results())
-        return {"success": True, "plots": plots, "cached": False, "source": "computed"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate spectral analysis: {str(e)}")
-
-def _spectral_model_results() -> dict:
-    """The XGBoost and Random Forest retrospective predictions the spectral analysis
-    compares with, from the precomputed store (None for a slice it lacks)."""
-    out = {}
-    for task, model in precomputed.SPECTRAL_SLICES:
-        records = precomputed.retrospective(task, model)
-        trace = precomputed.SPECTRAL_TRACE[model]
-        out[f"{trace}_results"] = pd.DataFrame(records) if records else None
-    return out
-
-MAP_CATEGORY_COLORS = ("#9aa5b1", "#e0a100", "#e4670f", "#c0392b")  # by category: gray, never green
-
-
-@app.get("/api/visualizations/map")
-def get_site_map():
-    """Map of the monitoring sites coloured by the last measured DA category. It reports
-    a reading that may be months old, so it gives no risk verdict and no reassuring green."""
-    try:
-        # Import here to avoid issues if plotly is not available during startup
-        import plotly.graph_objs as go
-        
-        # Get site coordinates from config and latest DA data from raw files
-        sites = config.SITES
-        try:
-            measurements = _raw_measurements()
-        except ValueError as e:  # no raw DA file loaded: draw every site as "no data"
-            logger.warning("Site map: no raw DA measurements (%s); every site shows no data", e)
-            measurements = pd.DataFrame({"site": [], "date": [], "da_raw": []})
-        latest = measurements.sort_values("date").groupby("site").tail(1)
-        latest_da_data = {r.site: {"da": float(r.da_raw), "date": r.date} for r in latest.itertuples()}
-        
-        # Prepare data for map
-        site_names = []
-        latitudes = []
-        longitudes = []
-        colors = []
-        hover_texts = []
-        
-        for site_name, (lat, lon) in sites.items():
-            # Get latest DA data from raw files
-            if site_name in latest_da_data:
-                site_info = latest_da_data[site_name]
-                recent_da = site_info['da']
-                recent_date = site_info['date']
-                
-                category = int(np.searchsorted(config.DA_CATEGORY_BINS[1:-1], recent_da, side="right"))
-                color = MAP_CATEGORY_COLORS[category]
-                
-                hover_text = f'<b>{site_name}</b><br>' + \
-                            f'Latitude: {lat:.4f}<br>' + \
-                            f'Longitude: {lon:.4f}<br>' + \
-                            f'Last measured DA: {recent_da:.2f} µg/g ({CATEGORY_LABELS[category]})<br>' + \
-                            f'Measured: {recent_date.strftime("%Y-%m-%d") if hasattr(recent_date, "strftime") else str(recent_date)}<extra></extra>'
-            else:
-                # No data available - use default color
-                color = "#d0d5db"
-                hover_text = f'<b>{site_name}</b><br>' + \
-                            f'Latitude: {lat:.4f}<br>' + \
-                            f'Longitude: {lon:.4f}<br>' + \
-                            'Last measured DA: no data<extra></extra>'
-            
-            site_names.append(site_name)
-            latitudes.append(lat)
-            longitudes.append(lon)
-            colors.append(color)
-            hover_texts.append(hover_text)
-        
-        # Create map trace
-        map_trace = go.Scattermapbox(
-            lat=latitudes,
-            lon=longitudes,
-            mode='markers',
-            marker=dict(
-                size=14,
-                color=colors,
-                symbol='circle'
-            ),
-            text=site_names,
-            textposition="top center",
-            hovertemplate=hover_texts,
-            name='Monitoring Sites'
-        )
-        
-        # Calculate map center (average of all coordinates)
-        center_lat = sum(latitudes) / len(latitudes)
-        center_lon = sum(longitudes) / len(longitudes)
-        
-        # Create layout
-        layout = go.Layout(
-            title='DATect Monitoring Sites - Last Measured DA',
-            mapbox=dict(
-                style='open-street-map',
-                center=dict(lat=center_lat, lon=center_lon),
-                zoom=5.5
-            ),
-            height=600,
-            margin=dict(l=0, r=0, t=50, b=0)
-        )
-        
-        # Create figure
-        fig = go.Figure(data=[map_trace], layout=layout)
-        
-        # Convert to JSON format expected by frontend
-        plot_json = fig.to_dict()
-        
-        return {"success": True, "plot": plot_json}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate site map: {str(e)}")
-
 
 
 CATEGORY_LABELS = ['Low (<5)', 'Moderate (5–<20)', 'High (20–<40)', 'Extreme (≥40)']
@@ -567,15 +364,12 @@ def _forecast_payload(site: str, forecast_date: pd.Timestamp, model_type: str) -
         warning_cutoff=config.ALERT_WARNING_PROB_CUTOFF, threshold=config.SPIKE_THRESHOLD,
     )
 
-    ensemble = {k: result[k] for k in ("naive_prediction", "xgb_prediction", "rf_prediction",
-                                       "ensemble_prediction", "ensemble_weights") if k in result}
     return {
         "success": True,
         "forecast_date": forecast_date.strftime('%Y-%m-%d'),
         "site": site,
         "anchor_date": anchor.date().isoformat(),
         "regression": result,
-        "ensemble": ensemble,
         "band": band_info,
         "band_reason": band_reason,
         "band_p_exceed": band_info["p_exceed"] if band_info else None,

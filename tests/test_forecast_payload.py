@@ -62,9 +62,9 @@ def test_enhanced_forecast_calls_the_engine_once_and_returns_the_band(client):
     assert body["anchor_date"] == "2019-05-27"
     assert body["band"] == expected and body["band_p_exceed"] == expected["p_exceed"]
     assert body["category_probabilities"] == expected["category_probabilities"]
-    # The blocks the current dashboard reads stay where they were
+    # The fields the dashboard reads from the engine's own output
     assert body["regression"]["training_samples"] == 600 and "feature_importance" in body["regression"]
-    assert body["ensemble"]["ensemble_weights"] == [0.5, 0.5, 0.0]
+    assert body["regression"]["ensemble_weights"] == [0.5, 0.5, 0.0]
 
 
 def test_enhanced_rejects_classification(client):

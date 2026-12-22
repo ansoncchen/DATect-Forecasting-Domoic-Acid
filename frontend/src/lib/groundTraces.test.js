@@ -8,7 +8,7 @@ const row = (o = {}) => ({
 const rows = (dates) => dates.map((date) => row({ date }))
 const fc = {
   site: 'Newport', date: '2023-11-27', anchorDate: '2023-11-20', error: null, value: 6,
-  band: { lo: 2, hi: 14, nCalibration: 50 }, bandReason: null,
+  band: { lo: 2, hi: 14 }, bandReason: null,
 }
 const cfg = {
   spikeThreshold: 20,

@@ -62,16 +62,16 @@ COPY config.py .
 COPY results/chronological ./results/chronological
 COPY results/conformal_band ./results/conformal_band
 
-# Precomputed store: Delta tables built on Spark (datect_spark/store.sbatch), served
-# when their config hash matches this image's; anything else is computed on demand
+# Precomputed store: Delta table built on Spark (datect_spark/store.sbatch), served
+# when its config hash matches this image's; anything else is computed on demand
 COPY store ./store
 
 # Copy built frontend
 COPY --from=frontend-builder /frontend/dist ./frontend/dist
 
 # Verify setup. A deployed store must be complete and current for this image (same
-# code, config, data and library versions), or the spectral retrospective slices would be
-# recomputed on the server, which takes minutes; REQUIRE_CURRENT_STORE=0 only for CI's stub store.
+# code, config, data and library versions), or every forecast would be
+# recomputed on the server; REQUIRE_CURRENT_STORE=0 only for CI's stub store.
 ARG REQUIRE_CURRENT_STORE=1
 RUN ls -la ./store/ && \
     ls -la ./frontend/dist/ && \

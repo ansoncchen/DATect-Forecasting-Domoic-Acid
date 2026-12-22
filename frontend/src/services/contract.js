@@ -22,15 +22,13 @@ import { windowLabel } from '../lib/format'
  * @typedef {{
  *   site: string, date: string, anchorDate: string | null, error: string | null,
  *   value: number | null,
- *   band: { lo: number, hi: number, nCalibration: number } | null,
+ *   band: { lo: number, hi: number } | null,
  *   bandReason: string | null,
  *   categoryChances: number[] | null, bandPExceed: number | null,
  *   alert: Alert | null,
  *   lastMeasurement: { date: string, value: number } | null,
  *   recentMeasurements: { date: string, value: number }[],
- *   parts: { xgb: number, rf: number, naive: number, weights: number[] } | null,
- *   drivers: { feature: string, importance: number }[],
- *   provenance: { source: string | null, modelVersion: string | null, trainingSamples: number | null }
+ *   drivers: { feature: string, importance: number }[]
  * }} Forecast
  *
  * @typedef {{
@@ -44,21 +42,18 @@ import { windowLabel } from '../lib/format'
  * @typedef {{
  *   n: number, r2: Stat | null, logR2: Stat | null, mae: Stat | null,
  *   models: { ensemble: object, naive: object, linear: object } | null,
- *   band: { coverage: number | null, onsetCoverage: number | null, medianWidth: number | null,
- *           inside: number, nBanded: number, onsetsInside: number },
+ *   band: { coverage: number | null, inside: number, nBanded: number, onsetsInside: number },
  *   onsets: { n: number, caught: number, quiet: number, quietAlarmed: number },
- *   alarms: { n: number, followed: number, falseBelow5: number, false5To10: number, falseNearMiss: number },
+ *   alarms: { n: number, followed: number, falseNearMiss: number },
  *   levels: Object<string, { weeks: number, followed: number }>
  * }} Reliability
  *
  * @typedef {{
- *   n: number, nSpikes: number, r2: Stat | null, logR2: Stat | null, mae: Stat | null,
- *   spike: { recall: number | null, precision: number | null, f2: number | null }
+ *   n: number, r2: Stat | null, logR2: Stat | null, mae: Stat | null
  * }} Headline
  *
  * @typedef {{
- *   source: object,
- *   headline: { overall: Headline, perSite: Object<string, Headline> },
+ *   headline: { overall: Headline },
  *   reliability: Object<string, { overall: Reliability, perSite: Object<string, Reliability> }>
  * }} Summary
  *
@@ -66,7 +61,7 @@ import { windowLabel } from '../lib/format'
  *   window: Window, overall: Reliability, perSite: Object<string, Reliability>,
  *   rows: { date: string, site: string, actual: number | null, ensemble: number | null,
  *           naive: number | null, linear: number | null, lo: number | null, hi: number | null,
- *           pExceed: number | null, probability: number | null, fired: boolean }[]
+ *           probability: number | null, fired: boolean }[]
  * }} TrackRecord
  */
 
@@ -130,17 +125,7 @@ function toAlert(raw) {
 }
 
 function toBand(raw) {
-  return raw ? { lo: raw.lo, hi: raw.hi, nCalibration: raw.n_calibration } : null
-}
-
-function toParts(ensemble) {
-  if (!ensemble) return null
-  return {
-    xgb: ensemble.xgb_prediction,
-    rf: ensemble.rf_prediction,
-    naive: ensemble.naive_prediction,
-    weights: ensemble.ensemble_weights,
-  }
+  return raw ? { lo: raw.lo, hi: raw.hi } : null
 }
 
 function toDrivers(regression) {
@@ -168,13 +153,7 @@ export function toForecast(raw) {
     alert: toAlert(raw.alert),
     lastMeasurement: raw.last_measurement ?? null,
     recentMeasurements: raw.recent_measurements ?? [],
-    parts: toParts(raw.ensemble),
     drivers: toDrivers(regression),
-    provenance: {
-      source: orNull(raw.source),
-      modelVersion: orNull(raw.model_version),
-      trainingSamples: regression?.training_samples ?? null,
-    },
   }
 }
 
@@ -193,9 +172,7 @@ export function toAllSites(raw) {
     alert: toAlert(s.alert),
     lastMeasurement: s.last_measurement ?? null,
     recentMeasurements: [],
-    parts: null,
     drivers: [],
-    provenance: { source: orNull(s.source), modelVersion: null, trainingSamples: null },
   }))
 }
 
@@ -227,8 +204,6 @@ function toReliability(raw) {
     models: m ? { ensemble: toModelScores(m.ensemble), naive: toModelScores(m.naive), linear: toModelScores(m.linear) } : null,
     band: {
       coverage: orNull(raw.band.coverage),
-      onsetCoverage: orNull(raw.band.coverage_at_onsets),
-      medianWidth: orNull(raw.band.median_width),
       inside: raw.band.inside,
       nBanded: raw.band.n_banded,
       onsetsInside: raw.band.onsets_inside,
@@ -242,8 +217,6 @@ function toReliability(raw) {
     alarms: {
       n: raw.alarms.n,
       followed: raw.alarms.followed_by_jump,
-      falseBelow5: raw.alarms.false_below_5,
-      false5To10: raw.alarms.false_5_to_10,
       falseNearMiss: raw.alarms.false_near_miss,
     },
     levels: Object.fromEntries(
@@ -258,19 +231,16 @@ const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map(([k, v
 function toHeadline(raw) {
   return {
     n: raw.n,
-    nSpikes: raw.n_spikes,
     r2: toStat(raw.r2),
     logR2: toStat(raw.r2_log1p),
     mae: toStat(raw.mae),
-    spike: { recall: orNull(raw.spike_recall), precision: orNull(raw.spike_precision), f2: orNull(raw.spike_f2) },
   }
 }
 
 /** @returns {Summary} */
 export function toSummary(raw) {
   return {
-    source: raw.source,
-    headline: { overall: toHeadline(raw.overall), perSite: mapValues(raw.per_site, toHeadline) },
+    headline: { overall: toHeadline(raw.overall) },
     reliability: mapValues(raw.reliability, (r) => ({
       overall: toReliability(r.summary),
       perSite: mapValues(r.per_site, toReliability),
@@ -294,7 +264,6 @@ export function toTrackRecord(raw) {
       linear: orNull(r.predicted_da_linear),
       lo: orNull(r.band_lo),
       hi: orNull(r.band_hi),
-      pExceed: orNull(r.p_exceed),
       probability: orNull(r.spike_probability),
       fired: r.alert ?? r.spike_alert ?? false,
     })),

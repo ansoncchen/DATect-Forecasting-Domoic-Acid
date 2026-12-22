@@ -261,9 +261,13 @@ Delta tables, `DATECT_PRECOMPUTED_DIR`, read with deltalake (`backend/precompute
 | Table | Rows | Built by |
 |---|---:|---|
 | `forecasts` | 21,900 (section 3) | `forecast_serving.py precompute` |
-| `retrospective` | 8 slices × 1,054 records when measured; now 2 (regression/xgboost and regression/rf, the only slices the spectral analysis reads) | `precompute_store.py retrospective`: `run_retrospective_evaluation` unchanged, with joblib's backend set to Spark (joblibspark), so Spark executes the engine's own per-point forecasts |
+| `retrospective` | 8 slices × 1,054 records | `precompute_store.py retrospective`: `run_retrospective_evaluation` unchanged, with joblib's backend set to Spark (joblibspark), so Spark executes the engine's own per-point forecasts |
 | `spectral` | 11 (10 sites + all) | `precompute_store.py visuals`, one Spark task per chart |
 | `correlation` | 10 | same |
+
+The last three tables, their builder (`precompute_store.py`) and the charts that read
+them have since been removed; they are at tag `pre-cleanup-2026-12`. The store now holds
+`forecasts` only.
 
 Every table carries the config hash. It now also covers `backend/visualizations.py`,
 `backend/records.py` (where stored rows are serialized), the contents of `*_JSON`
@@ -301,7 +305,7 @@ tables take 1.2 MB (`results/store/saved_store.json`).
   holds. Before, it was a Saturday, and `new Date()` shifted it a day in US time zones.
 - The image build refuses a store that is not complete and current for the image
   (`python -m backend.precomputed check`). A stale store would otherwise make every
-  retrospective request recompute on the server, which takes minutes. The image uses
+  forecast recompute on the server. The image uses
   Python 3.10 like the Hyak env, and the env's packages are frozen in
   `datect_spark/env-freeze.txt`.
 - The production table is not rebuilt here. `main`'s config hash changed when #19
@@ -329,7 +333,6 @@ sbatch $L datect_spark/modis_lake.sbatch                                  # MODI
 sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # timed reference
 sbatch $L datect_spark/retune.sbatch                                      # weight tuner (proposes only)
 sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch
-sbatch $L --export=ALL,STEPS="retrospective save visuals save" datect_spark/store.sbatch
 ```
 
 Result JSONs: `results/spark_lake/` (MODIS, export), `results/serving/` (precompute,

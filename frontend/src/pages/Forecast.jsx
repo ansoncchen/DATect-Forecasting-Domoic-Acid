@@ -6,19 +6,11 @@ import ForecastCard from '../components/forecast/ForecastCard'
 import SpikeRiskCard from '../components/forecast/SpikeRiskCard'
 import LatestMeasurementCard from '../components/forecast/LatestMeasurementCard'
 import GroundDataChart from '../components/forecast/GroundDataChart'
-import MetricsPanel from '../components/forecast/MetricsPanel'
+import MoreDetail from '../components/forecast/MoreDetail'
 import AllSitesTable from '../components/forecast/AllSitesTable'
 import Caution from '../components/ui/Caution'
 
 const SLOW_MS = 3000
-
-function safeStorage() {
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
 
 function storedSite(sites) {
   try {
@@ -48,7 +40,6 @@ function ForecastPage({ config }) {
   const [error, setError] = useState(null)
   const [settled, setSettled] = useState(false)
   const latest = useRef(0)
-  const [storage] = useState(safeStorage)
 
   useEffect(() => {
     let cancelled = false
@@ -108,7 +99,7 @@ function ForecastPage({ config }) {
         </div>
       )}
       <GroundDataChart site={site} week={week} forecast={forecast} config={config} loading={loading} />
-      <MetricsPanel site={site} forecast={forecast} summary={summary} summaryError={summaryError} config={config} storage={storage} loading={loading} />
+      {forecast && <MoreDetail forecast={forecast} summary={summary} config={config} loading={loading} />}
       <AllSitesTable week={week} site={site} ready={settled} config={config} summary={summary} onSelectSite={chooseSite} />
     </div>
   )

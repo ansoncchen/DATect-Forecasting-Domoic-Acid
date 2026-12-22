@@ -72,8 +72,8 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
         <More summary="How this alert works" className="mt-4 pt-3 border-t border-gray-200">
           <div className="space-y-3 text-sm">
             <p className="text-gray-700">
-              The alert has three levels. It moves up from Quiet when a separate model, trained only to spot sudden
-              rises, gives a high score, or when the forecast itself reaches {config.regressionAlert} µg/g.
+              The alert has three levels. It moves up from Quiet when a separate model, trained to spot weeks at{' '}
+              {threshold} µg/g or more, gives a high score, or when the forecast itself reaches {config.regressionAlert} µg/g.
             </p>
             {score != null && (
               <div>

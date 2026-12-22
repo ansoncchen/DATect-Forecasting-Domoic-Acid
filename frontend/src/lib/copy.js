@@ -74,6 +74,15 @@ export function siteRecordText(site, onsets) {
   return `${site}: ${jumps}; ${followed}.`
 }
 
+/**
+ * How the likely range did at sudden rises, where it holds far less often than overall.
+ * @param {import('../services/contract').Reliability} reliability
+ * @returns {string}
+ */
+export function rangeAtRisesText({ band, onsets }) {
+  return `The likely range describes typical weeks, not jumps: it held at ${band.onsetsInside} of ${onsets.n} sudden rises. The rise alert is there for those.`
+}
+
 const COUNT_WORDS = ['one', 'two', 'three', 'four', 'five']
 
 /**

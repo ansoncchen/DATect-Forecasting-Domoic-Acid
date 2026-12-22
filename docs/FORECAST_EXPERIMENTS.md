@@ -240,6 +240,35 @@ Committed before the holdout was read.
   over-forecast quiet weeks; `edf64987` found the cause and removed most of it
   ([`CORRECTED_NUMBERS.md`](CORRECTED_NUMBERS.md), "Training rows need a last known value").
 
+## 3d. Toxin history only: declared comparison (2026-12-21)
+
+**Question.** The served model takes 44 inputs. The satellite, climate and cell-count inputs
+stop in December 2023, so it cannot forecast today. Does it do as well with only the 19 that
+can be kept current from the public lab results: 16 from past DA and 3 from the calendar?
+**This subsection was committed before the run it describes.**
+
+**Candidates.** Same forest, settings, training rows, spike classifier and alert.
+- **A:** the served model, from the committed all-years run (`results/chronological/`).
+- **F:** the same with `DATECT_EXTRA_DROP_FEATURES` naming every other input: `oni`, `pdo`,
+  `discharge`, `pn`, `pn_log`, `beuti`, `modis-flr`, `modis-sst`, `sst-anom` and the 16 `oad_*`.
+
+**Run.** `chronological_eval.py --window 2003-01-01:2022-01-01` on Hyak at `aa761b33`. No
+2022–2023 row is written or read.
+
+**Rule.** F is good enough to replace A for live forecasts if all four hold on 2015–2021 pooled:
+1. ΔR² (F − A): the 95% interval's lower end is above −0.10.
+2. ΔMAE (F − A) is at most +0.30 µg/g.
+3. The hybrid alert catches at most 2 fewer onsets than A.
+4. The share of quiet readings alarmed rises by at most 3 points.
+
+The interval is a paired bootstrap (2,000 resamples) over coast-wide calendar quarters, because
+beaches move together. Reported, not used to decide: 2015–2018 and 2019–2021 separately,
+Washington and Oregon separately, onset AUC, and the last value as a reference.
+
+**Already seen.** Pooled models without these inputs scored about the same on 2015–2021 (§3b),
+so a pass is expected. It would show the inputs are not needed, not that F is better.
+Scored by `scripts/eval/toxin_only_compare.py`.
+
 ## 4. Shortlist and one-time holdout check
 
 Five changes were fixed from validation and 2015–2018, committed, then run once on the

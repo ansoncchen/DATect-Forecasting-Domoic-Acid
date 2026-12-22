@@ -6,9 +6,12 @@ built from the mae050 checkpoint (and fig5 did not even match its own Table 2).
 This script rebuilds them from the mae070 checkpoint, matching the corrected
 tables exactly, and is committed so the figures are reproducible going forward.
 
+Usage:
+    python oad/scripts/make_paper_figures_mae070.py <ESP workbook.xlsx>
+
 Inputs (all local):
   - oad/outputs/scores/ae_3d_l32_c4_t4_s42_mae070.parquet
-  - /Users/ansonchen/Downloads/ChaBa ESP database.xlsx  (cELISA=pDA, SHA=Pn cells)
+  - the ESP mooring workbook, passed on the command line  (cELISA=pDA, SHA=Pn cells)
 
 Outputs, each written into the figure dirs of the papers that use it
 (papers/oad_mdpi/figures, papers/oad_cvpr/figures):
@@ -19,6 +22,7 @@ Outputs, each written into the figure dirs of the papers that use it
 Cloud-confound scatter (fig7) needs per-day valid-pixel fraction from the cube
 (Hyak only) and is NOT regenerated here.
 """
+import argparse
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -29,7 +33,6 @@ from scipy.stats import pearsonr
 
 REPO = Path(__file__).resolve().parents[2]
 SCORES = REPO / "oad/outputs/scores/ae_3d_l32_c4_t4_s42_mae070.parquet"
-ESP_XLSX = Path("/Users/ansonchen/Downloads/ChaBa ESP database.xlsx")
 MDPI = REPO / "papers/oad_mdpi/figures"
 CVPR = REPO / "papers/oad_cvpr/figures"
 
@@ -53,8 +56,8 @@ def load_scores():
     return sc
 
 
-def load_esp():
-    xl = pd.ExcelFile(ESP_XLSX)
+def load_esp(path):
+    xl = pd.ExcelFile(path)
     c = xl.parse("cELISA")
     c["date"] = pd.to_datetime(c["Date"])
     pda = c.groupby("date")["DA concentration (ng/L)"].mean().rename("pda").reset_index()
@@ -314,8 +317,11 @@ def fig8_event(sc):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Regenerate the mae070 paper figures")
+    parser.add_argument("esp_xlsx", type=Path, help="ESP mooring workbook (sheets cELISA and SHA)")
+    args = parser.parse_args()
     sc = load_scores()
-    pn, pda = load_esp()
+    pn, pda = load_esp(args.esp_xlsx)
     fig2_architecture()
     fig6_seasonal(sc)
     fig8_event(sc)

@@ -315,8 +315,8 @@ tables take 1.2 MB (`results/store/saved_store.json`).
   now run from a `git archive` on the node's local disk (`/tmp`, 358 GB, no quota),
   read the MODIS files in place, and copy only their result JSONs out
   (`datect_spark/hyak_stage.sh`). The lake is rebuilt on each run.
-- Compute nodes set `http_proxy`, and its `no_proxy` lacks `127.0.0.1`. The latency
-  harness therefore talks to the local API with proxy settings ignored.
+- Compute nodes set `http_proxy`, and its `no_proxy` lacks `127.0.0.1`. Scripts
+  that start a local API therefore call it with proxy settings ignored.
 - No ERDDAP data was downloaded. The tabular features (M4) were not rebuilt on Spark,
   so the "13.9 GB" is the satellite imagery alone.
 
@@ -327,14 +327,14 @@ tables take 1.2 MB (`results/store/saved_store.json`).
 L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"
 sbatch $L datect_spark/modis_lake.sbatch                                  # MODIS -> Delta + parity
 sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # timed reference
-sbatch $L --export=ALL,MAIN_SHA=$(git rev-parse origin/main) datect_spark/serving.sbatch
 sbatch $L datect_spark/retune.sbatch                                      # weight tuner (proposes only)
 sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch
 sbatch $L --export=ALL,STEPS="retrospective save visuals save" datect_spark/store.sbatch
 ```
 
 Result JSONs: `results/spark_lake/` (MODIS, export), `results/serving/` (precompute,
-parity, latency before/after), `results/tuning_provenance/retune_weights/` (tuner) and
+parity, latency before/after; the latency harness is at tag
+`pre-cleanup-2026-12`), `results/tuning_provenance/retune_weights/` (tuner) and
 `results/store/` (store build, endpoint-body gate).
 
 ## Resume bullets (numbers from the runs above)

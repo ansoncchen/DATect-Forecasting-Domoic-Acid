@@ -14,7 +14,8 @@
 set -euo pipefail
 
 
-# Inference: runs all AE checkpoints + 2D baselines + 3D temporal baselines.
+# Inference: runs all AE checkpoints + 2D baselines + 3D temporal baselines, then the
+# evaluation figures and numeric summary (outputs/figures/).
 # Override:  sbatch --export=ALL,FLAGS="--baselines-only" hyak/infer.sbatch
 
 OAD_ROOT="${OAD_ROOT:-/gscratch/stf/ac283/oad_current}"  # must contain data/ and outputs/
@@ -29,4 +30,6 @@ export PATH=/gscratch/stf/ac283/envs/datect_scratch/bin:$PATH
 
 echo "== FLAGS=$FLAGS =="
 $PYBIN scripts/04_run_inference.py $FLAGS
+$PYBIN scripts/05_evaluate.py
+$PYBIN scripts/06_summarize_results.py | tee outputs/figures/RESULTS_summary.txt
 echo "== Done =="

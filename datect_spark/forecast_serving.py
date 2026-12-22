@@ -17,7 +17,7 @@ default).
 exactly (values and types), in a process with the API's threading, and that the
 registered pyfunc model reproduces the table.
 
-Usage (Hyak, inside an allocation; see datect_spark/serving.sbatch):
+Usage (Hyak, inside an allocation; see datect_spark/store.sbatch):
     python -m datect_spark.forecast_serving precompute [--grid weekly|daily] [--limit N]
     python -m datect_spark.forecast_serving parity [--n 50]
 """

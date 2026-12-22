@@ -202,7 +202,7 @@ Env-var overlays (`DATECT_HPARAM_OVERRIDE_JSON`, `DATECT_SPIKE_CLASSIFIER_JSON`,
 L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"
 sbatch $L datect_spark/modis_lake.sbatch                                  # MODIS NetCDFs -> bronze/silver/gold Delta
 sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # time the reference cube scripts
-sbatch $L --export=ALL,MAIN_SHA=$(git rev-parse origin/main) datect_spark/serving.sbatch  # latency, precompute, parity
+sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch  # precompute, parity
 sbatch datect_spark/retune.sbatch                                         # weights x clip re-tune (from a worktree)
 ```
 

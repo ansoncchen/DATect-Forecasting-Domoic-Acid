@@ -215,8 +215,6 @@ and changes into it. None of these are imported by the API or `run_datect.py`.
 | `golden_baseline.sh` / `.sbatch` | Re-run every reported evaluation for a git ref (Hyak) | worktree under `/gscratch/scrubbed/$USER/golden/` |
 | `compare_golden.py` | Diff two golden runs | stdout |
 | `autocorrelation_diagnostic.py` | Per-site lag-1 autocorrelation; ρ² bounds a persistence-only forecast | stdout |
-| `quick_raw_retrospective_compare.py` | Fast naive vs Ridge vs ensemble comparison on a small sample of raw DA | stdout / `--output-json` |
-| `tiny_sequence_baseline.py` | sklearn MLP on the last K weekly feature windows, same leak-free rows | stdout |
 | `_repo.py`, `_subprocess.py` | Helpers: repo-root setup; run engine code in a fresh interpreter so `DATECT_*` variables take effect | — |
 
 **`scripts/data/`**

@@ -207,14 +207,13 @@ with strong upwelling dynamics that climatology can't capture).
 
 ### Annual cycle: anomaly index pops up and fades every year
 
-`outputs/figures/annual_cycle/annual_cycle_*.png` shows the per-year score curves
-stacked across 22 years for each region/method. All reconstruction methods
+The per-year score curves were stacked across 22 years for each region/method
+(plot script at tag `pre-cleanup-2026-12`). All reconstruction methods
 (AE_2d, AE_3d, B3 PCA) show **Jun-Aug peak ~0.50-0.60 / Nov-Feb trough ~0.25-0.30**
 every single year — the textbook PNW upwelling cycle. B2 climatology is flat by
 construction (it subtracts the seasonal mean).
 
-`outputs/figures/annual_cycle/fullseries_ae3d_allregions.png` shows the full 22-yr
-time series. **The 2014-2016 marine heatwave is clearly visible** as sustained
+In the full 22-yr time series, **the 2014-2016 marine heatwave is clearly visible** as sustained
 elevation in reconstruction error across multiple regions — Phase C MAE explains
 exactly this kind of structural anomaly.
 
@@ -367,10 +366,7 @@ The encouraging E4 result lands in the most dynamic upwelling region (Southern O
 python scripts/01_download.py --start 2003-01-01 --end 2015-12-31
 python scripts/02_build_cube.py
 sbatch --export=ALL,MODE=temporal_sweep hyak/train.sbatch     # full 100-epoch sweep
-sbatch hyak/infer.sbatch                                       # all baselines + AE
-# scp back, then:
-python scripts/05_evaluate.py
-python scripts/06_summarize_results.py
+sbatch hyak/infer.sbatch                                       # all baselines + AE, evaluation figures, summary
 ```
 
 The pipeline is ready. Production runs depend only on time + compute, not on code work.

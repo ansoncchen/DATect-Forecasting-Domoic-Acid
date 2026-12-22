@@ -405,7 +405,7 @@ path only after its replacement reproduced the old output exactly.
 L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"
 sbatch $L datect_spark/modis_lake.sbatch                                  # MODIS -> Delta + parity
 sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # timed xarray reference
-sbatch $L --export=ALL,MAIN_SHA=$(git rev-parse origin/main) datect_spark/serving.sbatch
+sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch
 sbatch $L datect_spark/retune.sbatch                                     # weight re-tune + MLflow
 
 # Golden baseline for any git ref, then compare two runs
@@ -428,7 +428,6 @@ DATECT_PRECOMPUTED_DIR=/path/to/store python3 run_datect.py
 | `backend/precomputed.py` | delta-rs loader for the store's tables, config hash, lookup with fallback |
 | `datect_spark/precompute_store.py` | Spark build of the store's retrospective, spectral and correlation tables |
 | `backend/band.py`, `backend/track_record.py` | Serve-time error band; track record and per-site reliability |
-| `scripts/eval/forecast_latency.py` | Before/after latency harness |
 | `scripts/eval/golden_baseline.sh`, `compare_golden.py` | Golden baselines and byte-level comparison |
 | `scripts/data/rebuild_final_output.py` | Offline feature rebuild, no downloads |
 | `forecasting/measurements.py` | The shared measurement parser |

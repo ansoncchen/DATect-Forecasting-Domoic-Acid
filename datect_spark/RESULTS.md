@@ -301,7 +301,7 @@ tables take 1.2 MB (`results/store/saved_store.json`).
   holds. Before, it was a Saturday, and `new Date()` shifted it a day in US time zones.
 - The image build refuses a store that is not complete and current for the image
   (`python -m backend.precomputed check`). A stale store would otherwise make every
-  retrospective request recompute on Cloud Run, which takes minutes. The image uses
+  retrospective request recompute on the server, which takes minutes. The image uses
   Python 3.10 like the Hyak env, and the env's packages are frozen in
   `datect_spark/env-freeze.txt`.
 - The production table is not rebuilt here. `main`'s config hash changed when #19

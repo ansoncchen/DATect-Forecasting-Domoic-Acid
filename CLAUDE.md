@@ -21,7 +21,6 @@ bash scripts/eval/golden_baseline.sh <git-ref> <label>
 python scripts/eval/compare_golden.py <golden_root>/<a> <golden_root>/<b>
 
 gh workflow run publish-image.yml -f store_tag=store-<commit>          # image for Render (render.yaml)
-PROJECT_ID=<gcp-project> ./deploy/deploy_gcloud.sh                     # Cloud Run (needs billing)
 ```
 
 Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install with

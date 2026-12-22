@@ -104,7 +104,6 @@ python run_datect.py
 | `bash scripts/eval/golden_baseline.sh <git-ref>` | Re-run every evaluation behind a reported number (Hyak) |
 | `sbatch datect_spark/retune.sbatch` | Propose weights for the retired per-site configuration (Spark, Hyak); the served model does not use them |
 | `gh workflow run publish-image.yml -f store_tag=store-<commit>` | Build, check and publish the production image that Render runs (`render.yaml`) |
-| `PROJECT_ID=<gcp-project> ./deploy/deploy_gcloud.sh` | Deploy to Google Cloud Run (needs billing) |
 
 ## Environment Variables
 
@@ -152,7 +151,6 @@ DATect-Forecasting-Domoic-Acid/
 ├── datect_spark/                   # Spark + Delta Lake + MLflow on Hyak (re-tune, MODIS lake, serving)
 ├── oad/                            # Ocean Anomaly Detection subproject (MODIS autoencoder)
 ├── papers/                         # datect/, oad_mdpi/, oad_cvpr/
-├── deploy/                         # cloudbuild.yaml, deploy_gcloud.sh
 ├── docs/                           # Documentation (below)
 ├── tests/                          # Pytest suite
 ├── Dockerfile.production
@@ -241,7 +239,7 @@ Every job checks its output against the existing pipeline exactly. Measurements,
 | [docs/OAD_INTEGRATION_RESULTS.md](docs/OAD_INTEGRATION_RESULTS.md) | How OAD features enter DATect and what was learned |
 | [docs/HYAK_SETUP.md](docs/HYAK_SETUP.md) | Hyak (UW Klone) cluster workflow |
 | [datect_spark/RESULTS.md](datect_spark/RESULTS.md) | Spark, Delta Lake and MLflow on Hyak: re-tune, MODIS lake, forecast serving; parity, sizes, timings |
-| [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Store rebuild on Hyak; Render (free) and Cloud Run deploys |
+| [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Store rebuild on Hyak; Render (free) deploy |
 | [docs/VISUALIZATIONS_GUIDE.md](docs/VISUALIZATIONS_GUIDE.md) | Reading the dashboard charts |
 | [oad/README.md](oad/README.md), [oad/RESULTS.md](oad/RESULTS.md), [oad/OAD_STORYLINE.md](oad/OAD_STORYLINE.md) | OAD subproject: workflow, results, narrative |
 
@@ -253,17 +251,6 @@ The app runs as one container (API, built frontend and the precomputed store) on
 2. `gh workflow run publish-image.yml -f store_tag=store-<commit>` builds the image (refusing a stale store), checks that it serves a precomputed forecast and pushes `ghcr.io/ansoncchen/datect`.
 3. Render runs that image as the free web service defined in `render.yaml`.
 
-The Google Cloud Run path needs billing enabled. Copy the Hyak-built store into `./store` first, built at the commit you deploy; the deploy script bakes it into the image and stops if `./store` is missing or empty. Then:
-
-```bash
-gcloud auth login
-export PROJECT_ID=your-gcp-project-id
-export REGION=us-west1               # optional; this is the default
-./deploy/deploy_gcloud.sh
-```
-
-The script enables the required APIs, builds with Cloud Build (`deploy/cloudbuild.yaml`) and deploys the `datect-api` Cloud Run service. See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
-
 ## Troubleshooting
 
 | Issue | Solution |
@@ -273,7 +260,6 @@ The script enables the required APIs, builds with Cloud Build (`deploy/cloudbuil
 | Port 8000 or 3000 in use | The launcher frees them on macOS/Linux; otherwise `lsof -ti:8000,3000 \| xargs kill` |
 | Node.js missing or older than 18 | Install a current version from [nodejs.org](https://nodejs.org/) or `brew upgrade node` |
 | Forecasts are slow | Use the Hyak-built store in `./store`; `/health` shows whether its rows match this code (stale rows are computed on demand) |
-| Deploy fails on authentication | `gcloud auth list`, `gcloud auth application-default login`, check `PROJECT_ID` |
 
 ## License
 

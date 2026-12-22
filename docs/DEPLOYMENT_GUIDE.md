@@ -1,6 +1,6 @@
 # Deployment Guide
 
-DATect deploys as one container: the FastAPI backend serves the API and the built React app from the same origin, with the precomputed store baked into the image. It runs on Render's free tier (no billing account); the Google Cloud Run path (§3b) needs billing enabled.
+DATect deploys as one container: the FastAPI backend serves the API and the built React app from the same origin, with the precomputed store baked into the image. It runs on Render's free tier (no billing account).
 
 ```
 Hyak (Spark)                     GitHub                                     Render (free)
@@ -46,9 +46,7 @@ docker run --platform linux/amd64 -p 8080:8080 datect
 curl -s localhost:8080/health | python3 -m json.tool                       # tables, entries, stale rows
 ```
 
-## 3. Deploy
-
-### 3a. Render (free)
+## 3. Deploy to Render (free)
 
 The image is built on GitHub Actions (x86_64, so the store's hash check runs exactly as on the server) and published to GitHub's container registry; Render runs it.
 
@@ -72,27 +70,6 @@ The image is built on GitHub Actions (x86_64, so the store's hash check runs exa
 
 Free-tier limits: 512 MB RAM (the API peaks around 330 MB), 0.1 CPU, and the service sleeps after 15 idle minutes, so the first request after a pause takes about a minute. Forecasts in the store are lookups; other dates or models are computed on demand, which is slow at 0.1 CPU.
 
-### 3b. Google Cloud Run (needs billing)
-
-```bash
-gcloud auth login                      # once
-export PROJECT_ID=your-gcp-project-id  # required
-export REGION=us-west1                 # optional, default us-west1
-./deploy/deploy_gcloud.sh              # it cd's to the repo root itself
-```
-
-What the script does:
-
-1. Stops if `./store` is missing or empty (build it on Hyak and copy it first). The image build itself fails unless the store is complete and current for the image (`REQUIRE_CURRENT_STORE`, on by default).
-2. Sets the gcloud project and region and enables the Cloud Build, Cloud Run and Container Registry APIs.
-3. Runs `gcloud builds submit --config=deploy/cloudbuild.yaml`. The upload is limited by `.gcloudignore` to the build inputs.
-4. Cloud Build (`deploy/cloudbuild.yaml`) builds `Dockerfile.production`, pushes `gcr.io/$PROJECT_ID/datect:latest`, and deploys the Cloud Run service `datect-api`.
-5. Reads the service URL and checks `GET /health`.
-
-Cloud Run settings (from `deploy/cloudbuild.yaml`): `--allow-unauthenticated`, 1 GiB memory, 1 CPU, min 0 / max 3 instances, concurrency 20, 300 s request timeout, env `DATECT_PRECOMPUTED_DIR=/app/store, PYTHONPATH=/app`. With min instances 0 the service scales to zero, so the first request after idle is a cold start.
-
-> **Container Registry is deprecated.** The build pushes to `gcr.io` and the script enables `containerregistry.googleapis.com`. Google is retiring Container Registry in favor of Artifact Registry (`REGION-docker.pkg.dev/PROJECT/REPOSITORY/IMAGE`); migrating `deploy/cloudbuild.yaml` and `deploy/deploy_gcloud.sh` is an open follow-up.
-
 ## The production image (`Dockerfile.production`)
 
 Three stages:
@@ -101,7 +78,7 @@ Three stages:
 2. **Frontend** (`node:22-slim`): `npm ci`, `npm run build` → `frontend/dist`.
 3. **Runtime** (`python:3.10-slim`): copies `backend/`, `forecasting/`, `data/`, `config/` (needed: `config.py` loads `config/tuned_hyperparameters.json` at import), `config.py`, `results/chronological`, `results/multi_seed` and `results/conformal_band` (read by `GET /api/metrics/summary`, the track record and the error band), `store/`, and the built frontend. The build fails early if `store/` or `frontend/dist` is missing, `import fastapi, granian, deltalake, config` fails, or the store is not complete and current for the image (skipped with `--build-arg REQUIRE_CURRENT_STORE=0`, which CI's stub store uses). Runs as a non-root user on port 8080 with a `/health` healthcheck; starts Granian (`DATECT_USE_GRANIAN=1`, the default) or Uvicorn.
 
-Build inputs are whitelisted: `.dockerignore` (Docker build context) and `.gcloudignore` (Cloud Build upload) admit only what the Dockerfile copies. A new directory the image needs must be added to the Dockerfile **and** both ignore files.
+Build inputs are whitelisted: `.dockerignore` admits only what the Dockerfile copies. A new directory the image needs must be added to both.
 
 Run the image locally:
 
@@ -119,7 +96,7 @@ Read by the server code (`backend/`), `run_datect.py` and the image:
 | Variable | Read by | Effect |
 |---|---|---|
 | `DATECT_PRECOMPUTED_DIR` | `backend/precomputed.py`, `run_datect.py` | Directory of the store's Delta tables. Unset → every request is computed on demand. `run_datect.py` sets it to `<repo>/store` when that exists; the image sets `/app/store`. |
-| `ALLOWED_ORIGINS` | `backend/api.py` | Comma-separated CORS origins. Unset → `http://localhost:3000`, `http://localhost:5173`. Not needed for the single-origin Cloud Run deploy; set it if another origin calls the API. |
+| `ALLOWED_ORIGINS` | `backend/api.py` | Comma-separated CORS origins. Unset → `http://localhost:3000`, `http://localhost:5173`. Not needed for the single-origin deploy; set it if another origin calls the API. |
 | `PORT` | Docker `CMD`, `backend/api.py` | Listen port: 8080 in the image; `python -m backend.api` defaults to 8000. |
 | `DATECT_USE_GRANIAN` | Docker `CMD`, `backend/api.py` | `1` (default) Granian, otherwise Uvicorn. |
 | `WORKERS` | `backend/api.py` | Granian worker count, only when started with `python -m backend.api` (default 1). The Docker `CMD` does not read it. |
@@ -134,19 +111,11 @@ There is no runtime configuration endpoint: `POST /api/config` was removed, and 
 ```bash
 curl https://SERVICE_URL/health            # includes the store's tables, entries and stale rows
 curl https://SERVICE_URL/api/metrics/summary
-gcloud logging read \
-  "resource.type=cloud_run_revision AND resource.labels.service_name=datect-api" \
-  --limit 50 --project "$PROJECT_ID"
-gcloud run services delete datect-api --platform managed --region "$REGION"   # tear down
 ```
-
-Set a billing budget alert in the Cloud console to catch unexpected charges.
 
 | Problem | Fix |
 |---|---|
-| `PROJECT_ID environment variable is required` | `export PROJECT_ID=...` |
-| `./store is missing or empty` | Build the store on Hyak and copy it (sections 1–2). |
-| Docker build fails at `ls -la ./store/` | `store/` absent from the build context. |
+| Docker build fails at `ls -la ./store/` | `store/` absent from the build context. Build the store on Hyak and copy it (sections 1–2). |
 | Container exits at startup | Check the logs; startup errors reach them (no stderr redirection). A missing `COPY` (e.g. `config/`) shows up as an import error. |
 | `/api/metrics/summary` returns 404 | `results/chronological` missing from the image (without `results/multi_seed` the multi-seed fields are empty). |
 | Forecasts, retrospective or spectral views are slow | `/health` shows why: no store, or its rows are stale (`stale_rows` > 0: built from other code, config, data or library versions). Rebuild the store at the deployed commit. Forecasts are precomputed for weekly dates and the `ensemble` model only; other requests are always computed. |

@@ -67,7 +67,7 @@ app.add_middleware(
 )
 
 
-# Lazy singletons for Cloud Run optimization
+# Lazy singletons, so the server starts fast
 forecast_engine = None
 # Precomputed store (Delta), loaded at startup when DATECT_PRECOMPUTED_DIR is set
 precomputed.load_from_env()

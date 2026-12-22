@@ -265,7 +265,7 @@ def test_unreadable_store_falls_back_without_retrying(tmp_path, monkeypatch):
 
 def test_check_requires_every_table_current(store, tmp_path):
     # The image build runs this: a deployed store must be complete and current,
-    # or the API would recompute retrospectives (minutes each) on Cloud Run
+    # or the API would recompute retrospectives (minutes each) on the server
     problems = pf.check_store(store)
     assert any("forecasts" in p and "stale" in p for p in problems)  # the fixture's stale row
     assert pf.check_store(str(tmp_path / "nowhere")) == [f"{tmp_path / 'nowhere'}: no such directory"]

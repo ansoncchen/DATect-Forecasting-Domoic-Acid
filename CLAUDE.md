@@ -7,7 +7,7 @@ results live in `docs/CORRECTED_NUMBERS.md`; this file holds how to work here.
 
 ```bash
 python3 run_datect.py                         # API (:8000) + frontend (:3000) + browser
-.venv/bin/python -m pytest tests/ -q          # test suite (~1 min, order-independent)
+.venv/bin/python -m pytest tests/ -q          # test suite (~20 s, order-independent)
 cd frontend && npm run lint && npm run build  # frontend checks
 
 # Data: rebuild final_output.parquet offline (never re-download; see below)

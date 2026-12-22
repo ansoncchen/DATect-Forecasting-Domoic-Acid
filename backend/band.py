@@ -10,7 +10,7 @@ engine's predictions change, as for the golden baseline.
 
 Errors are selected exactly as ``forecasting.conformal.past_residual_bands``
 selects them, so the served band equals the evaluated one
-(``tests/test_band_service.py``). Mondrian selection lives here rather than in
+(``tests/test_conformal.py``). Mondrian selection lives here rather than in
 ``forecasting/`` because that package is part of the precomputed store's
 config hash, and the band is computed at request time, not stored.
 """

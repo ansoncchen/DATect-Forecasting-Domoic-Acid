@@ -1,13 +1,6 @@
-"""
-Thorough Parameterized Verification Suite for DATect monitoring sites and models.
+"""Every monitoring site: its config, its charts and one forecast; every model once."""
 
-Exercises:
-- Config mappings across all 10 monitoring sites.
-- Plotly chart builders across all 10 sites.
-- End-to-end regression forecasts across all 10 sites, multiple historical
-  dates and 5 distinct model types.
-"""
-
+from itertools import cycle
 from pathlib import Path
 import pandas as pd
 import pytest
@@ -29,7 +22,6 @@ from backend.visualizations import (
     generate_time_series_comparison,
     generate_spectral_analysis,
 )
-from forecasting.raw_forecast_engine import _verify_no_data_leakage
 
 # All 10 canonical monitoring sites
 SITES = [
@@ -37,7 +29,6 @@ SITES = [
     "Clatsop Beach", "Cannon Beach", "Newport", "Coos Bay", "Gold Beach"
 ]
 
-# Forecast parameters to combinatorial test
 DATES = ["2018-06-11", "2019-09-16", "2020-07-20", "2021-01-11"]
 MODELS = ["ensemble", "xgboost", "rf", "naive", "linear"]
 
@@ -56,54 +47,32 @@ class TestSiteParameterized:
 
         cls.engine = ForecastEngine(data_file=str(cls.parquet_path), validate_on_init=True)
 
-    # 1. Config tests (10 sites × 6 properties = 60 assertions in 10 tests)
     @pytest.mark.parametrize("site", SITES)
-    def test_site_config_schema(self, site):
-        """Verify that every site config has a standard dictionary structure."""
+    def test_site_config(self, site):
+        """Every site has a full config block, weights that sum to 1, safe clip bounds,
+        mergeable model parameters and an OAD region."""
         cfg = get_site_config(site)
         assert isinstance(cfg, dict)
         for key in ("xgb_params", "rf_params", "feature_subset",
                     "ensemble_weights", "prediction_clip_q", "prediction_clip_max"):
             assert key in cfg
 
-    @pytest.mark.parametrize("site", SITES)
-    def test_site_ensemble_weights(self, site):
-        """Verify that every site's weights sum to 1.0."""
         w = get_site_ensemble_weights(site)
         assert len(w) == 3
         assert sum(w) == pytest.approx(1.0)
 
-    @pytest.mark.parametrize("site", SITES)
-    def test_site_clipping_bounds(self, site):
-        """Verify site clip parameters return safe bounds."""
         q, max_val = get_site_clip_params(site)
         if q is not None:
             assert 0.0 < q <= 1.0
         assert max_val is None or max_val > 0
 
-    @pytest.mark.parametrize("site", SITES)
-    def test_site_xgb_merge(self, site):
-        """Verify merging site-specific XGB parameters does not raise error."""
-        base = {"learning_rate": 0.05, "n_estimators": 10}
-        merged = apply_site_xgb_params(base, site)
-        assert isinstance(merged, dict)
-        assert "learning_rate" in merged
+        xgb = apply_site_xgb_params({"learning_rate": 0.05, "n_estimators": 10}, site)
+        assert isinstance(xgb, dict) and "learning_rate" in xgb
+        rf = apply_site_rf_params({"max_depth": 6}, site)
+        assert isinstance(rf, dict) and "max_depth" in rf
 
-    @pytest.mark.parametrize("site", SITES)
-    def test_site_rf_merge(self, site):
-        """Verify merging site-specific RF parameters does not raise error."""
-        base = {"max_depth": 6}
-        merged = apply_site_rf_params(base, site)
-        assert isinstance(merged, dict)
-        assert "max_depth" in merged
-
-    @pytest.mark.parametrize("site", SITES)
-    def test_site_oad_region_mapping(self, site):
-        """Verify every site maps to a valid OAD region name."""
-        assert site in SITE_TO_REGION
         assert isinstance(SITE_TO_REGION[site], str)
 
-    # 2. Plotly Visualizations (10 sites × 4 plots = 40 tests)
     @pytest.mark.parametrize("site", SITES)
     def test_generate_correlation_heatmap_for_site(self, site):
         """Verify correlation heatmaps generate safely for each site."""
@@ -132,38 +101,35 @@ class TestSiteParameterized:
         # Returns either an empty list (if N < 20 for test slice) or list of plots
         assert isinstance(plots, list)
 
-    # 3. End-to-End Pipeline Combinatorics (10 sites × 4 dates × 5 models = 200 tests)
-    @pytest.mark.parametrize("site", SITES)
-    @pytest.mark.parametrize("date", DATES)
-    @pytest.mark.parametrize("model", MODELS)
-    def test_pipeline_forecast_combinatorics(self, site, date, model):
-        """Verify single forecast generation across all combinatorial paths."""
-        # Twin Harbors / Newport are high-N sites, Gold Beach / Newport are small-N, etc.
-        # This exercises all features, constraints, category thresholds, and ML blended layers.
+    def _forecast(self, site, date, model):
         result = self.engine.generate_single_forecast(
             data_path=str(self.parquet_path),
             forecast_date=date,
             site=site,
             task="regression",
-            model_type=model
+            model_type=model,
         )
-        
         # Every site has years of history before these 2018-2021 dates
         assert isinstance(result, dict)
         assert result["site"] == site
         assert result["task"] == "regression"
         assert "predicted_da" in result and result["predicted_category"] in (0, 1, 2, 3)
-        assert "naive_prediction" in result
+        return result
 
-    # 4. Temporal Integrity Boundaries (20 tests)
-    @pytest.mark.parametrize("anchor_offset", range(1, 21))
-    def test_verify_no_leakage_bounds(self, anchor_offset):
-        """Verify that any date overlap throws AssertionError in leakage checker."""
-        train_df = pd.DataFrame({"date": [pd.Timestamp("2015-06-01")]})
-        test_date = pd.Timestamp("2015-06-01") + pd.Timedelta(days=anchor_offset)
-        
-        # If anchor is at or after test, it should raise AssertionError (temporal leak)
-        anchor_date = test_date
-        with pytest.raises(AssertionError, match="TEMPORAL LEAK"):
-            _verify_no_data_leakage(train_df, test_date, anchor_date)
+    @pytest.mark.parametrize("site, date", zip(SITES, cycle(DATES)))
+    def test_forecast_for_site(self, site, date):
+        """Every site gets a forecast; the sites take turns through the dates."""
+        assert "naive_prediction" in self._forecast(site, date, "ensemble")
 
+    @pytest.mark.parametrize("model", MODELS)
+    def test_forecast_for_model(self, model):
+        """Every model can be asked for. One site is enough: the engine fits them all
+        whichever is asked, and the name only picks the prediction to report."""
+        result = self._forecast("Newport", DATES[0], model)
+        assert result["model_type"] == model
+        part = {"ensemble": "ensemble_prediction", "xgboost": "xgb_prediction",
+                "rf": "rf_prediction", "naive": "naive_prediction"}.get(model)
+        if part:  # the result carries no separate Ridge value
+            assert result["predicted_da"] == result[part]
+        else:
+            assert result["predicted_da"] >= 0

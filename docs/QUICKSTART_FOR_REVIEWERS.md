@@ -188,9 +188,8 @@ sbatch -o ~/datect-spark-logs/%x-%j.out -e ~/datect-spark-logs/%x-%j.err datect_
 
 Its `holdout` step scores the proposal and the current weights once on 2022–2023;
 confirm with the chronological eval before adopting. After a change to the JSON run
-`pytest tests/test_tuned_config.py tests/test_grid_winners_apply.py`: the second file
-pins the current weights, so new weights must update the JSON and that fixture in the
-same commit. The earlier sweeps (per-site XGBoost perturbations, global XGBoost
+`pytest tests/test_tuned_config.py`: its `EXPECTED_GRID_WINNERS` pins the current
+weights, so new weights must update the JSON and that fixture in the same commit. The earlier sweeps (per-site XGBoost perturbations, global XGBoost
 defaults, spike classifier) and the orchestrator that assembled them
 (`scripts/tune/tune_all.py`) were removed; their outputs are at tag
 `pre-cleanup-2026-12`.
@@ -233,7 +232,7 @@ config/tuned_hyperparameters.json        all tuned values + per-key provenance
    ├── forecasting/tuned_config.py       loads it once per process
    ├── forecasting/per_site_models.py    SITE_SPECIFIC_CONFIGS
    ├── config.py                         global model params, spike thresholds, eval windows
-   └── tests/test_tuned_config.py, tests/test_grid_winners_apply.py
+   └── tests/test_tuned_config.py
 
 papers/datect/datect_paper_mdpi.tex
    ├── Abstract, Table 3, Conclusions    results/chronological/

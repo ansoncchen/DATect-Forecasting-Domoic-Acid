@@ -243,7 +243,7 @@ The dashboard shows this band with every forecast (`backend/band.py`):
 - **Error history:** `results/chronological/chronological_regression_ensemble_20030101_20240101.parquet`,
   the all-years run above. A forecast anchored at *t* is calibrated by the rows of that
   run measured on or before *t*, exactly as `past_residual_bands` selects them;
-  `tests/test_band_service.py` checks every banded forecast (3,480) against
+  `tests/test_conformal.py` checks every banded forecast (3,480) against
   `band_predictions.parquet`: the same errors and P(DA >= 20), and edges equal to within
   1e-12 (`expm1`/`log1p` differ in the last bits across platforms).
 - **Variant:** read from `band_eval.json` (`selection.chosen`): since `1c9206c6` the most

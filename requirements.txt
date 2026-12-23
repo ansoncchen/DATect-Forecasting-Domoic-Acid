@@ -20,10 +20,7 @@ pydantic>=2.5.0
 requests>=2.31.0      # run_datect.py health checks, Docker HEALTHCHECK, data downloads
 deltalake>=1.1.0      # The precomputed store's Delta table (read when DATECT_PRECOMPUTED_DIR is set)
 
-# Visualization and analysis endpoints
-plotly>=5.18.0,<7  # not tested with 7
-scipy>=1.12.0         # Spectral analysis
-SALib>=1.4.7          # Sobol sensitivity analysis
+scipy>=1.12.0         # Statistics in the analysis scripts; its version is in the store's hash
 tqdm>=4.66.0
 
 # Data pipeline (scripts/data/dataset_creation.py)

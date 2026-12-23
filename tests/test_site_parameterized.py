@@ -9,12 +9,7 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 from forecasting import ForecastEngine
 from forecasting.oad_features import SITE_TO_REGION
-from backend.visualizations import (
-    generate_correlation_heatmap,
-    generate_sensitivity_analysis,
-    generate_time_series_comparison,
-    generate_spectral_analysis,
-)
+from backend.visualizations import generate_time_series_comparison
 
 # All 10 canonical monitoring sites
 SITES = [
@@ -45,32 +40,11 @@ class TestSiteParameterized:
         assert isinstance(SITE_TO_REGION[site], str)
 
     @pytest.mark.parametrize("site", SITES)
-    def test_generate_correlation_heatmap_for_site(self, site):
-        """Verify correlation heatmaps generate safely for each site."""
-        plot = generate_correlation_heatmap(self.df, site=site)
-        assert "data" in plot
-        assert "layout" in plot
-
-    @pytest.mark.parametrize("site", SITES)
-    def test_generate_sensitivity_for_site(self, site):
-        """Verify sensitivity analysis generates safely for each site."""
-        plots = generate_sensitivity_analysis(self.df, site=site)
-        assert len(plots) >= 1
-        assert "data" in plots[0]
-
-    @pytest.mark.parametrize("site", SITES)
     def test_generate_time_series_for_site(self, site):
         """Verify time-series comparisons generate safely for each site."""
         plot = generate_time_series_comparison(self.df, site=site)
         assert "data" in plot
         assert "layout" in plot
-
-    @pytest.mark.parametrize("site", SITES)
-    def test_generate_spectral_for_site(self, site):
-        """Verify spectral analysis handles site subsets gracefully."""
-        plots = generate_spectral_analysis(self.df, site=site)
-        # Returns either an empty list (if N < 20 for test slice) or list of plots
-        assert isinstance(plots, list)
 
     def _forecast(self, site, date, model):
         result = self.engine.generate_single_forecast(

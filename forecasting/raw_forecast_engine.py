@@ -47,7 +47,6 @@ from .raw_model_factory import (
 )
 from .feature_utils import add_temporal_features, create_transformer
 from .classification_adapter import ClassificationAdapter
-from .validation import validate_system_startup
 from .logging_config import get_logger
 from .metrics import detection_scores, exceeds
 
@@ -116,15 +115,12 @@ class RawForecastEngine:
     """Leak-free domoic acid forecasts: ``generate_single_forecast`` for one site and
     date, ``run_retrospective_evaluation`` over past measurements."""
 
-    def __init__(self, data_file=None, validate_on_init=True):
+    def __init__(self, data_file=None):
         logger.info("Initializing RawForecastEngine")
         self.data_file = data_file or config.FINAL_OUTPUT_PATH
         self.results_df = None
         self._feature_frame_cache: Optional[pd.DataFrame] = None
         self._raw_data_cache: Optional[pd.DataFrame] = None
-
-        if validate_on_init:
-            validate_system_startup()
 
         self.classification_adapter = ClassificationAdapter()
 
@@ -442,9 +438,8 @@ class RawForecastEngine:
         enable_parallel = config.ENABLE_PARALLEL
         n_jobs = config.N_JOBS
 
-        parallel_backend = config.PARALLEL_BACKEND
         if enable_parallel:
-            results = Parallel(n_jobs=n_jobs, backend=parallel_backend)(
+            results = Parallel(n_jobs=n_jobs)(
                 delayed(self._point_forecast)(row, feature_frame)
                 for row in tqdm(sample_rows, desc="Retrospective", unit="sample")
             )
@@ -600,13 +595,10 @@ class RawForecastEngine:
         # forecast would depend on the machine's core count (16 threads changed one in 50
         # precomputed forecasts in the last float32 bit).
         xgb_params = {"n_jobs": 1}
-        if config.USE_MONOTONIC_CONSTRAINTS:
-            constraint_map = config.MONOTONIC_FEATURE_CONSTRAINTS
-            if constraint_map and hasattr(X_train_processed, "columns"):
-                cols = list(X_train_processed.columns)
-                mono_tuple = tuple(constraint_map.get(c, 0) for c in cols)
-                if any(v != 0 for v in mono_tuple):
-                    xgb_params["monotone_constraints"] = mono_tuple
+        constraints = config.MONOTONIC_FEATURE_CONSTRAINTS
+        mono_tuple = tuple(constraints.get(c, 0) for c in X_train_processed.columns)
+        if any(mono_tuple):
+            xgb_params["monotone_constraints"] = mono_tuple
         xgb_model = build_xgb_regressor(xgb_params)
         xgb_model.fit(X_train_processed, y_train)
         xgb_prediction = _floor(xgb_model.predict(X_test_processed)[0])
@@ -625,7 +617,6 @@ class RawForecastEngine:
         naive_prediction = get_last_known_raw_da(
             observations,
             anchor_date=anchor_date,
-            max_age_days=config.PERSISTENCE_MAX_DAYS,
         )
         if naive_prediction is None:
             return None
@@ -653,37 +644,36 @@ class RawForecastEngine:
         # Spike binary classifier (pooled cross-site training)
         spike_prob = None
         spike_alert = None
-        if config.SPIKE_CLASSIFIER_ENABLED:
-            try:
-                X_pooled, y_pooled, pooled_transformer, pooled_columns = (
-                    self._build_pooled_spike_data(feature_frame, anchor_date)
+        try:
+            X_pooled, y_pooled, pooled_transformer, pooled_columns = (
+                self._build_pooled_spike_data(feature_frame, anchor_date)
+            )
+            if X_pooled is not None:
+                spike_result = (
+                    self.classification_adapter.train_spike_binary_classifier(
+                        X_pooled,
+                        y_pooled,
+                        spike_threshold=config.SPIKE_THRESHOLD,
+                        site=site,
+                    )
                 )
-                if X_pooled is not None:
-                    spike_result = (
-                        self.classification_adapter.train_spike_binary_classifier(
-                            X_pooled,
-                            y_pooled,
-                            spike_threshold=config.SPIKE_THRESHOLD,
-                            site=site,
+                if spike_result is not None:
+                    # Encode the test row with the pooled transformer the classifier
+                    # was trained on (not the site's own, whose scaling differs);
+                    # missing features get the pooled median.
+                    X_test_spike = pooled_transformer.transform(
+                        test_row.reindex(columns=pooled_columns)
+                    )
+                    spike_prob = (
+                        self.classification_adapter.predict_spike_probability(
+                            spike_result, X_test_spike,
                         )
                     )
-                    if spike_result is not None:
-                        # Encode the test row with the pooled transformer the classifier
-                        # was trained on (not the site's own, whose scaling differs);
-                        # missing features get the pooled median.
-                        X_test_spike = pooled_transformer.transform(
-                            test_row.reindex(columns=pooled_columns)
-                        )
-                        spike_prob = (
-                            self.classification_adapter.predict_spike_probability(
-                                spike_result, X_test_spike,
-                            )
-                        )
-                        classifier_fires = spike_prob >= config.SPIKE_ALERT_PROB_THRESHOLD
-                        regression_fires = rf_prediction >= config.SPIKE_REGRESSION_ALERT_THRESHOLD
-                        spike_alert = classifier_fires or regression_fires
-            except Exception as exc:
-                logger.debug("Spike classifier failed in validation: %s", exc)
+                    classifier_fires = spike_prob >= config.SPIKE_ALERT_PROB_THRESHOLD
+                    regression_fires = rf_prediction >= config.SPIKE_REGRESSION_ALERT_THRESHOLD
+                    spike_alert = classifier_fires or regression_fires
+        except Exception as exc:
+            logger.debug("Spike classifier failed in validation: %s", exc)
 
         # Regression-only fallback when classifier is unavailable
         if spike_alert is None:

@@ -9,7 +9,7 @@ Downloads and processes:
 - Shellfish toxin measurements (DA/PN)
 
 Combines into unified weekly time series with temporal safeguards.
-Configuration in config.py. Typically takes 30-60 minutes.
+Configuration in config.py, download addresses in sources.py. Typically takes 30-60 minutes.
 Run from the repo root: python scripts/data/dataset_creation.py
 """
 
@@ -30,6 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import config
+import sources
 from forecasting.measurements import parse_da_values, parse_dates, parse_pn_values
 from forecasting.oad_features import add_oad_features, OAD_FEATURES_ALL
 
@@ -83,21 +84,21 @@ print("--- Loading Configuration from config.py ---")
 da_files = config.ORIGINAL_DA_FILES
 pn_files = config.ORIGINAL_PN_FILES
 sites = config.SITES
-pdo_url = config.PDO_URL
-oni_url = config.ONI_URL
-beuti_url = config.BEUTI_URL
-streamflow_url = config.STREAMFLOW_URL
+pdo_url = sources.PDO_URL
+oni_url = sources.ONI_URL
+beuti_url = sources.BEUTI_URL
+streamflow_url = sources.STREAMFLOW_URL
 start_date = pd.to_datetime(config.START_DATE)
 end_date = pd.to_datetime(config.END_DATE)
 final_output_path = config.FINAL_OUTPUT_PATH
-SATELLITE_OUTPUT_PARQUET = config.SATELLITE_CACHE_PATH  # Use centralized config
+SATELLITE_OUTPUT_PARQUET = sources.SATELLITE_CACHE_PATH  # Use centralized config
 
 logger.info(f"Configuration loaded: {len(da_files)} DA files, {len(pn_files)} PN files, {len(sites)} sites")
 logger.info(f"Date range: {start_date.date()} to {end_date.date()}, Output: {final_output_path}")
 print(f"Configuration loaded: {len(da_files)} DA files, {len(pn_files)} PN files, {len(sites)} sites")
 print(f"Date range: {start_date.date()} to {end_date.date()}, Output: {final_output_path}")
 
-satellite_metadata = config.SATELLITE_DATA
+satellite_metadata = sources.SATELLITE_DATA
 logger.info(f"Satellite configuration loaded with {len(satellite_metadata)} data types")
 print("\n--- Satellite Configuration loaded from main config ---")
 print(f"Satellite configuration loaded with {len(satellite_metadata)} data types.")

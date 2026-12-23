@@ -52,7 +52,7 @@ def test_codec_fails_closed_on_types_it_cannot_round_trip():
             pf.encode({"v": value})
 
 
-def test_config_hash_tracks_what_changes_a_row(monkeypatch, tmp_path):
+def test_config_hash_tracks_what_changes_a_row(monkeypatch):
     first = pf.config_hash()
     assert pf.config_hash() == first
     monkeypatch.setenv("DATECT_TRAIN_REQUIRE_HISTORY", "true")
@@ -60,16 +60,8 @@ def test_config_hash_tracks_what_changes_a_row(monkeypatch, tmp_path):
     monkeypatch.delenv("DATECT_TRAIN_REQUIRE_HISTORY")
     # Serving and executor settings never change a stored row
     monkeypatch.setenv(pf.STORE_ENV, "/elsewhere")
-    monkeypatch.setenv("DATECT_PARALLEL_BACKEND", "spark")
+    monkeypatch.setenv("DATECT_TEMPORAL_HOLDOUT_CUTOFF", "2021-01-01")
     assert pf.config_hash() == first
-    # An override file counts by its contents, not only its path
-    override = tmp_path / "rf.json"
-    override.write_text('{"n_estimators": 10}')
-    monkeypatch.setenv("DATECT_RF_PARAMS_JSON", str(override))
-    with_file = pf.config_hash()
-    override.write_text('{"n_estimators": 20}')
-    assert pf.config_hash() != with_file
-
 
 def _reset(monkeypatch):
     monkeypatch.setattr(pf, "_loaded_root", None)

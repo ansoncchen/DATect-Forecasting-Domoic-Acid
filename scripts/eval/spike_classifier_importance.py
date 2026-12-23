@@ -34,7 +34,7 @@ def main():
     parser.add_argument("--anchors-per-seed", type=int, default=60)
     args = parser.parse_args()
 
-    engine = RawForecastEngine(validate_on_init=False)
+    engine = RawForecastEngine()
     feature_frame = engine._load_feature_frame()
 
     rows = []

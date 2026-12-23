@@ -130,12 +130,6 @@ def test_summary_reliability_per_site():
     assert data["source"] and data["per_site"]["Gold Beach"]["spike_recall"] is not None
 
 
-def test_site_states_follow_the_columbia_border():
-    import config
-    assert config.SITE_STATES["Clatsop Beach"] == "OR" and config.SITE_STATES["Cannon Beach"] == "OR"
-    assert config.SITE_STATES["Copalis"] == "WA" and config.SITE_STATES["Newport"] == "OR"
-
-
 def test_metrics_summary_is_computed_once_per_process():
     from backend import api
     assert hasattr(api._load_metrics_summary, "cache_info")

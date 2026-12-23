@@ -3,7 +3,6 @@ forecasting/tuned_config.py: the JSON behind every tuned value in config.py.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 
@@ -91,18 +90,3 @@ def test_config_py_loads_from_json(fresh_import):
     assert config.SPIKE_THRESHOLD == float(g["spike_threshold_actual"])
     assert config.SPIKE_ALERT_PROB_THRESHOLD == float(g["spike_alert_prob_threshold"])
     assert list(config.ZERO_IMPORTANCE_FEATURES) == list(g["zero_importance_features"])
-
-
-# --------------------------------------------------------------------------
-# Env-var overlay behavior
-# --------------------------------------------------------------------------
-
-def test_spike_classifier_env_var_overlay(tmp_path, monkeypatch, fresh_import):
-    """DATECT_SPIKE_CLASSIFIER_JSON should override JSON-loaded params."""
-    override_path = tmp_path / "spike_override.json"
-    override_path.write_text(json.dumps({"max_depth": 99, "n_estimators": 999}))
-    monkeypatch.setenv("DATECT_SPIKE_CLASSIFIER_JSON", str(override_path))
-    fresh_import(lambda name: name == "config" or "tuned_config" in name)
-    import config
-    assert config.SPIKE_CLASSIFIER_PARAMS["max_depth"] == 99
-    assert config.SPIKE_CLASSIFIER_PARAMS["n_estimators"] == 999

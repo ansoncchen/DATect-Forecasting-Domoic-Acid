@@ -48,13 +48,13 @@ COLUMNS = {
 # ── What a stored row depends on ─────────────────────────────────────────────
 
 # DATECT_* variables the engine reads that never change a stored row
-NOT_ROW_INPUTS = {"DATECT_PARALLEL_BACKEND", "DATECT_TEMPORAL_HOLDOUT_CUTOFF"}
+NOT_ROW_INPUTS = {"DATECT_TEMPORAL_HOLDOUT_CUTOFF"}
 
 
 def config_hash(repo_root: str = REPO_ROOT) -> str:
     """sha256 over everything a stored row depends on: the engine, config, chart and
     row-format source (backend/records.py), the tuned hyperparameters, the input data,
-    the DATECT_* variables the engine reads (and the files the *_JSON ones point at),
+    the DATECT_* variables the engine reads,
     the model library versions, the CPU architecture and the Python version. A row
     carrying another hash is not served.
 
@@ -80,9 +80,6 @@ def config_hash(repo_root: str = REPO_ROOT) -> str:
     for name in sorted(env_names - NOT_ROW_INPUTS):
         value = os.environ.get(name)
         h.update(f"{name}={value if value is not None else '<unset>'}\0".encode())
-        if name.endswith("_JSON") and value and os.path.isfile(value):
-            with open(value, "rb") as f:
-                h.update(f.read() + b"\0")
     for module in (np, pd, sklearn, xgboost, scipy):
         h.update(f"{module.__name__}=={module.__version__}\0".encode())
     h.update(f"machine={platform.machine()}\0".encode())
@@ -231,7 +228,7 @@ def write_sample(root: str, pairs: list[tuple[str, str]], model_type: str = "ens
     import config
     from forecasting import ForecastEngine
 
-    engine = ForecastEngine(validate_on_init=False)
+    engine = ForecastEngine()
     chash = config_hash()
     rows = []
     for site, day in pairs:

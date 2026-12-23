@@ -38,7 +38,7 @@ class TestSiteParameterized:
         # Load data once for all visualization tests
         cls.df = pd.read_parquet(cls.parquet_path)
 
-        cls.engine = ForecastEngine(data_file=str(cls.parquet_path), validate_on_init=True)
+        cls.engine = ForecastEngine(data_file=str(cls.parquet_path))
 
     @pytest.mark.parametrize("site", SITES)
     def test_site_has_an_oad_region(self, site):

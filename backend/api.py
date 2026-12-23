@@ -76,8 +76,7 @@ def get_data_copy() -> pd.DataFrame:
 def get_forecast_engine() -> ForecastEngine:
     global forecast_engine
     if forecast_engine is None:
-        # Skip validation on init for faster startup
-        forecast_engine = ForecastEngine(validate_on_init=False)
+        forecast_engine = ForecastEngine()
     return forecast_engine
 
 def _single_forecast(site: str, forecast_date, task: str, model_type: str):

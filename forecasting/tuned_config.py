@@ -1,12 +1,7 @@
 """Single source of truth for tuned hyperparameters.
 
-Loads ``config/tuned_hyperparameters.json`` at import time. Both ``config.py``
-and ``forecasting/per_site_models.py`` import from here instead of holding
-hardcoded values, so the entire model configuration can be refreshed by
-committing a new JSON.
-
-Env-var overlays (``DATECT_HPARAM_OVERRIDE_JSON``, ``DATECT_SPIKE_CLASSIFIER_JSON``)
-are still applied on top of the JSON values by the respective consumers.
+Loads ``config/tuned_hyperparameters.json`` once per process; ``config.py`` reads
+its values from here instead of holding literals.
 """
 from __future__ import annotations
 
@@ -29,17 +24,7 @@ def load_tuned(path: str | Path | None = None) -> Dict[str, Any]:
             "Restore it from git."
         )
     with open(p) as f:
-        data = json.load(f)
-    # Normalize: ensemble_weights stored as JSON list, runtime expects tuple
-    for site_cfg in data.get("per_site", {}).values():
-        if "ensemble_weights" in site_cfg and isinstance(site_cfg["ensemble_weights"], list):
-            site_cfg["ensemble_weights"] = tuple(site_cfg["ensemble_weights"])
-    return data
-
-
-def get_per_site() -> Dict[str, Dict[str, Any]]:
-    """Per-site config dict — keyed by site name."""
-    return load_tuned()["per_site"]
+        return json.load(f)
 
 
 def get_global() -> Dict[str, Any]:

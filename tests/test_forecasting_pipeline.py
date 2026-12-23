@@ -212,6 +212,9 @@ class TestForecastingPipeline:
             "spike_probability", "spike_alert", "ensemble_prediction", "actual_category",
             "predicted_category",
         ]
+        # The served forecast is the random forest alone
+        assert (eval_df["predicted_da"] == eval_df["predicted_da_rf"]).all()
+        assert (eval_df["ensemble_prediction"] == eval_df["predicted_da_rf"]).all()
 
     def test_spike_classifier_probability(self):
         """Verify that the dedicated spike binary classifier evaluates probability and triggers alerts."""

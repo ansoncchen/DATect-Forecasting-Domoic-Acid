@@ -55,9 +55,9 @@ def test_codec_fails_closed_on_types_it_cannot_round_trip():
 def test_config_hash_tracks_what_changes_a_row(monkeypatch, tmp_path):
     first = pf.config_hash()
     assert pf.config_hash() == first
-    monkeypatch.setenv("DATECT_USE_PER_SITE_MODELS", "false")
+    monkeypatch.setenv("DATECT_TRAIN_REQUIRE_HISTORY", "true")
     assert pf.config_hash() != first
-    monkeypatch.delenv("DATECT_USE_PER_SITE_MODELS")
+    monkeypatch.delenv("DATECT_TRAIN_REQUIRE_HISTORY")
     # Serving and executor settings never change a stored row
     monkeypatch.setenv(pf.STORE_ENV, "/elsewhere")
     monkeypatch.setenv("DATECT_PARALLEL_BACKEND", "spark")

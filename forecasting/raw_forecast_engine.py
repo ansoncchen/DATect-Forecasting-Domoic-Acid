@@ -2,15 +2,14 @@
 Raw-Data Forecast Engine
 ========================
 
-Drop-in replacement for the original ``ForecastEngine`` that uses the
-raw-data ensemble pipeline (XGBoost + Random Forest two-model ML ensemble, with naïve persistence as an external standalone baseline)
-with per-site hyperparameter tuning, observation-order lag features and
-leak-free anchor-date environmental features. It computes no prediction
-interval: the dashboard's uncertainty is the conformal error band
-(``backend/band.py``).
+One random forest with shared settings at every beach forecasts domoic acid a week
+ahead; ``model_type="ensemble"`` is its name in the API, the store and the result files.
+Each forecast also fits XGBoost and Ridge on the same features (competitors) and the
+pooled XGBoost spike classifier behind the alert, and reads the last measured value
+(the persistence baseline). Training sees only weeks that end by the anchor.
 
-Provides the **exact same method signatures** as the old engine so the
-FastAPI backend (``api.py``) works without interface changes.
+The engine computes no prediction interval: the dashboard's uncertainty is the
+conformal error band (``backend/band.py``).
 """
 
 from __future__ import annotations
@@ -46,14 +45,6 @@ from .raw_model_factory import (
     build_rf_regressor,
     build_linear_regressor,
 )
-from .per_site_models import (
-    apply_site_xgb_params,
-    apply_site_rf_params,
-    blend,
-    get_site_ensemble_weights,
-    get_site_clip_params,
-    compute_site_drop_cols,
-)
 from .feature_utils import add_temporal_features, create_transformer
 from .classification_adapter import ClassificationAdapter
 from .validation import validate_system_startup
@@ -61,6 +52,9 @@ from .logging_config import get_logger
 from .metrics import detection_scores, exceeds
 
 logger = get_logger(__name__)
+
+# Never model inputs: keys, the targets and the gap-fill marker
+NON_FEATURE_COLUMNS = ["date", "site", "da_raw", "da", "_is_interpolated"]
 
 
 def _quiet_warnings(fn):
@@ -119,13 +113,8 @@ def _verify_no_data_leakage(train_data, test_date, anchor_date):
 
 
 class RawForecastEngine:
-    """
-    Leak-free domoic acid forecasting engine using the raw-data ensemble
-    pipeline.
-
-    Replaces the original ``ForecastEngine``; its public API is
-    ``generate_single_forecast`` and ``run_retrospective_evaluation``.
-    """
+    """Leak-free domoic acid forecasts: ``generate_single_forecast`` for one site and
+    date, ``run_retrospective_evaluation`` over past measurements."""
 
     def __init__(self, data_file=None, validate_on_init=True):
         logger.info("Initializing RawForecastEngine")
@@ -210,9 +199,7 @@ class RawForecastEngine:
         """Build pooled ALL-SITE training data for the spike binary classifier.
 
         Uses data from every site up to *anchor_date* (temporal integrity),
-        keeping only rows with real ``da_raw`` measurements.  No per-site
-        feature selection is applied — the spike classifier gets a uniform
-        feature set across all sites.
+        keeping only rows with real ``da_raw`` measurements.
 
         Returns ``(X_pooled, y_da_raw, transformer, columns)``: the fitted
         pooled transformer and its input columns must also be used to encode
@@ -231,13 +218,7 @@ class RawForecastEngine:
 
         y_raw = all_train["da_raw"].astype(float).copy()
 
-        # Standard drops: meta cols + zero-importance features
-        # NO per-site drops — spike classifier uses uniform features
-        zero_imp = config.ZERO_IMPORTANCE_FEATURES
-        drop_cols = [
-            "date", "site", "da_raw", "da", "_is_interpolated",
-        ] + list(zero_imp)
-
+        drop_cols = NON_FEATURE_COLUMNS + list(config.ZERO_IMPORTANCE_FEATURES)
         transformer, X_pooled = create_transformer(all_train, drop_cols)
         columns = list(X_pooled.columns)
         X_pooled = transformer.fit_transform(X_pooled)
@@ -263,7 +244,7 @@ class RawForecastEngine:
         Point predictions come from ``_point_forecast``, the same per-point
         function the retrospective evaluation scores, so the dashboard shows the
         evaluated system. This method adds what only the UI needs: the selected
-        model's prediction, the ensemble breakdown, the risk category and the
+        model's prediction, every model's value, the risk category and the
         spike alert. It computes no interval (the API adds the conformal band).
 
         Parameters
@@ -289,14 +270,8 @@ class RawForecastEngine:
         forecast_date = pd.Timestamp(forecast_date)
         feature_frame = self._load_feature_frame()
 
-        # One XGBoost thread, as in the retrospective and the tuner: with many threads
-        # the histogram sums can round differently, so a forecast would depend on the
-        # machine's core count (16 threads changed one in 50 precomputed forecasts in
-        # the last float32 bit).
         core = self._point_forecast(
-            {"date": forecast_date, "site": site, "da_raw": np.nan},
-            feature_frame,
-            dict(config.XGB_REGRESSION_PARAMS, n_jobs=1),
+            {"date": forecast_date, "site": site, "da_raw": np.nan}, feature_frame
         )
         if core is None:
             logger.warning("Insufficient data for a %s forecast on %s", site, forecast_date.date())
@@ -307,27 +282,19 @@ class RawForecastEngine:
         naive_prediction = core["naive_prediction"]
         linear_prediction = core["predicted_da_linear"]
 
-        # --- Ensemble blend ---
-        w_xgb, w_rf, w_naive = self._ensemble_weights(site)
-        ensemble_prediction = blend(
-            xgb_prediction, rf_prediction, naive_prediction, (w_xgb, w_rf, w_naive)
-        )
-
         # Choose which prediction to expose as primary (_require_regression admits
         # only SUPPORTED_MODELS)
-        if model_type == "ensemble":
-            primary_prediction = ensemble_prediction
+        if model_type in ("ensemble", "rf"):
+            primary_prediction = rf_prediction
         elif model_type in ("xgboost", "xgb"):
             primary_prediction = xgb_prediction
-        elif model_type == "rf":
-            primary_prediction = rf_prediction
         elif model_type == "naive":
             primary_prediction = naive_prediction
         elif model_type == "linear":
             primary_prediction = (
                 linear_prediction
                 if linear_prediction is not None
-                else ensemble_prediction
+                else rf_prediction
             )
         else:
             raise ValueError(f"Unknown model_type '{model_type}': the engine supports "
@@ -343,12 +310,13 @@ class RawForecastEngine:
             "training_samples": core["training_samples"],
             "predicted_da": float(primary_prediction),
             "feature_importance": core["feature_importance"],
-            # Ensemble breakdown
+            # Every model's value. The ensemble is the random forest alone; its name and
+            # weights (xgb, rf, naive) stay so stored rows and the API keep their format.
             "naive_prediction": float(naive_prediction),
             "xgb_prediction": float(xgb_prediction),
             "rf_prediction": float(rf_prediction),
-            "ensemble_prediction": float(ensemble_prediction),
-            "ensemble_weights": [float(w_xgb), float(w_rf), float(w_naive)],
+            "ensemble_prediction": float(rf_prediction),
+            "ensemble_weights": [0.0, 1.0, 0.0],
         }
 
         # Risk category of the selected prediction (left-closed bins)
@@ -356,7 +324,7 @@ class RawForecastEngine:
             self.classification_adapter.threshold_classify(primary_prediction)
         )
 
-        # --- Spike alert: the evaluated hybrid rule (pooled classifier OR ensemble >= alert) ---
+        # --- Spike alert: the evaluated hybrid rule (pooled classifier OR forecast >= alert) ---
         if core["spike_probability"] is not None:
             result["spike_probability"] = core["spike_probability"]
             result["spike_alert"] = bool(core["spike_alert"])
@@ -464,10 +432,6 @@ class RawForecastEngine:
             ).reset_index(drop=True)
         logger.info("Selected %d test measurements for retrospective", len(test_samples))
 
-        # XGBoost base parameters
-        base_params = dict(config.XGB_REGRESSION_PARAMS)
-        base_params["n_jobs"] = 1  # Avoid nested parallelism
-
         # Build measurement dicts
         sample_rows = [
             {"date": row["date"], "site": row["site"], "da_raw": row["da_raw"]}
@@ -481,14 +445,12 @@ class RawForecastEngine:
         parallel_backend = config.PARALLEL_BACKEND
         if enable_parallel:
             results = Parallel(n_jobs=n_jobs, backend=parallel_backend)(
-                delayed(self._point_forecast)(
-                    row, feature_frame, base_params
-                )
+                delayed(self._point_forecast)(row, feature_frame)
                 for row in tqdm(sample_rows, desc="Retrospective", unit="sample")
             )
         else:
             results = [
-                self._point_forecast(row, feature_frame, base_params)
+                self._point_forecast(row, feature_frame)
                 for row in tqdm(sample_rows, desc="Retrospective", unit="sample")
             ]
 
@@ -509,21 +471,8 @@ class RawForecastEngine:
 
         results_df = pd.DataFrame(results)
 
-        # --- Ensemble prediction ---
-        if (
-            not results_df.empty
-            and "predicted_da" in results_df.columns
-            and "naive_prediction" in results_df.columns
-        ):
-            ens = []
-            for _, row in results_df.iterrows():
-                ens.append(
-                    blend(
-                        row["predicted_da"], row["predicted_da_rf"], row["naive_prediction"],
-                        get_site_ensemble_weights(row["site"]),
-                    )
-                )
-            results_df["ensemble_prediction"] = ens
+        # The ensemble is the random forest alone (docs/FORECAST_EXPERIMENTS.md §3c)
+        results_df["ensemble_prediction"] = results_df["predicted_da_rf"]
 
         # --- Canonical keys for API ---
         # Map raw column names to what the API expects
@@ -551,7 +500,7 @@ class RawForecastEngine:
         elif model_type in ("ensemble",):
             if "ensemble_prediction" in results_df.columns:
                 results_df["predicted_da"] = results_df["ensemble_prediction"]
-        # else: predicted_da stays as XGBoost prediction (default from _run_single_raw_validation)
+        # else: predicted_da stays as XGBoost prediction (as _point_forecast returns it)
 
         # For predicted_category, use the final predicted_da
         pred_col = "predicted_da"
@@ -591,37 +540,14 @@ class RawForecastEngine:
         self,
         raw_measurement: dict,
         feature_frame: pd.DataFrame,
-        base_params: dict,
     ) -> Optional[dict]:
         """
         One leak-free forecast for one site and date: the function every caller uses.
 
-        The retrospective evaluation, the Spark weight tuner (``datect_spark/retune.py``)
-        and the dashboard's single forecast all come here, so the dashboard shows the
-        models the reported numbers score. It merges the site's XGBoost overrides onto
-        ``base_params`` when ``config.USE_PER_SITE_MODELS`` and runs
-        ``_run_single_raw_validation``. XGBoost threads travel in ``base_params``; every
-        caller sets ``n_jobs=1``, so a forecast does not depend on the core count.
-        """
-        params = (
-            apply_site_xgb_params(base_params, raw_measurement["site"])
-            if config.USE_PER_SITE_MODELS
-            else base_params
-        )
-        return self._run_single_raw_validation(raw_measurement, feature_frame, params)
-
-    def _run_single_raw_validation(
-        self,
-        raw_measurement: dict,
-        feature_frame: pd.DataFrame,
-        model_params: dict,
-    ) -> Optional[dict]:
-        """
-        Core single-point forecast: the models every reported number is scored on.
-
-        Called only through ``_point_forecast``, which hands it the final XGBoost
-        params. ``training_samples`` is the number of training rows (the Spark tuner
-        records it as ``n_train``).
+        The retrospective evaluation and the dashboard's single forecast both come here,
+        so the dashboard shows the models the reported numbers score.
+        ``training_samples`` is the number of training rows. None means too little data
+        (no training rows, no recent environmental row, or no measurement).
         """
         test_date = raw_measurement["date"]
         site = raw_measurement["site"]
@@ -629,9 +555,6 @@ class RawForecastEngine:
 
         forecast_horizon = config.FORECAST_HORIZON_DAYS
         anchor_date = test_date - pd.Timedelta(days=forecast_horizon)
-        use_per_site = config.USE_PER_SITE_MODELS
-        zero_imp = config.ZERO_IMPORTANCE_FEATURES
-        clip_q = config.PREDICTION_CLIP_Q
 
         train_data = get_site_training_frame(
             feature_frame, site, anchor_date, self.min_training_samples
@@ -654,11 +577,7 @@ class RawForecastEngine:
         train_data = add_temporal_features(train_data)
         test_row = add_temporal_features(test_row)
 
-        drop_cols = ["date", "site", "da_raw", "da", "_is_interpolated"] + list(zero_imp)
-        if use_per_site:
-            drop_cols = compute_site_drop_cols(
-                drop_cols, train_data.columns.tolist(), site
-            )
+        drop_cols = NON_FEATURE_COLUMNS + list(config.ZERO_IMPORTANCE_FEATURES)
 
         try:
             transformer, X_train = create_transformer(train_data, drop_cols)
@@ -674,49 +593,33 @@ class RawForecastEngine:
         except Exception:
             return None
 
-        # Post-processing
-        def _postprocess(value: float) -> float:
-            value = max(0.0, value)
-            if use_per_site:
-                sq, sm = get_site_clip_params(site)
-                cq = sq if sq is not None else clip_q
-            else:
-                cq = clip_q
-                sm = None
-            if cq is not None:
-                clip_max = float(np.quantile(train_data["da_raw"], cq))
-                value = min(value, clip_max)
-            if sm is not None:
-                value = min(value, sm)
-            return float(value)
+        def _floor(value) -> float:
+            return float(max(0.0, float(value)))
 
-        # XGBoost — optionally add monotonic constraints on persistence features
-        xgb_params_final = dict(model_params)
+        # XGBoost, one thread: with more, the histogram sums can round differently, so a
+        # forecast would depend on the machine's core count (16 threads changed one in 50
+        # precomputed forecasts in the last float32 bit).
+        xgb_params = {"n_jobs": 1}
         if config.USE_MONOTONIC_CONSTRAINTS:
             constraint_map = config.MONOTONIC_FEATURE_CONSTRAINTS
             if constraint_map and hasattr(X_train_processed, "columns"):
                 cols = list(X_train_processed.columns)
                 mono_tuple = tuple(constraint_map.get(c, 0) for c in cols)
                 if any(v != 0 for v in mono_tuple):
-                    xgb_params_final["monotone_constraints"] = mono_tuple
-        xgb_model = build_xgb_regressor(xgb_params_final)
+                    xgb_params["monotone_constraints"] = mono_tuple
+        xgb_model = build_xgb_regressor(xgb_params)
         xgb_model.fit(X_train_processed, y_train)
-        xgb_raw = float(xgb_model.predict(X_test_processed)[0])
-        prediction = _postprocess(xgb_raw)
+        xgb_prediction = _floor(xgb_model.predict(X_test_processed)[0])
 
         # Random Forest (on failure the XGBoost prediction stands in, so it is never None)
-        rf_base = dict(config.RF_REGRESSION_PARAMS)
-        if use_per_site:
-            rf_base = apply_site_rf_params(rf_base, site)
         try:
-            rf_model = build_rf_regressor(rf_base)
+            rf_model = build_rf_regressor()
             rf_model.fit(X_train_processed, y_train)
-            rf_raw = float(rf_model.predict(X_test_processed)[0])
-            rf_prediction = _postprocess(rf_raw)
+            rf_prediction = _floor(rf_model.predict(X_test_processed)[0])
         except Exception as e:
             logger.warning("RF training failed for %s on %s: %s — using XGB prediction only", site, test_date, e)
             rf_model = None
-            rf_prediction = prediction
+            rf_prediction = xgb_prediction
 
         # Naive (always use real observations only)
         naive_prediction = get_last_known_raw_da(
@@ -728,31 +631,24 @@ class RawForecastEngine:
             return None
 
         # Ridge (always trained as scientific baseline for "ML earns its keep" comparison)
-        # Negligible cost — single matrix solve. Ensemble stays ML-only regardless.
+        # Negligible cost — single matrix solve.
         linear_prediction = None
         try:
             linear_model = build_linear_regressor()
             linear_model.fit(X_train_processed, y_train)
-            linear_raw = float(linear_model.predict(X_test_processed)[0])
-            linear_prediction = _postprocess(linear_raw)
+            linear_prediction = _floor(linear_model.predict(X_test_processed)[0])
         except Exception:
             linear_prediction = None
 
-        # Feature importance of the served forecast: each model's importances weighted by
-        # its share of the blend (the random forest alone by default)
+        # Feature importance of the served forecast (the random forest's own). The
+        # transformer drops features with no training value at all; names then no longer
+        # line up with the importances, and the forecast reports none.
         feature_importance = {}
-        w_xgb, w_rf, _ = self._ensemble_weights(site)
-        parts = [(w_xgb, xgb_model), (w_rf, rf_model)]
-        try:
-            feat_names = X_train.columns.tolist()
-            total = np.zeros(len(feat_names))
-            for weight, model in parts:
-                if weight and model is not None and hasattr(model, "feature_importances_"):
-                    total += weight * np.asarray(model.feature_importances_, dtype=float)
-            if total.any():
-                feature_importance = dict(zip(feat_names, total / total.sum()))
-        except Exception:
-            pass
+        if rf_model is not None:
+            names = X_train.columns.tolist()
+            total = np.asarray(rf_model.feature_importances_, dtype=float)
+            if len(total) == len(names) and total.any():
+                feature_importance = dict(zip(names, total / total.sum()))
 
         # Spike binary classifier (pooled cross-site training)
         spike_prob = None
@@ -773,8 +669,8 @@ class RawForecastEngine:
                     )
                     if spike_result is not None:
                         # Encode the test row with the pooled transformer the classifier
-                        # was trained on (not the per-site one, whose scaling and feature
-                        # subset differ); missing features get the pooled median.
+                        # was trained on (not the site's own, whose scaling differs);
+                        # missing features get the pooled median.
                         X_test_spike = pooled_transformer.transform(
                             test_row.reindex(columns=pooled_columns)
                         )
@@ -784,20 +680,14 @@ class RawForecastEngine:
                             )
                         )
                         classifier_fires = spike_prob >= config.SPIKE_ALERT_PROB_THRESHOLD
-                        w_xgb, w_rf, _ = self._ensemble_weights(site)
-                        ensemble_pred = blend(
-                            prediction, rf_prediction, 0.0, (w_xgb, w_rf, 0.0)
-                        )
-                        regression_fires = ensemble_pred >= config.SPIKE_REGRESSION_ALERT_THRESHOLD
+                        regression_fires = rf_prediction >= config.SPIKE_REGRESSION_ALERT_THRESHOLD
                         spike_alert = classifier_fires or regression_fires
             except Exception as exc:
                 logger.debug("Spike classifier failed in validation: %s", exc)
 
         # Regression-only fallback when classifier is unavailable
         if spike_alert is None:
-            w_xgb, w_rf, _ = self._ensemble_weights(site)
-            ensemble_pred = blend(prediction, rf_prediction, 0.0, (w_xgb, w_rf, 0.0))
-            if ensemble_pred >= config.SPIKE_REGRESSION_ALERT_THRESHOLD:
+            if rf_prediction >= config.SPIKE_REGRESSION_ALERT_THRESHOLD:
                 spike_alert = True
 
         result = {
@@ -806,7 +696,7 @@ class RawForecastEngine:
             "processed_test_date": test_row["date"].iloc[0],
             "site": site,
             "actual_da_raw": actual_da,
-            "predicted_da": prediction,
+            "predicted_da": xgb_prediction,
             "predicted_da_rf": rf_prediction,
             "naive_prediction": naive_prediction,
             "predicted_da_linear": linear_prediction,
@@ -820,12 +710,6 @@ class RawForecastEngine:
             "spike_alert": spike_alert,
         }
         return result
-
-    @staticmethod
-    def _ensemble_weights(site: str) -> tuple[float, float, float]:
-        """(w_xgb, w_rf, w_naive): the random forest alone, or the retired per-site
-        weights when USE_PER_SITE_MODELS is on (naive persistence is an external baseline)."""
-        return get_site_ensemble_weights(site)
 
     # ------------------------------------------------------------------
     # Metrics display (backward compat)

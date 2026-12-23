@@ -1,4 +1,4 @@
-"""Every monitoring site: its config, its charts and one forecast; every model once."""
+"""Every monitoring site: its OAD region, its chart and one forecast; every model once."""
 
 from itertools import cycle
 from pathlib import Path
@@ -8,13 +8,6 @@ import pytest
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 from forecasting import ForecastEngine
-from forecasting.per_site_models import (
-    get_site_config,
-    get_site_ensemble_weights,
-    get_site_clip_params,
-    apply_site_xgb_params,
-    apply_site_rf_params,
-)
 from forecasting.oad_features import SITE_TO_REGION
 from backend.visualizations import (
     generate_correlation_heatmap,
@@ -48,29 +41,7 @@ class TestSiteParameterized:
         cls.engine = ForecastEngine(data_file=str(cls.parquet_path), validate_on_init=True)
 
     @pytest.mark.parametrize("site", SITES)
-    def test_site_config(self, site):
-        """Every site has a full config block, weights that sum to 1, safe clip bounds,
-        mergeable model parameters and an OAD region."""
-        cfg = get_site_config(site)
-        assert isinstance(cfg, dict)
-        for key in ("xgb_params", "rf_params", "feature_subset",
-                    "ensemble_weights", "prediction_clip_q", "prediction_clip_max"):
-            assert key in cfg
-
-        w = get_site_ensemble_weights(site)
-        assert len(w) == 3
-        assert sum(w) == pytest.approx(1.0)
-
-        q, max_val = get_site_clip_params(site)
-        if q is not None:
-            assert 0.0 < q <= 1.0
-        assert max_val is None or max_val > 0
-
-        xgb = apply_site_xgb_params({"learning_rate": 0.05, "n_estimators": 10}, site)
-        assert isinstance(xgb, dict) and "learning_rate" in xgb
-        rf = apply_site_rf_params({"max_depth": 6}, site)
-        assert isinstance(rf, dict) and "max_depth" in rf
-
+    def test_site_has_an_oad_region(self, site):
         assert isinstance(SITE_TO_REGION[site], str)
 
     @pytest.mark.parametrize("site", SITES)

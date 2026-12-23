@@ -202,7 +202,7 @@ FORECAST_HORIZON_DAYS = FORECAST_HORIZON_WEEKS * 7  # Derived days value for int
 from forecasting.tuned_config import get_global as _get_tuned_global
 _tuned = _get_tuned_global()
 
-# XGBoost regression base parameters (per-site overrides live in SITE_SPECIFIC_CONFIGS)
+# XGBoost regression parameters (the competitor in the model comparison)
 XGB_REGRESSION_PARAMS = dict(_tuned["xgb_base_params"])
 
 # Temporal Validation - prevents data leakage (handled by forecast horizon)
@@ -292,8 +292,7 @@ PN_DECAY_RATE = 0.3   # Per week decay rate (half-life ~2.3 weeks)
 # Parameters for the raw-data ensemble forecasting pipeline.
 # =============================================================================
 
-# Random Forest Regression parameters — loaded from tuned_hyperparameters.json.
-# Per-site rf_params overrides live in per_site_models.py / SITE_SPECIFIC_CONFIGS.
+# Random forest (the served model at every beach, docs/FORECAST_EXPERIMENTS.md §3c) parameters — loaded from tuned_hyperparameters.json.
 RF_REGRESSION_PARAMS = dict(_tuned["rf_base_params"])
 # DATECT_RF_PARAMS_JSON env-var still overlays for stability study perturbations.
 _rf_params_json = os.environ.get("DATECT_RF_PARAMS_JSON", "")
@@ -302,11 +301,6 @@ if _rf_params_json:
     RF_REGRESSION_PARAMS = {**RF_REGRESSION_PARAMS, **_json.loads(_rf_params_json)}
 
 # Target and model toggles (overridable via env vars for ablation studies)
-# One configuration at every beach: the random forest alone, shared features and
-# hyperparameters (docs/FORECAST_EXPERIMENTS.md §3c). "true" restores the retired per-beach
-# configuration from the tuned JSON (weights, feature lists, hyperparameters) to reproduce
-# earlier numbers.
-USE_PER_SITE_MODELS = os.environ.get("DATECT_USE_PER_SITE_MODELS", "false").lower() == "true"
 USE_INTERPOLATED_TRAINING = os.environ.get("DATECT_USE_INTERPOLATED_TRAINING", "true").lower() == "true"
 # A training row must have a last known DA value, as every forecast row does. The weeks up
 # to a beach's first measurement have none: their history features are empty, the imputer
@@ -325,22 +319,6 @@ MONOTONIC_FEATURE_CONSTRAINTS: dict = {
     "raw_obs_roll_max_4": 1,         # Higher 4-week max → higher or equal forecast
     "raw_obs_roll_mean_4": 1,        # Higher 4-week mean → higher or equal forecast
 }
-
-# Prediction clipping — default applies when a site has no prediction_clip_q.
-# Per-site overrides live in SITE_SPECIFIC_CONFIGS via per_site_models.py.
-# Null everywhere in the tuned JSON: forecasts are not clipped (only floored at 0).
-_clip_default = _tuned["prediction_clip_q_default"]
-PREDICTION_CLIP_Q = None if _clip_default is None else float(_clip_default)
-# DATECT_CLIP_Q_OVERRIDE (ablations): "none" disables clipping; a number replaces the global and
-# every per-site clip quantile (per_site_models.py reads CLIP_Q_OVERRIDE). None = no override.
-_clip_override = os.environ.get("DATECT_CLIP_Q_OVERRIDE", "")
-CLIP_Q_OVERRIDE = None if not _clip_override else (
-    "none" if _clip_override == "none" else float(_clip_override)
-)
-if CLIP_Q_OVERRIDE == "none":
-    PREDICTION_CLIP_Q = None
-elif CLIP_Q_OVERRIDE is not None:
-    PREDICTION_CLIP_Q = CLIP_Q_OVERRIDE
 
 # Parallelization
 ENABLE_PARALLEL = True

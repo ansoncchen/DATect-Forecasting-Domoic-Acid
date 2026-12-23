@@ -620,8 +620,7 @@ def main():
     print("STEP 5: Weight robustness comparison (Appendix)")
     print("=" * 60)
 
-    # For now, only the 'manual' strategy (current per_site_models.py weights)
-    # is always available via the ensemble results already loaded.
+    # The served forest, under the label earlier runs used (compare_golden.py compares it)
     weight_rows = []
     manual_metrics = compute_regression_metrics(
         ens_actual, ens_predicted, rng=rng, bootstrap_b=2000

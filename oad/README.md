@@ -9,9 +9,12 @@ Two model variants live side by side:
 - **2D ConvAE**: single-frame snapshot anomalies (`src/model.py`)
 - **3D ConvAE3D**: short temporal context (T=4 frames lookback, `src/model3d.py`)
 
-See [`OAD_STORYLINE.md`](OAD_STORYLINE.md) for the design narrative and
-[`RESULTS.md`](RESULTS.md) for validated numbers. How the scores feed DATect is in
-[`../docs/OAD_INTEGRATION_RESULTS.md`](../docs/OAD_INTEGRATION_RESULTS.md).
+See [`RESULTS.md`](RESULTS.md) for what the score can and cannot do, and its known
+problems. How the scores feed DATect, and why they do not help it, is in
+[`../docs/PIPELINE_DEEP_DIVE.md`](../docs/PIPELINE_DEEP_DIVE.md), part 3.
+
+Downstream code sees one number per region and day. `src/infer3d.py` returns only the
+reconstruction error; the 32-number latent state is not saved.
 
 ## Defaults
 
@@ -115,8 +118,6 @@ On a Mac the 3D ConvAE falls back to CPU (MPS lacks ConvTranspose3D): slow but f
 oad/
 ├── README.md                       # this file
 ├── RESULTS.md                      # validated numbers
-├── OAD_STORYLINE.md                # narrative walkthrough
-├── AGENTS.md                       # pointer for coding agents
 ├── config.py                       # hyperparameters, paths, channels
 ├── requirements.txt                # torch, zarr, shapely, matplotlib, dask
 ├── hyak/
@@ -184,7 +185,7 @@ Conventions and gotchas from prior runs; read before modifying the pipeline.
   relative to *t*. Any downstream consumer must lag by ≥ 4 days beyond its own
   anchor convention. DATect lags by 5 days behind its weekly row (newest score at
   `test_date − 18`);
-  see `../docs/OAD_INTEGRATION_RESULTS.md`.
+  see `../docs/PIPELINE_DEEP_DIVE.md`, part 3.
 - **MPS doesn't support `ConvTranspose3D`**, so on Mac the 3D ConvAE falls back
   to CPU automatically (`_select_device_for_3d`). CUDA on Hyak handles it fine.
 - **Coastal patch bias**: `config.TRAIN_COASTAL_PATCH_MIN_OVERLAP=0.5` makes
@@ -198,22 +199,8 @@ Conventions and gotchas from prior runs; read before modifying the pipeline.
   where NNN = `round(mask_ratio * 100)`. The inference script auto-includes
   `_maeNNN` in the method name.
 
-### Result (22-yr cube)
-
-`AE_3d_l32_t4_mae070` (3D ConvAE3D with Phase C MAE training at 70% pixel hiding) is
-the checkpoint DATect uses. Its score can be forecast 7 days ahead with R² 0.10–0.26 in
-the five regions and about 0 at 14 days. The 1-day-ahead R²=0.87 is inflated by 8-day composite overlap.
-
-**Do not quote a win over a baseline, "only method", or a held-out period** until the test is
-re-run: see "Known problems with the forecast comparison" at the top of `RESULTS.md`.
-
-**Cloud-cover confound**: r ≈ +0.4–0.5 with in-region valid-pixel fraction
-(~24% of variance). The AE is less confounded than PCA (+0.75) but more than
-climatology. `mae070` was preferred because the cleaner-cloud `mae050`
-variant has substantially worse multi-step skill (R²=−0.17 vs +0.19 at lead=7
-in Olympic Coast). This is why DATect uses `mae070`.
-
-See "SANITY-CHECK CAVEATS" in `RESULTS.md`.
+- **Do not quote a win over a baseline, "only method" or a held-out period** until the
+  forecast comparison is re-run: see the known problems at the top of `RESULTS.md`.
 
 ### Hyak sbatch templates
 

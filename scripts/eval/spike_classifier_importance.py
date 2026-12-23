@@ -8,7 +8,7 @@ depend only on the anchor. For each multi-seed run (seeds 42-46) this draws
 anchors from the anchors that run actually used, retrains the classifier exactly
 as the engine does, and averages the normalized gain importances.
 
-Usage (from repository root; run on Hyak):
+Usage (from repository root; run on Hyak, inside an allocation):
     python3 scripts/eval/spike_classifier_importance.py [--anchors-per-seed 60]
 
 Output: results/spike_classifier/importance_by_seed.csv

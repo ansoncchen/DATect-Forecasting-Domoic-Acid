@@ -111,6 +111,3 @@ ivy/
 mlruns/
 mlartifacts/
 mlflow.db
-retune-*.out
-retune-*.err
-retune_sha.txt

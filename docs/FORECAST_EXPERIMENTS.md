@@ -90,6 +90,7 @@ Found in the audit and still true unless noted. The shares are for the audited e
 | Other beaches' DA; raw cell-count features; age of the last measurement; no lags 1–4 | All ties |
 | Lagged PN means, BEUTI derivatives, NEMO mooring, ESP offshore toxin, buoy wind | Each \|ΔR²\| < 0.003 (before the cleanup; code at tag `archive/pre-cleanup`) |
 | Offshore transport (wind reversals, mooring, lagged offshore OAD) | None of seven variants passed (branch `claude/transport-trigger`, §7) |
+| LiveOcean modelled sea level and salinity near each beach, six inputs (the public surface files have no currents) | Failed its declared test, so no large gain; a small one is not ruled out. At 10% of quiet weeks alarmed, the spike classifier caught 55 of 108 onsets in 2015–2021 against 52 (+3 [−6, +7]), AUC −0.004; the same columns from the wrong year caught 53 |
 | OAD anomaly scores (16 columns) | No reliable gain: ΔR² −0.026 to +0.009 for removing them ([`PIPELINE_DEEP_DIVE.md`](PIPELINE_DEEP_DIVE.md)) |
 
 **Models and tuning**

@@ -390,7 +390,8 @@ baseline R² 0.459, MAE 6.35; ΔR² is paired on the same points.
 
 Switched off on the deterministic windows (at the time: an equal XGBoost/forest blend),
 R² moved −0.079 [−0.258, +0.012] on validation and −0.097 [−0.268, +0.005] on the
-holdout, with the same onsets caught.
+holdout, with the same onsets caught. Those two outputs are in `results/chronological_no_per_site/`
+at `aa761b33`, their prediction rows in `c2c5e08e`.
 
 ## What did not help
 

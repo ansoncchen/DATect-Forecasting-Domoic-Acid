@@ -417,5 +417,5 @@ python scripts/eval/spike_classifier_importance.py
 .venv/bin/python scripts/eval/seed_stability_table.py
 ```
 
-The retired per-site configuration, its ablations and the paper's old tables: check out
-`aa761b33` and follow its version of this section.
+The retired per-site configuration and its ablations: check out `aa761b33` and follow its
+version of this section. The paper draft's main tables: `a2de8dac`.

@@ -71,6 +71,6 @@
     "validation_end": "2022-01-01",
     "holdout_start": "2022-01-01",
     "holdout_end": "2024-01-01",
-    "description": "Chronological train/val/test split for tuning. Training window is engine-enforced (anchor_date >= date). All tuning objectives evaluated on [validation_start, validation_end). Holdout [holdout_start, holdout_end) is the final unbiased report and never inspected during selection."
+    "description": "Chronological train/val/test split for tuning. Training window is engine-enforced (anchor_date >= date). All tuning objectives evaluated on [validation_start, validation_end). Holdout [holdout_start, holdout_end) is for the final report, never a tuning objective; it has been read to check changes (docs/CORRECTED_NUMBERS.md)."
   }
 }

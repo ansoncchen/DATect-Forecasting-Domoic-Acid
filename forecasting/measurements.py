@@ -1,7 +1,7 @@
 """
 Parsing of raw domoic acid (DA) and Pseudo-nitzschia (PN) measurement files.
 
-One implementation shared by dataset-creation.py (the weekly training table),
+One implementation shared by scripts/data/dataset_creation.py (the weekly training table),
 raw_data_forecaster (raw evaluation targets) and the API (latest reading):
 
 - Below-detection DA readings such as ``"<1"`` become half the detection limit

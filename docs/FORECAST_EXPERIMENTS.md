@@ -91,6 +91,7 @@ Found in the audit and still true unless noted. The shares are for the audited e
 | Lagged PN means, BEUTI derivatives, NEMO mooring, ESP offshore toxin, buoy wind | Each \|ΔR²\| < 0.003 (before the cleanup; code at tag `archive/pre-cleanup`) |
 | Offshore transport (wind reversals, mooring, lagged offshore OAD) | None of seven variants passed (branch `claude/transport-trigger`, §7) |
 | LiveOcean modelled sea level and salinity near each beach, six inputs (the public surface files have no currents) | Failed its declared test, so no large gain; a small one is not ruled out. At 10% of quiet weeks alarmed, the spike classifier caught 55 of 108 onsets in 2015–2021 against 52 (+3 [−6, +7]), AUC −0.004; the same columns from the wrong year caught 53 |
+| The satellite autoencoder's 32 latent values instead of its error score (declared, 2015–2021) | Void by its own rule: the log-error half could not see even a planted signal. The latent values beat no control. On onsets, where the planted signal was seen, AUC was 0.800 against 0.796 for the engine without the 14 error-score columns, 0.800 with random numbers added and 0.806 with channel means; a small gain is not ruled out |
 | OAD anomaly scores (16 columns) | No reliable gain: ΔR² −0.026 to +0.009 for removing them ([`PIPELINE_DEEP_DIVE.md`](PIPELINE_DEEP_DIVE.md)) |
 
 **Models and tuning**

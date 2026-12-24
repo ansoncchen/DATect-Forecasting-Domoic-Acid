@@ -225,7 +225,8 @@ The `oad/` subproject trains an autoencoder on MODIS imagery and scores how unus
 coastal region looks each day ([`../oad/README.md`](../oad/README.md)). DATect reads the
 scores of one checkpoint, `ae_3d_l32_c4_t4_s42_mae070`. Each day and region reaches DATect
 as one number, the mean reconstruction error; the autoencoder's 32-dimensional latent
-state has not been tried as a feature.
+state is not used. A declared test of it was void, and it beat no control
+([`FORECAST_EXPERIMENTS.md`](FORECAST_EXPERIMENTS.md)).
 
 **They do not help the beach forecast.** Removing all 16 columns moved R² by −0.026 on one
 20% sample, +0.009 on 2019–2021 and −0.016 on 2015–2018 (per-site model, since retired):

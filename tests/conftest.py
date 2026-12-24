@@ -7,13 +7,11 @@ def fast_models(request):
     """Shrink every model so integration tests run in seconds, then restore config.
 
     Model parameter dicts are patched in place with ``setitem`` because several
-    modules hold direct references to them (and per-site dicts are shared with
-    the cached tuned-hyperparameter JSON); ``undo()`` restores every entry after
+    modules hold direct references to them; ``undo()`` restores every entry after
     the class. A test class may set ``test_sample_fraction`` to control
     retrospective size.
     """
     import config
-    import forecasting.per_site_models as per_site_models
 
     mp = pytest.MonkeyPatch()
     for name in ("XGB_REGRESSION_PARAMS", "RF_REGRESSION_PARAMS", "SPIKE_CLASSIFIER_PARAMS"):
@@ -22,11 +20,6 @@ def fast_models(request):
     fraction = getattr(request.cls, "test_sample_fraction", None)
     if fraction is not None:
         mp.setattr(config, "TEST_SAMPLE_FRACTION", fraction)
-
-    for site_cfg in per_site_models.SITE_SPECIFIC_CONFIGS.values():
-        for key in ("xgb_params", "rf_params"):
-            if site_cfg.get(key):
-                mp.setitem(site_cfg[key], "n_estimators", 5)
 
     yield
     mp.undo()
@@ -37,7 +30,7 @@ def fresh_import(monkeypatch):
     """Drop matching modules so a test re-imports them; restore the originals afterwards.
 
     Without the restore, later tests (and the already-imported engine) would see two
-    copies of config / per_site_models / tuned_config and patch the wrong one.
+    copies of config / tuned_config and patch the wrong one.
     Usage: ``fresh_import(lambda name: "tuned_config" in name)``.
     """
     import sys

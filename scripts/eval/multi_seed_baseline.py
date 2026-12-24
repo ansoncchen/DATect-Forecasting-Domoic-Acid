@@ -42,7 +42,7 @@ seed = int(os.environ["BOOTSTRAP_SEED"])
 config.RANDOM_SEED = seed
 
 from forecasting.raw_forecast_engine import RawForecastEngine
-engine = RawForecastEngine(validate_on_init=False)
+engine = RawForecastEngine()
 results_df = engine.run_retrospective_evaluation(
     task="regression", model_type="ensemble",
 )

@@ -1,44 +1,56 @@
-# DATect on Spark + Delta Lake + MLflow: results
+# Data systems: Spark, Delta Lake and MLflow on Hyak
 
-Open-source Spark, Delta Lake and MLflow on UW's Hyak cluster. This is not Databricks,
-and every job ran in Spark local mode on a single node. Each section reports what was
-measured, the parity check that ties the Spark output to the existing pipeline, and
-the caveats.
+What the data side of DATect does, how each part was checked, and what the measurements do
+not show. Open-source Spark 4.0, Delta Lake 4.0 and MLflow 3.17 on UW's Hyak cluster, in
+Spark local mode on one 16-core node per job. It is not Databricks.
+
+| Job | Where it runs |
+|---|---|
+| MODIS imagery → Delta Lake → the forecast's two cloud features | `modis_lake.py` (Spark) |
+| Precomputed forecasts for the dashboard | `forecast_serving.py` (Spark), read by `backend/precomputed.py` |
+| Every evaluation behind a reported number | joblib engine (`scripts/eval/`), the reference every Spark output is checked against |
+| Autoencoder training data | `cube.zarr` from `oad/scripts/02_build_cube.py` |
+
+No Spark job counted as done until its output equalled the existing pipeline's exactly.
+Longer write-ups, with every timing, are at commit `aa761b33` (this file and
+`docs/DATA_ENGINEERING.md`).
+
+```mermaid
+flowchart TB
+  subgraph sources["Sources"]
+    nc["MODIS NetCDF<br/>13.9 GB, read in place"]
+    csv["DA and PN CSVs<br/>20 files"]
+    env["Downloaded columns<br/>PDO, ONI, BEUTI, streamflow<br/>(frozen, never re-downloaded)"]
+  end
+  nc --> bronze["bronze<br/>files, times, 1.96 B pixels"]
+  bronze --> silver["silver<br/>dedup, 4-channel cube<br/>Z-ordered"]
+  silver --> gold["gold<br/>region valid fractions"]
+  nc --> zarr["cube.zarr"] --> ae["3D conv autoencoder"] --> oad["OAD anomaly scores"]
+  gold --> features["final_output.parquet<br/>10 sites × 1,095 weeks"]
+  oad --> features
+  csv --> features
+  env --> features
+  features --> engine["Forecast engine<br/>leak-free, retrains per anchor"]
+  engine -- joblib --> evals["Evaluation<br/>golden baselines"]
+  engine -- Spark tasks --> pre["Precompute<br/>10,950 forecasts"]
+  pre --> mlflow[("MLflow<br/>model registry")]
+  pre --> table[("Delta<br/>gold/forecasts")]
+  mlflow -. model_version .-> table
+  table -- delta-rs --> api["FastAPI"] --> ui["React dashboard"]
+```
 
 ## Hardware and versions
 
 | | |
 |---|---|
-| Nodes | Hyak `ckpt` partition, 1 node per job, 16 cores and 32 GB requested (Slurm); 64 GB for the first re-tune, job 42629914 |
+| Nodes | Hyak `ckpt` partition, 1 node per job, 16 cores and 32 GB requested (Slurm) |
 | Spark | PySpark 4.0.1, local mode `local[16]`, Java 17 (`coenv/jdk/17.0.8`) |
 | Delta Lake | delta-spark 4.0.0 (writes), deltalake 1.6.6 / delta-rs (API reads, no JVM) |
 | MLflow | 3.17.2, sqlite tracking and model registry on `/gscratch/stf` |
-| joblibspark | 0.6.0: Spark as joblib's backend, so the engine's own parallel calls run on Spark |
 | Python stack | Python 3.10, numpy 2.2.6, pandas 2.3.3, scikit-learn 1.7.2, xgboost 3.1.3, pyarrow 23.0.0 |
 | Storage | MODIS read in place from `/gscratch/stf`; lake, Spark scratch and API runs on the node's local disk (`/tmp`, see the environment notes); MLflow on `/gscratch/stf` |
 
-## 1. Parallel re-tune with MLflow tracking (ran at 20d3262f, recorded in e76647bd)
-
-Each of the ensemble's per-site weight and clip settings is post-processing, so one
-XGBoost + Random Forest pair per test point serves every configuration. `retune.py
-predict` trains those pairs on Spark (one task per real DA measurement, each on its own
-pre-anchor data) and `score` applies the 100 weight × clip settings in Spark SQL.
-
-| | |
-|---|---|
-| Forecasts trained | 1,990 (1,581 tuning points 2015–2021 + 409 holdout points 2022–2023), each an XGBoost + RF pair |
-| Wall time, 16 cores | 883 s (675 s + 208 s) |
-| Task time | 7,710 s (5,676 s + 2,034 s): 8.7× the wall time (summed task time ÷ wall, not a separate serial run) |
-| MLflow runs | 2,990: 1,990 forecast runs + 1,000 (site, setting) scoring runs |
-| Parity | The current configuration rebuilt from the Spark predictions equals the committed chronological predictions exactly (max abs diff 0.0 on 635 + 409 rows). The other 946 points, from 2015–2018, have no committed reference |
-
-Hyak job 42629914. The per-site picks it produced tie a single shared rule on the
-holdout, so they were not adopted (`docs/CORRECTED_NUMBERS.md`). The clip has since
-been removed (#18), and `retune.py` now tunes weights only; that run is in section 4.
-These timings and run counts are in the MLflow database and the `e76647bd` commit
-message, with no committed result JSON. Section 4's run has one.
-
-## 2. MODIS imagery into Delta Lake (bronze / silver / gold)
+## 1. MODIS imagery into Delta Lake (bronze / silver / gold)
 
 `modis_lake.py` reads the MODIS 8-day composites (chlorophyll-a, Kd490, fluorescence
 line height, SST; Aqua, 2003–2024) that are already on Hyak, in place. They are never
@@ -92,13 +104,10 @@ about 22 GB (21 GiB) before VACUUM.
 | Reference: `compute_region_valid_fractions` | 1.9 s |
 | **Reference, raw → valid fractions** | **555 s (9.3 min)** |
 
-On one node the Spark pipeline is about 2× slower than the xarray reference.
-The two jobs also do different work: Spark hashes every input byte and writes three
-queryable layers, about 2 billion rows in all, while the reference writes one dense
-array. Spark's gain here is the lake (SQL over pixels, data skipping), not speed. Time
-travel and tracing a gold row back to its file hash were never exercised: the job runs
-`vacuum(0)`, gold has no file column, and the lake is deleted at job end. Multi-node
-runs were not measured.
+On one node Spark is about 2× slower than xarray. It also hashes every input byte and
+writes three queryable layers (about 2 billion rows) where xarray writes one dense array.
+The gain is SQL over every pixel, not speed. Time travel and tracing a gold row to its
+file were never used: the job runs `vacuum(0)` and deletes the lake when it ends.
 
 **OPTIMIZE / Z-ORDER** (target file size 64 MB, 440 s in all):
 
@@ -111,37 +120,30 @@ runs were not measured.
 | silver: same, other three boxes | 407 files, 4.06 GB | 36–41 files, 2.74–3.07 GB |
 | gold region query, wall (cold, warm) | 9.0 s, 6.1 s | 6.5 s, 6.6 s |
 
-Before Z-ordering, every silver file spans the whole grid because it holds a run of
-dates, so no file can be skipped. Z-ordering clusters files spatially, and Delta's
-min/max statistics let a region filter skip files. Of the 4.06 GB, a filter on one
-region box now leaves 1.35–3.16 GB to read (22–67% less). These figures are counted
-from the transaction log's per-file statistics, not from measured reads. The gold
-query is still no faster on this node. It filters on the envelope of all five boxes
-and scans all 22 years of the 300 M valid rows, and where its time goes was not
-profiled. Compaction cut bronze's file count 20× but made it 35% larger. The
-rewritten files compress worse than the originals, each of which held one NetCDF's
-rows in time and grid order; the encoding difference was not investigated further.
+Z-ordering clusters files spatially, so Delta's min/max statistics let a region filter skip
+22–67% of silver's bytes. That is counted from the transaction log, not from measured reads,
+and the one timed query got no faster. Compaction cut bronze's file count 20× but made it
+35% larger.
 
-## 3. Serving precomputed forecasts from Delta Lake
+`modis_lake.py export` writes `data/processed/oad_cloud_fractions.parquet` from the gold
+table, byte-identical to the committed file (sha256 `7ad73afb…`, job 42774330).
 
-A dashboard forecast (`POST /api/forecast/enhanced`) makes one
-`generate_single_forecast` call (these runs measured two, regression and classification;
-the classification task has since been removed). It retrains the
-evaluated models on data up to the anchor date, which takes seconds.
-`forecast_serving.py precompute` runs those calls on Spark (one task per site and
-date, one thread each) and stores each output unchanged, as lossless JSON, in
-`gold/forecasts`. Each row also carries the MLflow model version and a config hash.
-The API (`backend/precomputed_forecasts.py` in these runs; now `backend/precomputed.py`,
-see section 4) loads the table with `deltalake`
-(delta-rs, no JVM) into an in-memory dict at startup. It answers from the dict when
-the key is present and the row's config hash matches the running code, config, data
-and library versions; otherwise it computes on demand as before. Responses gain
-`source` and `model_version`. Job 42764310 ran all four steps below on one node
-(n3244, 16 cores).
+## 2. Serving precomputed forecasts from Delta Lake
 
-**What is precomputed.** All 10,950 (site, week) rows of `final_output.parquet`
-(10 sites × 1,095 Mondays, 2003-01-06 to 2023-12-25), model `ensemble` (the
-dashboard default), both tasks: 21,900 entries, 0 errors. 220 of them are early
+A dashboard forecast retrains its models on data up to the anchor, which takes seconds.
+`forecast_serving.py precompute` runs `generate_single_forecast` for every site and week
+(one Spark task each, one thread) and stores the output unchanged, as lossless JSON, in
+one Delta table. The API loads it with `deltalake` (no JVM) into memory at startup. Each
+row carries a config hash of the code, settings, data and library versions; a row whose
+hash differs from the running code is ignored and the forecast is computed instead.
+
+**The current store** holds 10,950 forecasts (10 sites × 1,095 Mondays, 2003-01-06 to
+2023-12-25, the served model). It was built at `edf64987` (job 43283814, 1 h 17 min; 50 of
+50 sampled entries equal a fresh run) and has been live since 2026-11-17. The measurements
+below are from the first build (job 42764310), when each week stored two outputs,
+regression and a since-removed classification.
+
+**First build.** 21,900 entries, 0 errors. 220 of them are early
 dates with too little training data, stored as `None` exactly as the engine
 returns it. The Delta table holds 21,900 rows in 4 files, 16.9 MB.
 
@@ -152,19 +154,10 @@ returns it. The Delta table holds 21,900 rows in 4 files, 16.9 MB.
 | Mean task time per (site, date), both forecasts, 1 thread | 8.55 s |
 | Daily grid instead (76,590 site-days), estimated | 11.4 node-hours at a perfect 16×; about 15.3 at the measured 11.9× |
 
-A daily grid would cost far more than the roughly 2-node-hour budget, so the table
-is weekly. The weekly run itself took 2.19 hours on one node. `precompute.json` names
-the 11.9× ratio `speedup_vs_serial`, but there was no serial run; the job now writes it
-as `task_seconds_over_wall`.
-
-**MLflow Model Registry.** `datect-forecaster` version 1 is a pyfunc wrapping the
-forecast procedure. The model is retrained per request on data up to the anchor, so
-it runs inside a DATECT checkout. Its tags record the config hash, git SHA, grid,
-Delta table version, entry count and wall time. The `delta_table` tag holds the job's
-node-local path, which was deleted at job end; the table was copied to
-`/gscratch/scrubbed/ac283/datect-lake/lake/gold/forecasts-42764310`. Every table row carries
-`model_version = datect-forecaster/1`. It lives in the same sqlite store as the
-re-tune's 2,990 runs.
+**MLflow Model Registry.** `datect-forecaster` is a pyfunc wrapping the forecast
+procedure, since the model is retrained for every anchor. Its tags record the config hash,
+git SHA and entry count, and every table row carries the version it was built with. The
+API never loads it; it only reports the version.
 
 **Parity** (all exact):
 - 50 random table entries were compared with `generate_single_forecast` run fresh in
@@ -174,12 +167,8 @@ re-tune's 2,990 runs.
   entries;
 - end to end, all 20 timed responses are identical to `main`'s on-demand responses
   (sha256 of the body without `source`/`model_version`);
-- an ad hoc laptop check (not committed) found Spark workers' single-threaded
-  XGBoost identical to the API's multithreaded XGBoost on 8 forecasts. A later store
-  build showed the limit of that: at 16 threads one entry in 50 differed in the last
-  float32 bit, so every model now trains on one thread (#31, parity 50 of 50 again);
-- none of the 21,900 stored entries carried a bootstrap-fallback interval (measured then;
-  the bootstrap and the quantile columns have since been removed from the engine).
+- a later build found one entry in 50 that differed in the last float32 bit at 16 threads,
+  so every model now trains on one thread (#31).
 
 **Latency of `POST /api/forecast/enhanced`.** The same 20 (site, date) requests
 (seed 0, drawn from the weekly rows), one at a time, after one untimed warm-up
@@ -193,189 +182,60 @@ request. API on the same node, uvicorn, 16 cores.
 | max | 16.625 s | 0.128 s |
 | Sources | 20 computed | 20 precomputed |
 
-In ad hoc laptop timings (not committed), the lookup and JSON decode took about
-25–30 µs and the response's Plotly uncertainty figure about 53 ms. The remaining
-~0.12 s on Hyak was not profiled. API startup was 49 s before and 2.3 s after, but the "before"
-process started with cold file caches on GPFS, so that difference is not a
-measurement of this change.
+These are 20 sequential requests on a Hyak node. They were not measured again after a
+request went from two model calls to one and gained the error band.
 
-**Caveats.**
-- Only weekly dates (the Mondays in the data) and the `ensemble` model are served
-  from the table. Any other date, or `naive`/`linear`, falls back to computing on
-  demand. A uniformly random calendar date hits about one time in seven. (The dashboard's
-  default date was a Saturday, so a miss, when this ran; since #23 it is the latest weekly
-  row, which the store holds.)
-- The "before" column ran two model calls per request, regression and classification; a
-  request now runs one, and the endpoint has since gained the error band. Neither column
-  was measured again, and neither is the live site's latency.
-- `linear` was not precomputed: when measured, its regression interval was a bootstrap
-  drawn from the process-global NumPy RNG, so its on-demand output changed from call to
-  call. The bootstrap has since been removed; `linear` is still computed on demand.
-- Any change to `forecasting/`, `config.py`, the tuned JSON, the data bytes or the
-  library versions changes the config hash. The table then goes stale and serves
-  nothing until `precompute` is re-run. The hash is conservative: setting a `DATECT_*`
-  variable to its default value also counts as a change. Stale rows are logged at WARNING
-  and reported on `/health`.
-- These runs set `DATECT_FORECAST_TABLE` to the table. It is now
-  `DATECT_PRECOMPUTED_DIR`, the store directory (section 4), and the image ships the
-  store. Unset, every forecast is computed as before. Responses still gain
-  `source: "computed"` and `model_version: null`, and `/health` gains
-  `precomputed: null`.
+## 3. The weight tuner (removed)
 
-## 4. One pipeline per job
+A Spark job trained one XGBoost and forest pair for each of 1,990 test points (7,362 s of
+task time in 815 s of wall time, 2,040 MLflow runs) and scored per-site weights on yearly
+folds. Its predictions equalled the committed evaluation on all 1,044 rows that had one.
+Its proposal scored holdout R² 0.507 against 0.516 for the weights then in use, and was not
+adopted. One forest at every beach has no weights to tune, so the tuner was removed; it is
+at `aa761b33` (`datect_spark/retune.py`).
 
-After the measurements above, each job was given a single implementation on the
-Spark/Delta path. The evaluation itself (chronological, golden, multi-seed) stays on
-the joblib engine; Spark is a second executor of the same engine.
+## 4. Making results repeatable
 
-**The lake makes the cloud fractions.** `modis_lake.py export` writes
-`data/processed/oad_cloud_fractions.parquet` from the gold table. With the committed
-writer versions (pandas 2.3.3, pyarrow 23.0.0, the Hyak env) the file is
-byte-identical to the committed one (sha256 `7ad73afb…`; job 42774330, where parity
-passed again). `oad/scripts/07_cloud_confound.py` reads that file instead of counting
-`cube.zarr`'s mask itself. The original counting code lives on unchanged as
-`modis_lake.reference_valid_fractions`, used only to re-time the old pipeline.
-`02_build_cube.py` stays, because the autoencoder trains on `cube.zarr`.
+- **Golden baselines.** `scripts/eval/golden_baseline.sh <ref> <label>` evaluates any
+  commit; `compare_golden.py` requires every prediction file to match byte for byte.
+- **Workers do not see patched settings.** They re-import `config`, so seeds and switches
+  travel as environment variables. Thread counts are pinned to 1, and the time zone to UTC,
+  before any worker starts.
+- **Seeds are separate.** `MODEL_SEED` seeds every model; `RANDOM_SEED` only picks sampled
+  test points.
+- **`np.polyfit` differs in its last bits across machines,** so an offline rebuild
+  recomputes only the columns that changed.
 
-**One weight tuner.** `retune.py` now tunes only the per-site XGBoost/Random Forest
-weights (nothing is clipped since #18), scored on yearly folds 2015–2021 (job
-42774505, commit 23ab0058):
+## What these runs do not show
 
-| | |
-|---|---|
-| Forecasts trained | 1,990 (1,581 tuning + 409 holdout points), each an XGBoost + RF pair |
-| Wall time, 16 cores | 815 s, against 7,362 s of task time (9.0×) |
-| MLflow runs | 1,990 forecast runs + 50 (site, weight) scoring runs |
-| Parity | The current weights applied to its raw predictions equal the committed chronological predictions exactly (max abs diff 0.0 on 635 + 409 rows; the other 946 points have no committed reference) |
-| Holdout 2022–2023 | Current weights R² 0.516 (the headline then; the per-site configuration is since retired), MAE 7.44; proposed R² 0.507, MAE 7.39 |
-
-Nothing was adopted: the proposal (`results/tuning_provenance/retune_weights/`)
-does worse on the holdout R². The old tuning stack is removed: the clip grid search,
-`tune_all.py` (which would have written the clip back into the tuned JSON), its
-sweeps, and `validate_tuned_on_holdout.py`. `results/tuning_provenance/` keeps
-the grid search's winners. The current weights came from the removed grid search (promoted in
-`cdc2a32c`). Its folds differ from these, which is why a re-run can propose other
-weights.
-
-**One precompute store.** The file cache (`precompute_cache.py` → `cache/`, read by
-`cache_manager.py`, with an optional Redis layer) is replaced by one directory of
-Delta tables, `DATECT_PRECOMPUTED_DIR`, read with deltalake (`backend/precomputed.py`):
-
-| Table | Rows | Built by |
-|---|---:|---|
-| `forecasts` | 21,900 (section 3) | `forecast_serving.py precompute` |
-| `retrospective` | 8 slices × 1,054 records | `precompute_store.py retrospective`: `run_retrospective_evaluation` unchanged, with joblib's backend set to Spark (joblibspark), so Spark executes the engine's own per-point forecasts |
-| `spectral` | 11 (10 sites + all) | `precompute_store.py visuals`, one Spark task per chart |
-| `correlation` | 10 | same |
-
-The last three tables, their builder (`precompute_store.py`) and the charts that read
-them have since been removed; they are at tag `pre-cleanup-2026-12`. The store now holds
-`forecasts` only.
-
-Every table carries the config hash. It now also covers `backend/visualizations.py`,
-`backend/records.py` (where stored rows are serialized), the contents of `*_JSON`
-override files, the CPU architecture and the Python version. It no longer covers
-`DATECT_PARALLEL_BACKEND` or `DATECT_TEMPORAL_HOLDOUT_CUTOFF`, which never change a
-stored row.
-
-The gate passed (job 42775261, commit 2401ecac). All **29 of 29** precomputed
-endpoint bodies served from the store equal the old file cache's, built by
-`precompute_cache.py` at the PR #21 head (job 42774205): 8 retrospective slices, 11
-spectral analyses and 10 correlation heatmaps. Each body was parsed, stripped of the
-fields that say where it was served from, re-serialized with sorted keys and compared
-by sha256 (`results/store/bodies_*.json`). Build time on one 16-core node
-(`results/store/precompute_*.json`):
-
-| | Wall time |
-|---|---:|
-| Old: `precompute_cache.py`, joblib/loky, everything | 1,800 s |
-| New: retrospective on Spark (8 slices, 257–335 s each) | 2,567 s |
-| New: spectral + correlation on Spark | 4 s |
-
-Spark as joblib's executor is about 1.4× slower on one node, from per-batch Spark jobs
-and pickling the engine with its feature frame. The gain is one store and one build
-path, with the same bodies, not speed. The retrospective, spectral and correlation
-tables take 1.2 MB (`results/store/saved_store.json`).
-
-**Serve live from Delta.**
-- The image copies `store/` (synced from `~/datect-store/<commit>/` on Hyak) and sets
-  `DATECT_PRECOMPUTED_DIR`.
-- It installs the model libraries under `constraints.txt`, the Hyak Spark env's
-  versions, so a store built there at the deployed commit matches the image's hash.
-- CI's docker job prints the image's hash, builds a two-entry forecasts table inside
-  the image and checks that the container serves it and computes another date.
-- The dashboard's default date is now the latest weekly row, which a current store
-  holds. Before, it was a Saturday, and `new Date()` shifted it a day in US time zones.
-- The image build refuses a store that is not complete and current for the image
-  (`python -m backend.precomputed check`). A stale store would otherwise make every
-  forecast recompute on the server. The image uses
-  Python 3.10 like the Hyak env, and the env's packages are frozen in
-  `datect_spark/env-freeze.txt`.
-- The production table was not rebuilt in #23. It was built after the engine cleanup and
-  the one-thread fix (`f0241b2a`, live on Render 2026-11-12) and again at `edf64987` (live
-  2026-11-17): 10,950 regression forecasts, parity 50 of 50 both times, 0 stale rows on
-  the live `/health`.
+- Multi-node scaling: every job ran on one node.
+- A speedup: 9.0× and 11.9× are task time over wall time. There was no serial run.
+- Better forecasts: the headline comes from the joblib evaluation.
+- The live site's latency, load or uptime. Render's free plan sleeps when idle, and the
+  first request after a pause takes about a minute.
+- Speed beyond weekly dates and the served model; anything else is computed on demand.
 
 ## Environment notes (Hyak)
 
-- `/gscratch/scrubbed` (98% full) and `/gscratch/stf` (99%) refused writes
-  intermittently with EDQUOT while this ran, and the first jobs died on it. The jobs
-  now run from a `git archive` on the node's local disk (`/tmp`, 358 GB, no quota),
-  read the MODIS files in place, and copy only their result JSONs out
-  (`datect_spark/hyak_stage.sh`). The lake is rebuilt on each run.
-- Compute nodes set `http_proxy`, and its `no_proxy` lacks `127.0.0.1`. Scripts
-  that start a local API therefore call it with proxy settings ignored.
-- No ERDDAP data was downloaded. The tabular features (M4) were not rebuilt on Spark,
-  so the "13.9 GB" is the satellite imagery alone.
+- The shared scratch filesystems were 98–99% full and refused writes at times (EDQUOT).
+  Jobs run from a `git archive` on the node's local disk, read the MODIS files in place and
+  copy only their results out (`hyak_stage.sh`).
+- The environment is a venv layered on the Hyak conda env
+  (`/gscratch/scrubbed/ac283/envs/datect_spark`, `module load coenv/jdk/17.0.8`), frozen in
+  `env-freeze.txt`.
+- Compute nodes set `http_proxy` without `127.0.0.1` in `no_proxy`, so scripts that start a
+  local API ignore the proxy.
+- No ERDDAP data was downloaded; "13.9 GB" is the satellite imagery alone.
 
 ## Reproduce
 
 ```bash
-# from any Hyak checkout of this branch; logs outside the full filesystems
+# from any Hyak checkout; logs outside the full filesystems
 L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"
 sbatch $L datect_spark/modis_lake.sbatch                                  # MODIS -> Delta + parity
-sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # timed reference
-sbatch $L datect_spark/retune.sbatch                                      # weight tuner (proposes only)
+sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # timed xarray reference
 sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch
 ```
 
-Result JSONs: `results/spark_lake/` (MODIS, export), `results/serving/` (precompute,
-parity, latency before/after; the latency harness is at tag
-`pre-cleanup-2026-12`), `results/tuning_provenance/retune_weights/` (tuner) and
-`results/store/` (store build, endpoint-body gate).
-
-## Resume bullets (numbers from the runs above)
-
-- Built a PySpark + Delta Lake medallion pipeline (bronze/silver/gold) ingesting
-  13.9 GB of MODIS NetCDF (2,563 files) into 1.96 billion pixel rows; the gold table
-  matches the legacy xarray output on all 23,460 rows and now writes that file
-  byte-identically.
-- Applied Delta OPTIMIZE, Z-ORDER and VACUUM: bronze went from 2,584 to 130 files
-  (35% more bytes), and Delta file statistics show regional filters can skip 22–67% of silver's bytes.
-- Trained 1,990 leak-free XGBoost + Random Forest model pairs on Spark, one task per
-  forecast (7,362 s of task time in 815 s wall on 16 cores), tracking 2,040 runs in
-  MLflow; predictions exactly match the reference evaluation on all 1,044 rows that
-  have one.
-- Built a Spark batch-inference job precomputing 10,950 site-weeks (21,900 entries in the
-  measured run, 10,950 now) into a Delta table tagged with an MLflow-registered model
-  version; FastAPI loads it through delta-rs, cutting benchmarked latency on precomputed dates from 3.28 s to
-  0.12 s at p50 and 10.6 s to 0.13 s at p95, with all 20 timed responses and 50 of 50
-  sampled entries matching on-demand output.
-- Added a config hash over code, data and library versions so the API never serves
-  stale rows and the image build refuses a stale store; moving the dashboard cache to
-  Delta left 29 of 29 endpoint responses unchanged.
-- Deployed the app as one container (FastAPI, React, the Delta store) on Render's free
-  plan, live at https://datect.onrender.com since 2026-11-12: one GitHub Actions workflow
-  builds the image, refuses a stale store, checks that a forecast is served from Delta,
-  pushes to GHCR and triggers the deploy (2 min 2 s on 2026-11-17); the site serves 10,950
-  precomputed forecasts with 0 stale rows.
-
-All of this ran on open-source Spark on a university HPC cluster (UW Hyak), one
-16-core node per job, not on Databricks.
-
-These runs do not support: "distributed" or multi-node; "speedup" for the 8.7×, 9.0×
-or 11.9× ratios (summed task time ÷ wall, with no serial run); Spark being faster than
-xarray; Z-ORDER making a timed query faster; latency gains beyond precomputed weekly
-dates, or 0.12 s as the live site's latency; time travel or lineage; users, uptime, load or
-real-time forecasts (the site is a free-tier demo on past weeks, data to November 2023,
-that sleeps when idle); a re-tune improving the model.
+Results: `results/spark_lake/` (MODIS), `results/serving/` (first build, parity, latency)
+and `results/store/` (the old file cache's move into the store: 29 of 29 responses equal).

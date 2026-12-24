@@ -78,7 +78,7 @@ def _engine():
         import config
         from forecasting import ForecastEngine
 
-        engine = ForecastEngine(validate_on_init=False)
+        engine = ForecastEngine()
         engine._load_feature_frame()
         _ENGINE = (engine, config)
     return _ENGINE
@@ -257,7 +257,7 @@ def parity(n: int) -> dict:
         "import config\n"
         "from forecasting import ForecastEngine\n"
         "from backend.precomputed import encode\n"
-        "engine = ForecastEngine(validate_on_init=False)\n"
+        "engine = ForecastEngine()\n"
         "for site, day, task, model in json.load(sys.stdin):\n"
         "    r = engine.generate_single_forecast(config.FINAL_OUTPUT_PATH, pd.Timestamp(day), site, task, model)\n"
         "    print('PARITY ' + json.dumps(encode(r)), flush=True)\n")

@@ -1,6 +1,6 @@
 """
-How stored rows are written: the JSON the API returns for retrospective records,
-and the lossless codec for generate_single_forecast output.
+How stored rows are written: JSON-safe values for API responses, and the lossless
+codec for generate_single_forecast output.
 
 Both the API (computing on demand) and the Spark builds of the precomputed store
 (datect_spark/) use these functions, and backend/precomputed.config_hash covers this
@@ -48,28 +48,6 @@ def clean_for_json(obj):
     except (TypeError, ValueError):
         pass
     return obj
-
-
-def retrospective_records(results_df: pd.DataFrame) -> list:
-    """run_retrospective_evaluation's rows as JSON records
-    (canonical keys, floats cleaned); the precompute stores these too."""
-    records = []
-    for _, row in results_df.iterrows():
-        record = {
-            "date": row['date'].strftime('%Y-%m-%d') if pd.notnull(row['date']) else None,
-            "site": row['site'],
-            "actual_da": clean_for_json(row['actual_da']) if 'actual_da' in row and pd.notnull(row['actual_da']) else None,
-            "predicted_da": clean_for_json(row['predicted_da']) if 'predicted_da' in row and pd.notnull(row['predicted_da']) else None,
-            "actual_category": clean_for_json(row['actual_category']) if 'actual_category' in row and pd.notnull(row['actual_category']) else None,
-            "predicted_category": clean_for_json(row['predicted_category']) if 'predicted_category' in row and pd.notnull(row['predicted_category']) else None
-        }
-        if 'anchor_date' in results_df.columns and pd.notnull(row.get('anchor_date', None)):
-            record['anchor_date'] = row['anchor_date'].strftime('%Y-%m-%d')
-        if 'spike_probability' in results_df.columns and pd.notnull(row.get('spike_probability', None)):
-            record['spike_probability'] = clean_for_json(row['spike_probability'])
-            record['spike_alert'] = bool(row.get('spike_alert', False))
-        records.append(record)
-    return records
 
 
 # ── Lossless JSON for generate_single_forecast output ────────────────────────

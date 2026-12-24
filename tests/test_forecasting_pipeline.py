@@ -27,7 +27,7 @@ class TestForecastingPipeline:
         # Verify processed parquet exists before running integration tests
         cls.parquet_path = _REPO_ROOT / "data" / "processed" / "final_output.parquet"
         assert cls.parquet_path.exists(), "Processed final_output.parquet must exist for integration tests"
-        cls.engine = ForecastEngine(data_file=str(cls.parquet_path), validate_on_init=True)
+        cls.engine = ForecastEngine(data_file=str(cls.parquet_path))
 
     def test_load_raw_measurements(self):
         """Verify raw DA measurements load correctly and site names are canonicalized."""
@@ -212,25 +212,27 @@ class TestForecastingPipeline:
             "spike_probability", "spike_alert", "ensemble_prediction", "actual_category",
             "predicted_category",
         ]
+        # The served forecast is the random forest alone
+        assert (eval_df["predicted_da"] == eval_df["predicted_da_rf"]).all()
+        assert (eval_df["ensemble_prediction"] == eval_df["predicted_da_rf"]).all()
 
     def test_spike_classifier_probability(self):
         """Verify that the dedicated spike binary classifier evaluates probability and triggers alerts."""
-        if config.SPIKE_CLASSIFIER_ENABLED:
-            forecast_date = "2018-06-11"
-            site = "Twin Harbors"
-            
-            result = self.engine.generate_single_forecast(
-                data_path=str(self.parquet_path),
-                forecast_date=forecast_date,
-                site=site,
-                task="regression",
-                model_type="ensemble"
-            )
-            
-            assert "spike_probability" in result
-            assert 0.0 <= result["spike_probability"] <= 1.0
-            assert "spike_alert" in result
-            assert isinstance(result["spike_alert"], bool)
+        forecast_date = "2018-06-11"
+        site = "Twin Harbors"
+        
+        result = self.engine.generate_single_forecast(
+            data_path=str(self.parquet_path),
+            forecast_date=forecast_date,
+            site=site,
+            task="regression",
+            model_type="ensemble"
+        )
+        
+        assert "spike_probability" in result
+        assert 0.0 <= result["spike_probability"] <= 1.0
+        assert "spike_alert" in result
+        assert isinstance(result["spike_alert"], bool)
 
     def test_retrospective_evaluation_smoke(self):
         """Run a lightweight retrospective evaluation to verify temporal splits and evaluation metrics."""

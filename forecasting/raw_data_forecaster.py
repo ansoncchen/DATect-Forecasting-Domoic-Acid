@@ -10,8 +10,7 @@ data.  Test/evaluation always uses real raw measurements only.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Iterable, Optional
+from typing import Optional
 
 import os
 import pandas as pd
@@ -19,19 +18,9 @@ import numpy as np
 
 import config
 from .measurements import parse_da_values, parse_dates
-from .raw_data_processor import RawDataProcessor as DataProcessor
 from .logging_config import get_logger
 
 logger = get_logger(__name__)
-
-
-@dataclass
-class RawForecastConfig:
-    lags: Iterable[int] = None  # Read from config at runtime, not import time
-
-    def __post_init__(self):
-        if self.lags is None:
-            self.lags = tuple(config.LAG_FEATURES)
 
 
 def _normalize_site_name(site_key: str) -> str:
@@ -45,7 +34,7 @@ def load_raw_da_measurements() -> pd.DataFrame:
     Returns: DataFrame with columns [date, site, da_raw], one row per site-day.
     Several samples on the same site-day (the CSVs record no species or station)
     collapse to their maximum, matching the weekly MAX aggregation used for
-    training targets here and in dataset-creation.py.
+    training targets here and in scripts/data/dataset_creation.py.
     """
     raw_measurements = []
     for site_key, file_path in config.ORIGINAL_DA_FILES.items():
@@ -110,6 +99,79 @@ def aggregate_raw_to_weekly(raw_df: pd.DataFrame) -> pd.DataFrame:
     return weekly
 
 
+def create_raw_lag_features(df, group_col, value_col, lags):
+    """
+    Create observation-order lag features instead of grid-position lags.
+
+    For each row, the Nth lag is the Nth most recent ACTUAL observation
+    (non-NaN value_col) strictly before this row's date.  This avoids the
+    problem of grid-shift lags being mostly NaN on sparse/irregular data.
+
+    Features created (where N = min(max(lags), 4)):
+      {value_col}_prev_obs_1  ..  _prev_obs_N   : observed values
+      {value_col}_prev_obs_2_weeks_ago .. _N_weeks_ago : recency
+      {value_col}_prev_obs_diff_1_2 : trend between two most recent obs
+    """
+    max_obs_lags = min(max(lags), 4) if lags else 0
+    if max_obs_lags == 0:
+        return df
+
+    logger.info(
+        "Creating %d observation-order lag features for %s",
+        max_obs_lags,
+        value_col,
+    )
+    df = df.copy()
+    df = df.sort_values([group_col, "date"]).reset_index(drop=True)
+
+    # Initialise new columns
+    # weeks_ago only needed for lags 2-3 (lag 4 has negligible importance)
+    max_weeks_ago_lag = min(max_obs_lags, 3)
+    for i in range(1, max_obs_lags + 1):
+        df[f"{value_col}_prev_obs_{i}"] = np.nan
+        if 2 <= i <= max_weeks_ago_lag:
+            df[f"{value_col}_prev_obs_{i}_weeks_ago"] = np.nan
+
+    # Process each site
+    for site, site_idx in df.groupby(group_col).groups.items():
+        site_df = df.loc[site_idx]
+
+        # Actual observations (non-NaN) for this site
+        obs_mask = site_df[value_col].notna()
+        obs_dates = site_df.loc[obs_mask, "date"].values
+        obs_values = site_df.loc[obs_mask, value_col].values
+
+        if len(obs_values) == 0:
+            continue
+
+        for idx in site_idx:
+            row_date = df.at[idx, "date"]
+            # Observations strictly before this row
+            past_mask = obs_dates < row_date
+            n_past = past_mask.sum()
+            if n_past == 0:
+                continue
+
+            past_vals = obs_values[past_mask]
+            past_dts = obs_dates[past_mask]
+
+            for lag_i in range(1, min(max_obs_lags + 1, n_past + 1)):
+                val = float(past_vals[-lag_i])
+                df.at[idx, f"{value_col}_prev_obs_{lag_i}"] = val
+                if 2 <= lag_i <= max_weeks_ago_lag:
+                    obs_dt = pd.Timestamp(past_dts[-lag_i])
+                    weeks_ago = (row_date - obs_dt).days / 7.0
+                    df.at[idx, f"{value_col}_prev_obs_{lag_i}_weeks_ago"] = weeks_ago
+
+    # Derived: difference between two most recent observations
+    if max_obs_lags >= 2:
+        df[f"{value_col}_prev_obs_diff_1_2"] = (
+            df[f"{value_col}_prev_obs_1"] - df[f"{value_col}_prev_obs_2"]
+        )
+
+    return df
+
+
 def build_raw_feature_frame(
     processed_data: pd.DataFrame,
     raw_weekly: pd.DataFrame,
@@ -117,7 +179,6 @@ def build_raw_feature_frame(
     """
     Merge raw DA (weekly) into processed environmental features and add raw lags.
     """
-    cfg = RawForecastConfig()
     base = processed_data.copy()
     base["date"] = pd.to_datetime(base["date"])
 
@@ -154,27 +215,25 @@ def build_raw_feature_frame(
     merged["weeks_since_last_spike"] = (merged["date"] - last_spike_date).dt.days / 7.0
     merged["weeks_since_last_spike"] = merged["weeks_since_last_spike"].fillna(999.0)
 
-    if config.USE_ROLLING_FEATURES:
-        rolling_windows = (4, 8, 12)
-        # Already excludes the row's own value (same series the old shift(1) produced)
-        shifted = merged["last_observed_da_raw"]
-        for window in rolling_windows:
-            rolling_group = shifted.groupby(merged["site"]).rolling(window, min_periods=1)
-            # Rolling mean only needed for window=4 (8/12 are negligible)
-            if window == 4:
-                merged[f"raw_obs_roll_mean_{window}"] = (
-                    rolling_group.mean().reset_index(level=0, drop=True)
-                )
-            merged[f"raw_obs_roll_std_{window}"] = (
-                rolling_group.std().reset_index(level=0, drop=True)
+    rolling_windows = (4, 8, 12)
+    # Already excludes the row's own value (same series the old shift(1) produced)
+    shifted = merged["last_observed_da_raw"]
+    for window in rolling_windows:
+        rolling_group = shifted.groupby(merged["site"]).rolling(window, min_periods=1)
+        # Rolling mean only needed for window=4 (8/12 are negligible)
+        if window == 4:
+            merged[f"raw_obs_roll_mean_{window}"] = (
+                rolling_group.mean().reset_index(level=0, drop=True)
             )
-            merged[f"raw_obs_roll_max_{window}"] = (
-                rolling_group.max().reset_index(level=0, drop=True)
-            )
+        merged[f"raw_obs_roll_std_{window}"] = (
+            rolling_group.std().reset_index(level=0, drop=True)
+        )
+        merged[f"raw_obs_roll_max_{window}"] = (
+            rolling_group.max().reset_index(level=0, drop=True)
+        )
 
-    processor = DataProcessor()
-    merged = processor.create_raw_lag_features(
-        merged, group_col="site", value_col="da_raw", lags=list(cfg.lags)
+    merged = create_raw_lag_features(
+        merged, group_col="site", value_col="da_raw", lags=config.LAG_FEATURES
     )
     # Observation-order diffs (da_raw_prev_obs_diff_1_2) are now computed
     # inside create_raw_lag_features.  Old grid-shift lag diffs removed.
@@ -252,8 +311,7 @@ def recompute_test_row_persistence_features(
     that row's Monday, one to two weeks before M, so using them as they were
     fed forecasts older information than training rows ever see.
 
-    Lag and rolling columns are written only where test_row has them, which
-    respects DATECT_LAG_FEATURES and USE_ROLLING_FEATURES.
+    Lag and rolling columns are written only where test_row has them.
     """
     if observations.empty:
         return test_row
@@ -279,7 +337,7 @@ def recompute_test_row_persistence_features(
         weeks_before_target(spike_weeks[-1]) if len(spike_weeks) else 999.0
     )
 
-    # Observation-order lags, as in RawDataProcessor.create_raw_lag_features
+    # Observation-order lags, as in create_raw_lag_features
     for i in range(1, 5):
         lag = f"da_raw_prev_obs_{i}"
         if lag in test_row.columns:
@@ -357,7 +415,6 @@ def get_site_anchor_row(
 def get_last_known_raw_da(
     train_data: pd.DataFrame,
     anchor_date: Optional[pd.Timestamp] = None,
-    max_age_days: Optional[int] = None,
 ) -> Optional[float]:
     if train_data is None or train_data.empty:
         return None
@@ -369,9 +426,4 @@ def get_last_known_raw_da(
             df = df[df["date"] <= anchor_date]
     if df.empty:
         return None
-    if max_age_days is not None and "date" in df.columns and anchor_date is not None:
-        last_date = df["date"].iloc[-1]
-        age_days = (anchor_date - last_date).days
-        if age_days > max_age_days:
-            return None
     return float(df["da_raw"].iloc[-1])

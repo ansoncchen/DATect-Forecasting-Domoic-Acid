@@ -11,12 +11,18 @@ DATect forecasts domoic acid (DA), the harmful-algal-bloom toxin, in shellfish a
 
 **Live demo:** https://datect.onrender.com (Render's free plan: the first load after a pause takes about a minute). The data ends in November 2023, so it shows past weeks and is not a live forecast.
 
-- 10 monitoring sites, 2003–2023
-- One random forest at every beach, with the same features and settings everywhere, retrained for each forecast on past weeks only; XGBoost and Ridge are reported as competitors and naive persistence as a baseline
-- Observation-order lag features for sparse, irregular measurements
-- Leak-free evaluation: `_verify_no_data_leakage()` runs on every prediction, and models are scored only on real DA measurements
-- Three-window chronological protocol: training before each anchor, validation 2019–2021, holdout 2022–2023; a 5-seed bootstrap (seeds 42–46) is reported beside it. The holdout has not been a tuning objective since the protocol was fixed in May 2026, but it is not untouched ([how often it has been read](docs/CORRECTED_NUMBERS.md#how-often-the-holdout-has-been-read))
-- All tuned values in one file, `config/tuned_hyperparameters.json`, with provenance for each key
+How it works, in short:
+
+- **Forecast:** one random forest, with the same features and settings at every beach,
+  retrained for each forecast on past weeks only.
+- **Alert:** a second model, one XGBoost classifier trained on all beaches together, scores
+  each week for toxin at 20 µg/g or more.
+- **Comparison:** carrying the last measurement forward (naive persistence), Ridge
+  regression and XGBoost.
+- **Evaluation:** every real measurement in 2022–2023 (the holdout) and 2019–2021
+  (validation), each forecast made from data up to a week before it. The holdout has not
+  been a tuning objective since May 2026, but it is not untouched
+  ([how often it has been read](docs/CORRECTED_NUMBERS.md#how-often-the-holdout-has-been-read)).
 
 ## Performance
 
@@ -79,18 +85,13 @@ The dataset (`data/processed/final_output.parquet`) ships with the repo, so no d
 
 It uses the fastest tools it finds: `uv` or `pip` for Python, `bun` or `npm` for the frontend, `granian` or `uvicorn` for the API. It stops anything already listening on ports 8000 and 3000 (via `lsof`, so not on Windows).
 
-### Precomputed store (optional)
+### Precomputed forecasts (optional)
 
-Forecasts are slow to compute on a laptop. The precomputed store (a Delta table) is built on Hyak with Spark, never locally, and the deployed image serves it; `run_datect.py` points the API at `./store` when it exists (see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)). A store's rows are served only where the config hash matches: the same code, data, model-library versions (`constraints.txt`), Python version (3.10) and CPU architecture (x86_64) as the Hyak env that built it. On a laptop (arm64, other versions) every row shows as stale on `/health` and requests are computed; check a store against the image instead (`docker build --platform linux/amd64 ...`, whose build fails unless the store is complete and current).
-
-```bash
-# On Hyak, at the commit you run (rows from other code, config or data are not served):
-sbatch datect_spark/store.sbatch          # saves ~/datect-store/<commit>/
-
-# On your machine:
-rsync -a klone-login:datect-store/$(git rev-parse HEAD)/ ./store/
-python run_datect.py
-```
+Each forecast takes seconds to compute on a laptop. The live site serves them from a table
+built on Hyak ([docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md)). `run_datect.py` uses a
+copy in `./store` if there is one, but serves its rows only when code, data, library
+versions, Python version and CPU architecture all match the build, so on a laptop they are
+normally computed instead.
 
 ## Commands
 
@@ -104,7 +105,6 @@ python run_datect.py
 | `python scripts/data/export_oad_features.py <checkpoint>` then `rebuild_final_output.py --recompute oad` | Switch or refresh the OAD input and features |
 | `python scripts/data/dataset_creation.py` | Full dataset rebuild from source (re-downloads every satellite and climate series from NOAA ERDDAP; slow and often fails). Use the offline rebuild above for anything else |
 | `bash scripts/eval/golden_baseline.sh <git-ref>` | Re-run every evaluation behind a reported number (Hyak) |
-| `sbatch datect_spark/retune.sbatch` | Propose weights for the retired per-site configuration (Spark, Hyak); the served model does not use them |
 | `gh workflow run publish-image.yml -f store_tag=store-<commit>` | Build, check and publish the production image that Render runs (`render.yaml`) |
 
 ## Environment Variables
@@ -114,21 +114,19 @@ python run_datect.py
 | `ALLOWED_ORIGINS` | unset | Comma-separated CORS origins; unset allows only localhost dev servers, so set it in production |
 | `DATECT_PRECOMPUTED_DIR` | unset (`run_datect.py` sets `./store` if it exists) | Directory of the precomputed store's Delta table (forecasts; built on Spark). Rows whose config hash matches are served; everything else is computed on demand |
 
-Further `DATECT_*` variables for experiments (feature drops, per-site overrides, ablations) are documented in [CLAUDE.md](CLAUDE.md).
+Four more `DATECT_*` switches for experiments are listed in [CLAUDE.md](CLAUDE.md).
 
 ## Repository Layout
 
 ```
 DATect-Forecasting-Domoic-Acid/
 ├── run_datect.py                   # Local launcher (API + dashboard + browser)
-├── config.py                       # Sites, data sources, structural constants
+├── config.py                       # Sites, paths, structural constants
 ├── config/
 │   └── tuned_hyperparameters.json  # All tuned values + provenance
 ├── forecasting/                    # Forecasting engine
 │   ├── raw_forecast_engine.py      # Forecast pipeline, leakage checks, retrospective evaluation
-│   ├── raw_data_forecaster.py      # Raw DA loading, feature frames, leak-free test rows
-│   ├── raw_data_processor.py       # Observation-order lag features
-│   ├── per_site_models.py          # Served weights (one forest); the retired per-site configuration
+│   ├── raw_data_forecaster.py      # Raw DA loading, feature frames, lags, leak-free test rows
 │   ├── tuned_config.py             # Loader for config/tuned_hyperparameters.json
 │   ├── measurements.py             # Raw DA / PN / date parsing (shared by data, eval and API)
 │   ├── metrics.py                  # Spike detection and bootstrap metrics
@@ -137,8 +135,7 @@ DATect-Forecasting-Domoic-Acid/
 │   ├── classification_adapter.py   # Risk categories and the spike classifier
 │   ├── raw_model_factory.py        # Model builders (XGBoost, RF, Ridge)
 │   ├── feature_utils.py            # Temporal features + transformers
-│   ├── logging_config.py
-│   └── validation.py               # Startup checks
+│   └── logging_config.py
 ├── backend/                        # FastAPI server (api.py, precomputed.py, band.py, track_record.py,
 │                                   #  records.py, visualizations.py)
 ├── frontend/                       # React + Vite dashboard
@@ -146,12 +143,12 @@ DATect-Forecasting-Domoic-Acid/
 │   ├── raw/da-input/, raw/pn-input/  # Raw toxin and Pseudo-nitzschia measurements (one CSV per site)
 │   └── processed/                  # final_output.parquet, oad_scores.parquet, oad_cloud_fractions.parquet
 ├── scripts/
-│   ├── eval/                       # Evaluation, ablation, golden baseline
+│   ├── eval/                       # Evaluation, golden baseline
 │   └── data/                       # Offline dataset rebuild, full build from downloads, OAD feature export
 ├── results/                        # Committed outputs behind reported numbers
 │                                   # (chronological, multi_seed, paper_metrics, conformal_band,
-│                                   #  spark_lake, serving, store, ablation, tuning_provenance, ...)
-├── datect_spark/                   # Spark + Delta Lake + MLflow on Hyak (re-tune, MODIS lake, serving)
+│                                   #  spark_lake, serving, store, ablation, ...)
+├── datect_spark/                   # Spark + Delta Lake + MLflow on Hyak (MODIS lake, serving)
 ├── oad/                            # Ocean Anomaly Detection subproject (MODIS autoencoder)
 ├── papers/                         # datect/, oad_mdpi/, oad_cvpr/
 ├── docs/                           # Documentation (below)
@@ -161,8 +158,6 @@ DATect-Forecasting-Domoic-Acid/
 ├── requirements-dev.txt            # Tests, linting, figure scripts
 └── CITATION.cff
 ```
-
-`scripts/data/dataset_creation.py` caches satellite data in `data/intermediate/` (not committed).
 
 ## Using the Dashboard
 
@@ -179,40 +174,24 @@ DATect-Forecasting-Domoic-Acid/
 | High | 20 to < 40 (at or above the 20 µg/g regulatory action level) |
 | Extreme | 40 and above |
 
-A spike is an actual DA of 20 µg/g or more; the regression alert fires when the forecast reaches 12 µg/g.
+A spike is an actual DA of 20 µg/g or more.
 
-## Re-tuning and Re-evaluating
+**Reading it:**
 
-All tunable values live in `config/tuned_hyperparameters.json`. The served model has no per-site tuning: one random forest with shared settings at every beach, chosen over XGBoost in a declared comparison ([docs/FORECAST_EXPERIMENTS.md](docs/FORECAST_EXPERIMENTS.md) §3c). The JSON still holds the retired per-site configuration (weights, feature lists, hyperparameters), restored with `DATECT_USE_PER_SITE_MODELS=true` to reproduce earlier numbers and the paper's tables. `datect_spark/retune.py` (Spark; leak-free yearly folds 2015–2021; every run in MLflow) re-tunes that configuration's weights. It proposes weights and never adopts them:
-
-```bash
-sbatch -o ~/datect-spark-logs/%x-%j.out -e ~/datect-spark-logs/%x-%j.err datect_spark/retune.sbatch
-```
-
-Evaluations are listed in [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md); `results/tuning_provenance/` keeps the winners of the grid search behind the current JSON.
-
-To re-run every evaluation behind a reported number for a commit, use the golden baseline (`scripts/eval/golden_baseline.sh`, then `scripts/eval/compare_golden.py` to diff two runs).
-
-Env-var overlays (`DATECT_HPARAM_OVERRIDE_JSON`, `DATECT_SPIKE_CLASSIFIER_JSON`, etc.) apply on top of the JSON for experiments without editing it.
-
-## Running on Spark (Hyak)
-
-`datect_spark/` runs open-source Spark 4.0 (local mode on one Hyak node), Delta Lake 4.0 and MLflow 3 on Hyak; it is not Databricks. The environment is a venv layered on the Hyak conda env (`/gscratch/scrubbed/ac283/envs/datect_spark`, `module load coenv/jdk/17.0.8`). The MODIS and serving jobs run from a `git archive` on the node's local disk (the shared scratch filesystems refuse writes intermittently when full) and copy their result JSONs to `~/datect-spark-results`; the MLflow sqlite database is on `/gscratch/stf`. Submit from any Hyak checkout of the branch, with logs outside the full filesystems:
-
-```bash
-L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"
-sbatch $L datect_spark/modis_lake.sbatch                                  # MODIS NetCDFs -> bronze/silver/gold Delta
-sbatch $L --export=ALL,STEPS=reference datect_spark/modis_lake.sbatch     # time the reference cube scripts
-sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch  # precompute, parity
-sbatch datect_spark/retune.sbatch                                         # weight re-tune of the retired per-site configuration
-```
-
-Every job checks its output against the existing pipeline exactly. Measurements, parity checks and caveats are in [datect_spark/RESULTS.md](datect_spark/RESULTS.md).
+- The range is meant to hold 8 times in 10. It held 0.81 of the time on the holdout, but
+  only about 0.4–0.5 at Gold Beach and Newport, and at 11 of the 27 jumps.
+- The alert is **Quiet**, **Watch** (the classifier's score is at least 0.10, or the
+  forecast is at least 12 µg/g) or **Warning** (score at least 0.35). The score ranks weeks;
+  it is not a chance.
+- "What the model leaned on" shows association, not cause, and is empty for some weeks.
+- The Data explorer draws gap-filled weekly values: a smooth decline between peaks is the
+  fill, not a measurement.
+- Figures for one beach rest on few measurements.
 
 ## Data Sources
 
 - **Satellite** (NOAA CoastWatch ERDDAP): MODIS-Aqua chlorophyll-a, SST, PAR, fluorescence line height, K490 (8-day composites), plus chlorophyll and SST anomalies
-- **Climate indices**: PDO, ONI, BEUTI (2-month reporting delay enforced)
+- **Climate indices**: PDO and ONI (2-month reporting delay enforced); BEUTI upwelling (daily)
 - **Streamflow**: USGS Columbia River discharge (gauge 14246900)
 - **Toxin and Pseudo-nitzschia data**: Washington and Oregon state monitoring programs
 - **Ocean anomaly scores**: the `oad/` subproject's MODIS autoencoder (checkpoint `ae_3d_l32_c4_t4_s42_mae070`)
@@ -222,40 +201,29 @@ Every job checks its output against the existing pipeline exactly. Measurements,
 1. **Chronological training**: each forecast trains only on weeks that end by the anchor (`date + 6 days <= anchor_date`; anchor = target date − 7 days) and that have a last known value
 2. **Forward-only gap-filling**: training targets between real measurements decay from past observations only
 3. **Satellite buffer**: 7-day processing delay
-4. **Climate buffer**: 2-month reporting delay
+4. **Climate buffer**: 2-month reporting delay for PDO and ONI
 5. **OAD buffer**: OAD features end 5 days before each weekly row, so the centered 8-day MODIS composites never reach the forecast window
 6. **Observation-order lags**: past-only shifts over real measurements
 7. **Persistence features**: recomputed from real observations only, not gap-filled values
 8. **Fresh model per test point**: no shared state between forecasts
-9. **`_verify_no_data_leakage()`**: raises `AssertionError` if a training week ends after the anchor or the test date is not after it
+9. **Leak check**: a forecast whose training weeks end after the anchor is dropped, not served
 
 ## Documentation
 
-| Document | Contents |
+| Read this | To find |
 |----------|----------|
-| [CLAUDE.md](CLAUDE.md) | Project conventions, environment variables, mechanical gotchas |
-| [AGENTS.md](AGENTS.md) | Pointer for coding agents |
-| [docs/CORRECTED_NUMBERS.md](docs/CORRECTED_NUMBERS.md) | All reported numbers and their history |
-| [docs/FORECAST_EXPERIMENTS.md](docs/FORECAST_EXPERIMENTS.md) | Forecast audit and declared experiments, including what did not help |
-| [docs/ERROR_BAND.md](docs/ERROR_BAND.md) | The 80% conformal band: protocol and results |
-| [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md) | Tracing and reproducing the reported numbers; evaluation and tuning script index |
-| [docs/PIPELINE_DEEP_DIVE.md](docs/PIPELINE_DEEP_DIVE.md) | Forecast pipeline, temporal safeguards, API flow |
-| [docs/DATA_PIPELINE_DETAILED.md](docs/DATA_PIPELINE_DETAILED.md) | `scripts/data/dataset_creation.py` |
-| [docs/OAD_INTEGRATION_RESULTS.md](docs/OAD_INTEGRATION_RESULTS.md) | How OAD features enter DATect and what was learned |
-| [docs/HYAK_SETUP.md](docs/HYAK_SETUP.md) | Hyak (UW Klone) cluster workflow |
-| [docs/DATA_ENGINEERING.md](docs/DATA_ENGINEERING.md) | Overview of the data systems: lake, training runs, batch forecasts, reproducibility |
-| [datect_spark/RESULTS.md](datect_spark/RESULTS.md) | Spark, Delta Lake and MLflow on Hyak: re-tune, MODIS lake, forecast serving; parity, sizes, timings |
-| [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Store rebuild on Hyak; Render (free) deploy |
-| [docs/VISUALIZATIONS_GUIDE.md](docs/VISUALIZATIONS_GUIDE.md) | Reading the dashboard charts |
-| [oad/README.md](oad/README.md), [oad/RESULTS.md](oad/RESULTS.md), [oad/OAD_STORYLINE.md](oad/OAD_STORYLINE.md) | OAD subproject: workflow, results, narrative |
+| [docs/CORRECTED_NUMBERS.md](docs/CORRECTED_NUMBERS.md) | Every reported number, how it was measured and how it got there |
+| [docs/FORECAST_EXPERIMENTS.md](docs/FORECAST_EXPERIMENTS.md) | What was tried, and what did not help |
+| [docs/PIPELINE_DEEP_DIVE.md](docs/PIPELINE_DEEP_DIVE.md) | How the data, features and forecast work, and why nothing sees the future |
+| [docs/ERROR_BAND.md](docs/ERROR_BAND.md) | The 80% range: protocol and results |
+| [docs/QUICKSTART_FOR_REVIEWERS.md](docs/QUICKSTART_FOR_REVIEWERS.md) | How to trace and re-run a number; script index |
+| [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) | Deploying the app; working on the Hyak cluster |
+| [datect_spark/RESULTS.md](datect_spark/RESULTS.md) | The Spark and Delta Lake jobs, their checks and limits |
+| [oad/README.md](oad/README.md), [oad/RESULTS.md](oad/RESULTS.md) | The satellite anomaly subproject: workflow; results and known problems |
+| [CLAUDE.md](CLAUDE.md) | Conventions and gotchas for working in this repository |
 
-## Deployment
-
-The app runs as one container (API, built frontend and the precomputed store) on Render's free tier:
-
-1. Build the store on Hyak at the commit you deploy and attach it to a GitHub prerelease `store-<commit>` as `store.tar.gz`.
-2. `gh workflow run publish-image.yml -f store_tag=store-<commit>` builds the image (refusing a stale store), checks that it serves a precomputed forecast and pushes `ghcr.io/ansoncchen/datect`.
-3. The workflow's last step triggers the Render deploy (with the `RENDER_DEPLOY_HOOK` secret set); Render runs that image as the free web service defined in `render.yaml`, live at https://datect.onrender.com.
+These pages were shortened in December 2026. The long versions, and the retired per-site
+model, are at commit `aa761b33`.
 
 ## Troubleshooting
 
@@ -265,7 +233,7 @@ The app runs as one container (API, built frontend and the precomputed store) on
 | `python: command not found` | Use `python3` |
 | Port 8000 or 3000 in use | The launcher frees them on macOS/Linux; otherwise `lsof -ti:8000,3000 \| xargs kill` |
 | Node.js missing or older than 18 | Install a current version from [nodejs.org](https://nodejs.org/) or `brew upgrade node` |
-| Forecasts are slow | Use the Hyak-built store in `./store`; `/health` shows whether its rows match this code (stale rows are computed on demand) |
+| Forecasts are slow | Expected on a laptop: each one trains its models. `/health` shows whether a store in `./store` matches this code |
 
 ## License
 

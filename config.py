@@ -32,18 +32,6 @@ ORIGINAL_PN_FILES = {
     "quinault-pn": "./data/raw/pn-input/quinault-pn.csv"
 }
 
-# Environmental Data URLs
-
-# Climate indices from NOAA ERDDAP
-PDO_URL = "https://oceanview.pfeg.noaa.gov/erddap/tabledap/cciea_OC_PDO.nc?time%2CPDO&time%3E=2002-05-01&time%3C=2025-01-01T00%3A00%3A00Z"
-ONI_URL = "https://oceanview.pfeg.noaa.gov/erddap/tabledap/cciea_OC_ONI.nc?time%2CONI&time%3E=2002-05-01&time%3C=2024-12-01T00%3A00%3A00Z"
-
-# BEUTI (Biologically Effective Upwelling Transport Index)
-BEUTI_URL = "https://oceanview.pfeg.noaa.gov/erddap/griddap/erdBEUTIdaily.nc?BEUTI%5B(2002-05-01):1:(2024-11-28T00:00:00Z)%5D%5B(42):1:(47.0)%5D"
-
-# Columbia River streamflow data
-STREAMFLOW_URL = "https://waterservices.usgs.gov/nwis/dv?format=json&siteStatus=all&site=14246900&agencyCd=USGS&statCd=00003&parameterCd=00060&startDT=2002-06-01&endDT=2025-02-22"
-
 # Monitoring Sites
 
 # Pacific Coast monitoring site coordinates [lat, lon]
@@ -60,152 +48,24 @@ SITES = {
     "Gold Beach": [42.377222, -124.414167]
 }
 
-# State of each site (the Columbia River mouth, ~46.25 N, is the border): Clatsop
-# Beach and Cannon Beach are in Oregon.
-SITE_STATES = {site: ("WA" if lat > 46.25 else "OR") for site, (lat, _lon) in SITES.items()}
-
 # Date Ranges
 START_DATE = "2003-01-01"
 END_DATE = "2023-12-31"
 
 FINAL_OUTPUT_PATH = "./data/processed/final_output.parquet"
 
-SATELLITE_CACHE_PATH = "./data/intermediate/satellite_data_intermediate.parquet"
-
-# Satellite Data Configuration
-
-# MODIS oceanographic data URLs with date placeholders
-
-SATELLITE_DATA = {
-    # Chlorophyll-a (8-day composite)
-    "modis-chla": {
-        "Kalaloch": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.4875):1:(47.6875)%5D%5B(-124.575):1:(-124.375)%5D",
-        "Quinault": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.1875):1:(47.3875)%5D%5B(-124.4375):1:(-124.2375)%5D",
-        "Copalis": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.0):1:(47.2)%5D%5B(-124.375):1:(-124.175)%5D",
-        "Twin Harbors": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.6875):1:(46.8875)%5D%5B(-124.3):1:(-124.1)%5D",
-        "Long Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.4625):1:(46.6625)%5D%5B(-124.2625):1:(-124.0625)%5D",
-        "Clatsop Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.925):1:(46.125)%5D%5B(-124.1125):1:(-123.9125)%5D",
-        "Cannon Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.7875):1:(45.9875)%5D%5B(-124.1625):1:(-123.9625)%5D",
-        "Newport": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(44.4):1:(44.8)%5D%5B(-124.45):1:(-124.05)%5D",
-        "Coos Bay": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(43.175):1:(43.575)%5D%5B(-124.6375):1:(-124.2375)%5D",
-        "Gold Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWchla8day_LonPM180.nc?chlorophyll%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(42.175):1:(42.575)%5D%5B(-124.8125):1:(-124.4125)%5D"
-    },
-    
-    # Sea Surface Temperature (8-day composite)
-    "modis-sst": {
-        "Kalaloch": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.4875):1:(47.6875)%5D%5B(-124.575):1:(-124.375)%5D",
-        "Quinault": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.1875):1:(47.3875)%5D%5B(-124.4375):1:(-124.2375)%5D",
-        "Copalis": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.0):1:(47.2)%5D%5B(-124.375):1:(-124.175)%5D",
-        "Twin Harbors": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.6875):1:(46.8875)%5D%5B(-124.3):1:(-124.1)%5D",
-        "Long Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.4625):1:(46.6625)%5D%5B(-124.2625):1:(-124.0625)%5D",
-        "Clatsop Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.925):1:(46.125)%5D%5B(-124.1125):1:(-123.9125)%5D",
-        "Cannon Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.7875):1:(45.9875)%5D%5B(-124.1625):1:(-123.9625)%5D",
-        "Newport": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(44.4):1:(44.8)%5D%5B(-124.45):1:(-124.05)%5D",
-        "Coos Bay": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(43.175):1:(43.575)%5D%5B(-124.6375):1:(-124.2375)%5D",
-        "Gold Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWsstd8day_LonPM180.nc?sst%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(42.175):1:(42.575)%5D%5B(-124.8125):1:(-124.4125)%5D"
-    },
-    
-    # Photosynthetically Available Radiation (8-day composite)
-    "modis-par": {
-        "Kalaloch": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.4875):1:(47.6875)%5D%5B(-124.575):1:(-124.375)%5D",
-        "Quinault": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.1875):1:(47.3875)%5D%5B(-124.4375):1:(-124.2375)%5D",
-        "Copalis": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.0):1:(47.2)%5D%5B(-124.375):1:(-124.175)%5D",
-        "Twin Harbors": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.6875):1:(46.8875)%5D%5B(-124.3):1:(-124.1)%5D",
-        "Long Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.4625):1:(46.6625)%5D%5B(-124.2625):1:(-124.0625)%5D",
-        "Clatsop Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.925):1:(46.125)%5D%5B(-124.1125):1:(-123.9125)%5D",
-        "Cannon Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.7875):1:(45.9875)%5D%5B(-124.1625):1:(-123.9625)%5D",
-        "Newport": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(44.4):1:(44.8)%5D%5B(-124.45):1:(-124.05)%5D",
-        "Coos Bay": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(43.175):1:(43.575)%5D%5B(-124.6375):1:(-124.2375)%5D",
-        "Gold Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWpar08day_LonPM180.nc?par%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(42.175):1:(42.575)%5D%5B(-124.8125):1:(-124.4125)%5D"
-    },
-    
-    # Fluorescence Line Height (8-day composite)
-    "modis-flur": {
-        "Kalaloch": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.4875):1:(47.6875)%5D%5B(-124.575):1:(-124.375)%5D",
-        "Quinault": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.1875):1:(47.3875)%5D%5B(-124.4375):1:(-124.2375)%5D",
-        "Copalis": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.0):1:(47.2)%5D%5B(-124.375):1:(-124.175)%5D",
-        "Twin Harbors": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.6875):1:(46.8875)%5D%5B(-124.3):1:(-124.1)%5D",
-        "Long Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.4625):1:(46.6625)%5D%5B(-124.2625):1:(-124.0625)%5D",
-        "Clatsop Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.925):1:(46.125)%5D%5B(-124.1125):1:(-123.9125)%5D",
-        "Cannon Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.7875):1:(45.9875)%5D%5B(-124.1625):1:(-123.9625)%5D",
-        "Newport": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(44.4):1:(44.8)%5D%5B(-124.45):1:(-124.05)%5D",
-        "Coos Bay": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(43.175):1:(43.575)%5D%5B(-124.6375):1:(-124.2375)%5D",
-        "Gold Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWcflh8day_LonPM180.nc?fluorescence%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(42.175):1:(42.575)%5D%5B(-124.8125):1:(-124.4125)%5D"
-    },
-    
-    # Diffuse Attenuation Coefficient K490 (8-day composite)
-    "modis-k490": {
-        "Kalaloch": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.4875):1:(47.6875)%5D%5B(-124.575):1:(-124.375)%5D",
-        "Quinault": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.1875):1:(47.3875)%5D%5B(-124.4375):1:(-124.2375)%5D",
-        "Copalis": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.0):1:(47.2)%5D%5B(-124.375):1:(-124.175)%5D",
-        "Twin Harbors": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.6875):1:(46.8875)%5D%5B(-124.3):1:(-124.1)%5D",
-        "Long Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.4625):1:(46.6625)%5D%5B(-124.2625):1:(-124.0625)%5D",
-        "Clatsop Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.925):1:(46.125)%5D%5B(-124.1125):1:(-123.9125)%5D",
-        "Cannon Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.7875):1:(45.9875)%5D%5B(-124.1625):1:(-123.9625)%5D",
-        "Newport": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(44.4):1:(44.8)%5D%5B(-124.45):1:(-124.05)%5D",
-        "Coos Bay": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(43.175):1:(43.575)%5D%5B(-124.6375):1:(-124.2375)%5D",
-        "Gold Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/erdMWk4908day_LonPM180.nc?k490%5B({start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(42.175):1:(42.575)%5D%5B(-124.8125):1:(-124.4125)%5D"
-    },
-    
-    # Chlorophyll-a Anomaly (monthly, 0-360° longitude)
-    "chla-anom": {
-        "Kalaloch": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.4875):1:(47.6875)%5D%5B(235.425):1:(235.625)%5D",
-        "Quinault": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.1875):1:(47.3875)%5D%5B(235.5625):1:(235.7625)%5D",
-        "Copalis": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.0):1:(47.2)%5D%5B(235.625):1:(235.825)%5D",
-        "Twin Harbors": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.6875):1:(46.8875)%5D%5B(235.7):1:(235.9)%5D",
-        "Long Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.4625):1:(46.6625)%5D%5B(235.7375):1:(235.9375)%5D",
-        "Clatsop Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.925):1:(46.125)%5D%5B(235.8875):1:(236.0875)%5D",
-        "Cannon Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.7875):1:(45.9875)%5D%5B(235.8375):1:(236.0375)%5D",
-        "Newport": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(44.4):1:(44.8)%5D%5B(235.55):1:(235.95)%5D",
-        "Coos Bay": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(43.175):1:(43.575)%5D%5B(235.3625):1:(235.7625)%5D",
-        "Gold Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2ChlaAnom.nc?chla_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(42.175):1:(42.575)%5D%5B(235.1875):1:(235.5875)%5D"
-    },
-    
-    # Sea Surface Temperature Anomaly (monthly)
-    "sst-anom": {
-        "Kalaloch": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.4875):1:(47.6875)%5D%5B(235.425):1:(235.625)%5D",
-        "Quinault": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.1875):1:(47.3875)%5D%5B(235.5625):1:(235.7625)%5D",
-        "Copalis": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(47.0):1:(47.2)%5D%5B(235.625):1:(235.825)%5D",
-        "Twin Harbors": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.6875):1:(46.8875)%5D%5B(235.7):1:(235.9)%5D",
-        "Long Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(46.4625):1:(46.6625)%5D%5B(235.7375):1:(235.9375)%5D",
-        "Clatsop Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.925):1:(46.125)%5D%5B(235.8875):1:(236.0875)%5D",
-        "Cannon Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(45.7875):1:(45.9875)%5D%5B(235.8375):1:(236.0375)%5D",
-        "Newport": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(44.4):1:(44.8)%5D%5B(235.55):1:(235.95)%5D",
-        "Coos Bay": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(43.175):1:(43.575)%5D%5B(235.3625):1:(235.7625)%5D",
-        "Gold Beach": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/osu2SstAnom.nc?sst_anomaly%5B({anom_start_date}):1:({end_date})%5D%5B(0.0):1:(0.0)%5D%5B(42.175):1:(42.575)%5D%5B(235.1875):1:(235.5875)%5D"
-    },
-    
-    # Date ranges for satellite data
-    "satellite_start_date": "2002-07-16T12:00:00Z",
-    "satellite_anom_start_date": "2003-01-16T12:00:00Z",
-    "satellite_end_date": "2025-01-16T12:00:00Z"
-}
-
 # Forecast Configuration
 
-# Operation mode: "retrospective" (historical validation) or "realtime" (dashboard)
-FORECAST_MODE = "retrospective"
-
-# Task type: "regression" (continuous DA levels), the only task; risk categories
-# come from the predicted level (left-closed DA_CATEGORY_BINS)
-FORECAST_TASK = "regression"
-
-# ML algorithm: "ensemble", "naive", or "linear"
-FORECAST_MODEL = "ensemble"
-
 # Forecast Horizon Configuration
-# How many weeks ahead to forecast from the data cutoff point
-FORECAST_HORIZON_WEEKS = 1
-FORECAST_HORIZON_DAYS = FORECAST_HORIZON_WEEKS * 7  # Derived days value for internal calculations
+# Days from the anchor (the last day whose data a forecast may use) to the forecast date
+FORECAST_HORIZON_DAYS = 7
 
 # Tuned values are loaded from config/tuned_hyperparameters.json (single source of truth).
 from forecasting.tuned_config import get_global as _get_tuned_global
 _tuned = _get_tuned_global()
 
-# XGBoost regression base parameters (per-site overrides live in SITE_SPECIFIC_CONFIGS)
+# XGBoost regression parameters (the competitor in the model comparison)
 XGB_REGRESSION_PARAMS = dict(_tuned["xgb_base_params"])
-
-# Temporal Validation - prevents data leakage (handled by forecast horizon)
 
 # Model Performance
 MIN_TRAINING_SAMPLES = 10
@@ -219,10 +79,8 @@ MODEL_SEED = 42
 
 # Lag Feature Configuration
 
-# Time series lags for raw observation-order lag features (env override: comma-separated or "none")
-# Set DATECT_LAG_FEATURES=none to disable all lag features for ablation studies.
-_lag_env = os.environ.get("DATECT_LAG_FEATURES", "")
-LAG_FEATURES = [] if _lag_env.lower() == "none" else [int(x) for x in _lag_env.split(",") if x.strip()] if _lag_env else [1, 2, 3, 4]
+# Observation-order DA lags (the Nth most recent real measurement)
+LAG_FEATURES = [1, 2, 3, 4]
 
 # DA Category Configuration
 
@@ -231,11 +89,10 @@ LAG_FEATURES = [] if _lag_env.lower() == "none" else [int(x) for x in _lag_env.s
 DA_CATEGORY_BINS = [-float("inf"), 5, 20, 40, float("inf")]
 DA_CATEGORY_LABELS = [0, 1, 2, 3]
 
-# Spike Detection Configuration (tuned values; DATECT_SPIKE_CLASSIFIER_JSON overlays apply)
+# Spike Detection Configuration
 
 SPIKE_THRESHOLD = float(_tuned["spike_threshold_actual"])  # DA >= 20 μg/g is a spike event
 SPIKE_ALERT_PROB_THRESHOLD = float(_tuned["spike_alert_prob_threshold"])  # classifier operating point
-SPIKE_CLASSIFIER_ENABLED = True
 SPIKE_REGRESSION_ALERT_THRESHOLD = float(_tuned["spike_regression_alert_threshold"])
 # Dashboard alert levels: Quiet / Watch (the hybrid alert) / Warning (classifier >= this).
 # Chosen on validation by the onset experiments; see the tuned JSON's provenance.
@@ -245,32 +102,10 @@ SPIKE_CLASSIFIER_PARAMS = dict(_tuned["spike_classifier_params"])
 # Provide eval_metric default (not in JSON since it's a structural param, not a tunable)
 SPIKE_CLASSIFIER_PARAMS.setdefault("eval_metric", "logloss")
 
-# DATECT_SPIKE_CLASSIFIER_JSON env-var still overlays on top for ad-hoc experiments.
-_spike_path = os.environ.get("DATECT_SPIKE_CLASSIFIER_JSON", "")
-if _spike_path and os.path.exists(_spike_path):
-    import json as _json
-    with open(_spike_path) as _f:
-        _spike_over = _json.load(_f)
-    _alert_over = _spike_over.pop("_spike_alert_prob_threshold", None)
-    SPIKE_CLASSIFIER_PARAMS = {**SPIKE_CLASSIFIER_PARAMS, **_spike_over}
-    if _alert_over is not None:
-        SPIKE_ALERT_PROB_THRESHOLD = float(_alert_over)
-
-
 # Scientific Methodology Configuration
 
 # Ridge (linear competitor) regularization
 LINEAR_REGRESSION_ALPHA = float(_tuned["linear_regression_alpha"])
-
-# The linear (Ridge) model uses the full feature set (no whitelist)
-
-# Persistence baseline configuration
-PERSISTENCE_MAX_DAYS = None  # Set to an int (e.g., 28) to cap lookback
-
-# Data Quality Configuration
-
-# Feature engineering toggles
-USE_ROLLING_FEATURES = True  # Enable rolling statistics features for raw pipeline
 
 # Biological Decay Interpolation Parameters
 # Used for filling gaps in DA/PN measurements with exponential decay
@@ -292,55 +127,26 @@ PN_DECAY_RATE = 0.3   # Per week decay rate (half-life ~2.3 weeks)
 # Parameters for the raw-data ensemble forecasting pipeline.
 # =============================================================================
 
-# Random Forest Regression parameters — loaded from tuned_hyperparameters.json.
-# Per-site rf_params overrides live in per_site_models.py / SITE_SPECIFIC_CONFIGS.
+# Random forest: the served model at every beach (docs/FORECAST_EXPERIMENTS.md §3c)
 RF_REGRESSION_PARAMS = dict(_tuned["rf_base_params"])
-# DATECT_RF_PARAMS_JSON env-var still overlays for stability study perturbations.
-_rf_params_json = os.environ.get("DATECT_RF_PARAMS_JSON", "")
-if _rf_params_json:
-    import json as _json
-    RF_REGRESSION_PARAMS = {**RF_REGRESSION_PARAMS, **_json.loads(_rf_params_json)}
 
-# Target and model toggles (overridable via env vars for ablation studies)
-# One configuration at every beach: the random forest alone, shared features and
-# hyperparameters (docs/FORECAST_EXPERIMENTS.md §3c). "true" restores the retired per-beach
-# configuration from the tuned JSON (weights, feature lists, hyperparameters) to reproduce
-# earlier numbers.
-USE_PER_SITE_MODELS = os.environ.get("DATECT_USE_PER_SITE_MODELS", "false").lower() == "true"
+# Training-row switches (env vars, for comparisons and to reproduce earlier numbers)
 USE_INTERPOLATED_TRAINING = os.environ.get("DATECT_USE_INTERPOLATED_TRAINING", "true").lower() == "true"
 # A training row must have a last known DA value, as every forecast row does. The weeks up
 # to a beach's first measurement have none: their history features are empty, the imputer
 # fills them with the median, and the first measured week (60-140 ug/g at eight beaches)
 # then passes for a quiet one. "false" restores those rows to reproduce earlier numbers.
 TRAIN_REQUIRE_HISTORY = os.environ.get("DATECT_TRAIN_REQUIRE_HISTORY", "true").lower() == "true"
-USE_GPU = False                  # CPU inference (set True for CUDA-enabled systems)
 
 # Monotonic constraints on persistence features (XGBoost only)
 # Prevents learning physically implausible relationships (e.g. higher recent DA → lower forecast)
 # Especially valuable at small-N Oregon sites where overfitting is likely.
 # +1 = strictly non-decreasing, -1 = strictly non-increasing, 0 = unconstrained
-USE_MONOTONIC_CONSTRAINTS = os.environ.get("DATECT_USE_MONOTONIC_CONSTRAINTS", "true").lower() == "true"
 MONOTONIC_FEATURE_CONSTRAINTS: dict = {
     "last_observed_da_raw": 1,       # More recent DA → higher or equal forecast
     "raw_obs_roll_max_4": 1,         # Higher 4-week max → higher or equal forecast
     "raw_obs_roll_mean_4": 1,        # Higher 4-week mean → higher or equal forecast
 }
-
-# Prediction clipping — default applies when a site has no prediction_clip_q.
-# Per-site overrides live in SITE_SPECIFIC_CONFIGS via per_site_models.py.
-# Null everywhere in the tuned JSON: forecasts are not clipped (only floored at 0).
-_clip_default = _tuned["prediction_clip_q_default"]
-PREDICTION_CLIP_Q = None if _clip_default is None else float(_clip_default)
-# DATECT_CLIP_Q_OVERRIDE (ablations): "none" disables clipping; a number replaces the global and
-# every per-site clip quantile (per_site_models.py reads CLIP_Q_OVERRIDE). None = no override.
-_clip_override = os.environ.get("DATECT_CLIP_Q_OVERRIDE", "")
-CLIP_Q_OVERRIDE = None if not _clip_override else (
-    "none" if _clip_override == "none" else float(_clip_override)
-)
-if CLIP_Q_OVERRIDE == "none":
-    PREDICTION_CLIP_Q = None
-elif CLIP_Q_OVERRIDE is not None:
-    PREDICTION_CLIP_Q = CLIP_Q_OVERRIDE
 
 # Parallelization
 ENABLE_PARALLEL = True
@@ -372,6 +178,3 @@ TEMPORAL_HOLDOUT_CUTOFF = os.environ.get(
     "DATECT_TEMPORAL_HOLDOUT_CUTOFF",
     _get_eval_windows()["holdout_start"],
 )
-
-# Parallelization backend (used by joblib in retrospective evaluation)
-PARALLEL_BACKEND = os.environ.get("DATECT_PARALLEL_BACKEND", "loky")

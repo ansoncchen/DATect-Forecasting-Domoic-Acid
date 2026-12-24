@@ -8,7 +8,7 @@
 # Usage (from any Hyak checkout of this repo):
 #   bash scripts/eval/golden_baseline.sh <git-ref> [label] [sbatch-file]
 # sbatch-file defaults to scripts/eval/golden_baseline.sbatch; any job that writes
-# relative outputs can run in a disposable worktree this way (e.g. the ablation).
+# relative outputs can run in a disposable worktree this way.
 # Then compare two runs:
 #   python scripts/eval/compare_golden.py <golden_root>/<label_a> <golden_root>/<label_b>
 set -euo pipefail

@@ -16,26 +16,13 @@ from xgboost import XGBRegressor
 import config
 
 
-def _resolve_xgb_device_params() -> dict:
-    """
-    Enforce CPU/GPU selection based on config.USE_GPU.
-    """
-    use_gpu = config.USE_GPU
-    if use_gpu is True:
-        return {"tree_method": "gpu_hist", "device": "cuda"}
-    if use_gpu is False:
-        return {"tree_method": "hist", "device": "cpu"}
-    return {"tree_method": "hist"}
-
-
 def build_xgb_regressor(param_overrides: Optional[dict] = None) -> XGBRegressor:
     """
     Build an XGBoost regressor with config defaults.
     """
     base_params = dict(config.XGB_REGRESSION_PARAMS)
     params = {**base_params, **(param_overrides or {})}
-    params.pop("tree_method", None)
-    params.update(_resolve_xgb_device_params())
+    params.update(tree_method="hist", device="cpu")
     return XGBRegressor(**params, random_state=config.MODEL_SEED, verbosity=0)
 
 

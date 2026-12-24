@@ -55,10 +55,10 @@ for _dep in _HEAVY_DEPS:
 from forecasting.raw_data_forecaster import (  # noqa: E402
     aggregate_raw_to_weekly,
     build_raw_feature_frame,
+    create_raw_lag_features,
     get_site_training_frame,
     recompute_test_row_persistence_features,
 )
-from forecasting.raw_data_processor import RawDataProcessor  # noqa: E402
 from forecasting.raw_forecast_engine import _verify_no_data_leakage  # noqa: E402
 
 
@@ -274,8 +274,7 @@ class TestCreateRawLagFeatures:
         the current measurement would predict itself (perfect information leakage).
         """
         df = _make_multi_site_df(n_rows_per_site=10)
-        processor = RawDataProcessor()
-        result = processor.create_raw_lag_features(
+        result = create_raw_lag_features(
             df, group_col="site", value_col="da_raw", lags=[1, 2, 3, 4]
         )
 
@@ -298,8 +297,7 @@ class TestCreateRawLagFeatures:
     def test_first_row_has_no_lag(self):
         """The very first observation for a site cannot have a lag-1 (no history exists)."""
         df = _make_site_df(n_rows=8)
-        processor = RawDataProcessor()
-        result = processor.create_raw_lag_features(
+        result = create_raw_lag_features(
             df, group_col="site", value_col="da_raw", lags=[1]
         )
         first_row = result.sort_values("date").iloc[0]
@@ -317,9 +315,8 @@ class TestCreateRawLagFeatures:
             "date": dates,
             "da_raw": da_values,
         })
-        processor = RawDataProcessor()
         result = (
-            processor.create_raw_lag_features(
+            create_raw_lag_features(
                 df, group_col="site", value_col="da_raw", lags=[1, 2]
             )
             .sort_values("date")
@@ -428,7 +425,7 @@ def test_test_row_persistence_uses_only_samples_up_to_anchor():
     100 ug/g sample from 10-28. Persistence must come from 10-20 (9.6 ug/g)."""
     from forecasting.raw_forecast_engine import RawForecastEngine
 
-    engine = RawForecastEngine(validate_on_init=False)
+    engine = RawForecastEngine()
     anchor = pd.Timestamp("2020-10-27")
     obs = engine._observations_up_to("Clatsop Beach", anchor)
     assert obs["date"].max() <= anchor

@@ -96,7 +96,7 @@ def run_chronological(window_start: str, window_end: str, task: str, model_type:
     print(f"\n=== chronological_eval: {window_start} to {window_end} "
           f"({task}, {model_type}) ===", flush=True)
 
-    engine = RawForecastEngine(validate_on_init=False)
+    engine = RawForecastEngine()
     # Patch the engine's anchor sampling: instead of random-fraction sampling,
     # use every real DA measurement in window. We do this by overriding
     # ``TEST_SAMPLE_FRACTION=1.0`` and then filtering by date after the run.

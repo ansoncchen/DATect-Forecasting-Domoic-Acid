@@ -11,7 +11,7 @@ from forecasting.raw_forecast_engine import RawForecastEngine
 
 
 def test_test_row_is_encoded_with_the_pooled_transformer():
-    engine = RawForecastEngine(validate_on_init=False)
+    engine = RawForecastEngine()
     frame = engine._load_feature_frame()
     anchor = pd.Timestamp("2020-06-01")
 

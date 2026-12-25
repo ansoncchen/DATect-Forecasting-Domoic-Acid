@@ -82,8 +82,8 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
   Quiet/Watch/Warning level (`forecasting.metrics.alert_parts`; Watch is the hybrid alert,
   Warning is the classifier at >= 0.35, chosen on validation). The engine computes no
   prediction interval.
-- **A failed leak check drops the point:** `_verify_no_data_leakage` raises inside a
-  `try/except` in `_point_forecast`, so that point returns None instead of stopping the run.
+- **A failed leak check stops the run:** `_point_forecast` calls `_verify_no_data_leakage`
+  outside its `try/except`. Keep it there, or a leak would silently drop the point.
 - **Track record and reliability** (`backend/track_record.py`): window summaries are computed
   server-side from `results/chronological` joined with `results/conformal_band`; R²/MAE come
   verbatim from the runs' JSON. The dashboard computes no metric in the browser.

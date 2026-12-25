@@ -574,6 +574,9 @@ class RawForecastEngine:
 
         drop_cols = NON_FEATURE_COLUMNS + list(config.ZERO_IMPORTANCE_FEATURES)
 
+        # Outside the try: a leak must stop the run, not drop the point
+        _verify_no_data_leakage(train_data, test_date, anchor_date)
+
         try:
             transformer, X_train = create_transformer(train_data, drop_cols)
             y_train = train_data["da_raw"].astype(float).copy()
@@ -583,8 +586,6 @@ class RawForecastEngine:
             X_test = test_row.drop(columns=drop_cols, errors="ignore")
             X_test = X_test.reindex(columns=X_train.columns, fill_value=0)
             X_test_processed = transformer.transform(X_test)
-
-            _verify_no_data_leakage(train_data, test_date, anchor_date)
         except Exception:
             return None
 
@@ -631,14 +632,14 @@ class RawForecastEngine:
         except Exception:
             linear_prediction = None
 
-        # Feature importance of the served forecast (the random forest's own). The
-        # transformer drops features with no training value at all; names then no longer
-        # line up with the importances, and the forecast reports none.
+        # Feature importance of the served forecast (the random forest's own), named by the
+        # columns it was fitted on: the transformer drops features with no training value
+        # at all (before 2012, the 30-day OAD columns).
         feature_importance = {}
         if rf_model is not None:
-            names = X_train.columns.tolist()
+            names = X_train_processed.columns.tolist()
             total = np.asarray(rf_model.feature_importances_, dtype=float)
-            if len(total) == len(names) and total.any():
+            if total.any():
                 feature_importance = dict(zip(names, total / total.sum()))
 
         # Spike binary classifier (pooled cross-site training)

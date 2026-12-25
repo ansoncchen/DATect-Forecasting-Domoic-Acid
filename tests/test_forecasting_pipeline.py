@@ -83,6 +83,34 @@ class TestForecastingPipeline:
         importance = result["feature_importance"]
         assert importance and sum(importance.values()) == pytest.approx(1.0)
 
+    def test_importance_reported_when_features_have_no_history(self):
+        """The 30-day OAD columns start in 2012; earlier forecasts still name what they used."""
+        def importance(date):
+            return self.engine.generate_single_forecast(
+                data_path=str(self.parquet_path), forecast_date=date, site="Newport",
+                task="regression", model_type="ensemble",
+            )["feature_importance"]
+
+        early, late = importance("2010-06-07"), importance("2018-06-11")
+        assert sum(early.values()) == pytest.approx(1.0)
+        missing = set(late) - set(early)
+        assert missing and all("30day" in name for name in missing)
+        assert set(early) < set(late)
+
+    def test_leak_stops_the_run(self, monkeypatch):
+        """A failed leak check must raise, not quietly drop the forecast."""
+        import forecasting.raw_forecast_engine as engine_module
+
+        def leak(*args):
+            raise AssertionError("TEMPORAL LEAK")
+
+        monkeypatch.setattr(engine_module, "_verify_no_data_leakage", leak)
+        with pytest.raises(AssertionError, match="TEMPORAL LEAK"):
+            self.engine.generate_single_forecast(
+                data_path=str(self.parquet_path), forecast_date="2018-06-11", site="Newport",
+                task="regression", model_type="ensemble",
+            )
+
     def test_single_forecast_carries_no_interval(self):
         """The engine computes no interval: the dashboard shows the conformal band."""
         result = self.engine.generate_single_forecast(

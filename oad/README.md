@@ -14,7 +14,9 @@ problems. How the scores feed DATect, and why they do not help it, is in
 [`../docs/PIPELINE_DEEP_DIVE.md`](../docs/PIPELINE_DEEP_DIVE.md), part 3.
 
 Downstream code sees one number per region and day. `src/infer3d.py` returns only the
-reconstruction error; the 32-number latent state is not saved.
+reconstruction error; the 32-number latent state is not saved. A declared test
+of it as a forecast input was void, and it beat no control
+([`../docs/FORECAST_EXPERIMENTS.md`](../docs/FORECAST_EXPERIMENTS.md)).
 
 ## Defaults
 

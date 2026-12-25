@@ -150,7 +150,7 @@ DATect-Forecasting-Domoic-Acid/
 │                                   #  spark_lake, serving, store, ablation, ...)
 ├── datect_spark/                   # Spark + Delta Lake + MLflow on Hyak (MODIS lake, serving)
 ├── oad/                            # Ocean Anomaly Detection subproject (MODIS autoencoder)
-├── papers/                         # datect/, oad_mdpi/, oad_cvpr/
+├── papers/                         # out-of-date drafts (see papers/README.md)
 ├── docs/                           # Documentation (below)
 ├── tests/                          # Pytest suite
 ├── Dockerfile.production

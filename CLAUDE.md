@@ -202,7 +202,7 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 | `backend/precomputed.py` | The precomputed store: loads its Delta table with deltalake (no JVM) for the API |
 | `backend/band.py`, `backend/track_record.py` | Serve-time error band; track record and per-site reliability summaries |
 | `oad/` | Ocean Anomaly Detection subproject (MODIS autoencoder; see `oad/README.md`) |
-| `papers/` | `datect/`, `oad_mdpi/`, `oad_cvpr/` |
+| `papers/` | Out-of-date, unpublished drafts (`papers/README.md`): never quote them |
 
 **Models:** one random forest with shared settings at every beach (served as `ensemble`; chosen over XGBoost in `docs/FORECAST_EXPERIMENTS.md` §3c); naive persistence
 is an external baseline; Ridge (`linear`) is a competitor. Training uses real plus

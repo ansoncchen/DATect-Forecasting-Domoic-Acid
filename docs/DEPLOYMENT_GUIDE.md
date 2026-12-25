@@ -4,7 +4,7 @@ How to deploy the app (first half) and how to use the Hyak cluster (second half)
 
 DATect deploys as one container: the FastAPI backend serves the API and the built React app from the same origin, with the precomputed store baked into the image. It runs on Render's free tier (no billing account).
 
-**Live:** https://datect.onrender.com since 2026-11-12, last deployed 2026-12-24 with the store built at `cdbfe356` (all 10,950 forecasts identical to the previous store, `edf64987`).
+**Live:** https://datect.onrender.com since 2026-11-12, last deployed 2026-12-25 with the store built at `361d97f1` (every forecast value identical to the previous stores, `cdbfe356` and `edf64987`).
 
 ```
 Hyak (Spark)                     GitHub                                     Render (free)
@@ -22,7 +22,7 @@ The store is a directory holding one Delta table that the API reads with `deltal
 
 Every row carries a **config hash**: a hash of `forecasting/*.py`, `config.py`, `backend/visualizations.py`, `backend/records.py` (how rows are written), the tuned JSON, `final_output.parquet`, the raw DA CSVs, the `DATECT_*` variables the engine reads (all but `DATECT_TEMPORAL_HOLDOUT_CUTOFF`), the model-library versions, the CPU architecture and the Python version. The API serves only rows whose hash equals its own; anything else is computed on demand, and `/health` reports stale rows. **Rebuild the store whenever code, config or data change** — at the commit you deploy. The image pins the model libraries to the versions the store is built with (`constraints.txt`, matching the Hyak Spark env), and uses the same Python (3.10), so a store built on Hyak at the deployed commit matches the image's hash (CI prints both hashes; the image build refuses a stale or incomplete store).
 
-From any Hyak checkout at the commit to deploy (1 h 17 min at `edf64987`, 1 h 42 min at `cdbfe356`; it saves the table to `~/datect-store/<commit>/`):
+From any Hyak checkout at the commit to deploy (1 h 17 min at `edf64987`, 1 h 33 min at `361d97f1`; it saves the table to `~/datect-store/<commit>/`):
 
 ```bash
 L="-o $HOME/datect-spark-logs/%x-%j.out -e $HOME/datect-spark-logs/%x-%j.err"

@@ -79,55 +79,55 @@ numbers were not computed before this commit.
 
 ## Results
 
-### Current (`edf64987`, 2026-11-16)
+### Current (`6dba3e83`, 2026-12-25)
 
-`edf64987` stopped training on weeks with no last known value
-([`CORRECTED_NUMBERS.md`](CORRECTED_NUMBERS.md), "Training rows need a last known
-value"), which changes the forecasts and so their errors. The band was
-re-calibrated with the protocol above, unchanged. Hyak job 43283813 ran the
-all-years retrospective at `edf64987`: 3,510 forecasts, whose 635 validation and
-409 holdout rows equal the committed headline predictions exactly.
+`6dba3e83` left the model only past toxin results and the calendar
+([`CORRECTED_NUMBERS.md`](CORRECTED_NUMBERS.md), "Past toxin results and the calendar only"),
+which changes the forecasts and so their errors. The band was re-calibrated with the protocol
+above, unchanged. Hyak job 44715784 ran the all-years retrospective: 3,510 forecasts, whose 635
+validation and 409 holdout rows equal the committed headline predictions exactly.
 
 | Error window | Mondrian | 80% coverage | Interval score (log1p) |
 |---|---|---:|---:|
-| 250 | no | 0.813 | 3.551 |
-| **250** | **yes** | **0.819** | **3.516** |
-| 500 | no | 0.828 | 3.535 |
-| 500 | yes | 0.809 | 3.569 |
-| all | no | 0.746 | 3.782 |
-| all | yes | 0.748 | 3.618 |
+| 250 | no | 0.814 | 3.634 |
+| **250** | **yes** | **0.798** | **3.511** |
+| 500 | no | 0.828 | 3.615 |
+| 500 | yes | 0.808 | 3.534 |
+| all | no | 0.740 | 3.830 |
+| all | yes | 0.756 | 3.608 |
 
-Four variants are within 0.03 of 0.80; the rule again picks the lowest interval
-score, the most recent 250 errors with Mondrian calibration. The alert threshold
-is P(DA >= 20) >= 0.088 (14.6% of validation quiet weeks; hybrid alert 14.8%).
+Four variants are within 0.03 of 0.80; the rule again picks the lowest interval score, the most
+recent 250 errors with Mondrian calibration. The alert threshold is P(DA >= 20) >= 0.072 (22.2%
+of validation quiet weeks; hybrid alert 22.6%).
 
 | Nominal | Validation (N = 635) | Holdout (N = 409) |
 |---:|---:|---:|
-| 50% | 0.529 | 0.513 |
-| **80%** | **0.819** | **0.807** |
-| 90% | 0.904 | 0.919 |
-| Median width of the 80% band | 10.8 µg/g | 15.6 µg/g |
+| 50% | 0.515 | 0.506 |
+| **80%** | **0.798** | **0.809** |
+| 90% | 0.907 | 0.914 |
+| Median width of the 80% band | 11.5 µg/g | 16.9 µg/g |
 
-Holdout coverage by predicted category: 0.756 below 5 (N = 160), 0.854 from 5 to
-20 (N = 178), 0.803 from 20 up (N = 71). By site it is still uneven: 0.425 at
-Gold Beach and 0.46 at Newport, 0.81–0.97 at the other sites with more than two
-rows. At onsets the band contains the measurement 11 times in 27 (0.41).
+Holdout coverage by predicted category: 0.783 below 5 (N = 157), 0.837 from 5 to 20 (N = 184),
+0.794 from 20 up (N = 68). By site it is still uneven: 0.50 at Gold Beach and at Newport,
+0.74–0.96 at the other sites with more than two rows. At onsets the band contains the
+measurement 12 times in 27 (0.44).
 
-**One-model test: the classifier stays.** On the holdout the band's
-P(DA >= 20) >= 0.088 catches 16 of 27 onsets at 24.7% quiet alarms (hybrid
-alert: 19 at 30.5%); onset AUC 0.685 vs 0.773, difference −0.088 [−0.201,
-+0.021]. The CI's lower bound is below −0.05 and the band catches 16 where 18
-were required, so two of the three conditions fail again.
+**One-model test: the classifier stays.** On the holdout the band's P(DA >= 20) >= 0.072 catches
+17 of 27 onsets at 42.8% quiet alarms (hybrid alert: 20 at 39.0%); onset AUC 0.684 vs 0.705,
+difference −0.021 [−0.116, +0.070]. All three conditions fail: the interval's lower bound is
+below −0.05, 19 onsets were required, and the alarms are 3.8 points higher where 2 were allowed.
+The gap in AUC is the smallest of the four runs, because the classifier got worse.
 
 ### Earlier runs
 
-The same protocol was run twice before, and the classifier stayed both times. The long
-tables are at `git show aa761b33:docs/ERROR_BAND.md`.
+The same protocol was run three times before, and the classifier stayed each time. The long
+tables of the first two are at `git show aa761b33:docs/ERROR_BAND.md`.
 
 | Run | Chosen variant | Holdout 80% coverage | Band's onsets caught (hybrid alert) | Onset AUC, band − classifier |
 |---|---|---:|---|---|
 | `595ab4a4`, per-site configuration | 500 errors, no Mondrian | 0.802 | 16 (19) | −0.027 [−0.126, +0.067] |
 | `1c9206c6`, random forest | 250 errors, Mondrian | 0.812 | 17 (20) | −0.068 [−0.179, +0.036] |
+| `edf64987`, training rows with a last value | 250 errors, Mondrian | 0.807 | 16 (19) | −0.088 [−0.201, +0.021] |
 
 ## Serving
 
@@ -140,7 +140,7 @@ The dashboard shows this band with every forecast (`backend/band.py`):
   `band_predictions.parquet`: the same errors and P(DA >= 20), and edges equal to within
   1e-12 (`expm1`/`log1p` differ in the last bits across platforms).
 - **Variant:** read from `band_eval.json` (`selection.chosen`): since `1c9206c6` the most
-  recent 250 errors with Mondrian calibration, 80%, chosen again at `edf64987` (first run:
+  recent 250 errors with Mondrian calibration, 80%, chosen again at `edf64987` and `6dba3e83` (first run:
   500 errors, no Mondrian).
   `backend/band.py` keeps one error history per predicted category and selects errors
   exactly as `past_residual_bands` does: same-category errors known by the anchor if

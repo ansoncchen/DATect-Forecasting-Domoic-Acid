@@ -240,6 +240,63 @@ Committed before the holdout was read.
   over-forecast quiet weeks; `edf64987` found the cause and removed most of it
   ([`CORRECTED_NUMBERS.md`](CORRECTED_NUMBERS.md), "Training rows need a last known value").
 
+## 3d. Toxin history only: declared comparison (2026-12-21)
+
+**Question.** The served model takes 44 inputs. The satellite, climate and cell-count inputs
+stop in December 2023, so it cannot forecast today. Does it do as well with only the 19 that
+can be kept current from the public lab results: 16 from past DA and 3 from the calendar?
+**This subsection was committed before the run it describes.**
+
+**Candidates.** Same forest, settings, training rows, spike classifier and alert.
+- **A:** the served model, from the committed all-years run (`results/chronological/`).
+- **F:** the same with `DATECT_EXTRA_DROP_FEATURES` naming every other input: `oni`, `pdo`,
+  `discharge`, `pn`, `pn_log`, `beuti`, `modis-flr`, `modis-sst`, `sst-anom` and the 16 `oad_*`.
+
+**Run.** `chronological_eval.py --window 2003-01-01:2022-01-01` on Hyak at `aa761b33`. No
+2022–2023 row is written or read.
+
+**Rule.** F is good enough to replace A for live forecasts if all four hold on 2015–2021 pooled:
+1. ΔR² (F − A): the 95% interval's lower end is above −0.10.
+2. ΔMAE (F − A) is at most +0.30 µg/g.
+3. The hybrid alert catches at most 2 fewer onsets than A.
+4. The share of quiet readings alarmed rises by at most 3 points.
+
+The interval is a paired bootstrap (2,000 resamples) over coast-wide calendar quarters, because
+beaches move together. Reported, not used to decide: 2015–2018 and 2019–2021 separately,
+Washington and Oregon separately, onset AUC, and the last value as a reference.
+
+**Already seen.** Pooled models without these inputs scored about the same on 2015–2021 (§3b),
+so a pass is expected. It would show the inputs are not needed, not that F is better.
+Scored by `scripts/eval/toxin_only_compare.py`.
+
+**Result (2026-12-21): F passes all four checks.** Paired ΔR² +0.003 [−0.023, +0.034] over 28
+quarters.
+
+| Window | N | R² A / F | MAE A / F | Onsets caught A / F | Quiet alarmed A / F | Onset AUC A / F |
+|---|---|---|---|---|---|---|
+| 2015–2021 (decides) | 1,577 | 0.313 / 0.316 | 10.48 / 10.56 | 78 / 79 of 108 | 20.1% / 22.9% | 0.796 / 0.786 |
+| 2015–2018 | 942 | 0.273 / 0.279 | 13.16 / 13.22 | 51 / 55 of 74 | 24.5% / 23.2% | 0.754 / 0.771 |
+| 2019–2021 | 635 | 0.406 / 0.396 | 6.51 / 6.62 | 27 / 24 of 34 | 14.8% / 22.6% | 0.874 / 0.822 |
+| Washington | 866 | 0.607 / 0.595 | 5.33 / 5.41 | 24 / 25 of 38 | 10.9% / 11.8% | 0.737 / 0.760 |
+| Oregon | 711 | 0.210 / 0.218 | 16.75 / 16.84 | 54 / 54 of 70 | 33.5% / 39.0% | 0.789 / 0.757 |
+
+The forecast is as accurate without the 25 other inputs. The alert check passes narrowly: quiet
+alarms rise 2.8 points against a limit of 3. In 2019–2021 the alert is worse on both counts
+(3 fewer onsets, 7.8 points more quiet alarms), so the pooled pass hides a recent loss. F is
+acceptable for a live forecast that A cannot make at all; it is not a better model, and its
+alert needs watching. The 2022–2023 holdout was not used.
+
+**Adopted (2026-12-25).** F replaces A at every beach and for every week, because A cannot
+forecast the present and the site should run one model. This was decided on the numbers above and
+on a replay of autumn 2026, where F's error was larger than repeating the last value (MAE 18.0
+against 15.0 µg/g, 51 samples) and its alert caught 2 of 4 sudden rises. It was decided before F
+was scored on 2022–2023; that window is read once more to report the new headline numbers. A's
+results are at commit `8c046755`.
+
+**On 2022–2023, read once after adoption (A / F, N = 409):** R² 0.482 / 0.471, MAE 7.31 / 7.38,
+onsets caught 19 / 20 of 27, quiet weeks alarmed 30.5% / 39.0%, onset AUC 0.773 / 0.705. The
+same picture as 2019–2021: equal forecasts, more false alarms.
+
 ## 4. Shortlist and one-time holdout check
 
 Five changes were fixed from validation and 2015–2018, committed, then run once on the

@@ -81,13 +81,12 @@ function AboutPage({ config }) {
         <p>
           Each forecast comes from a random forest, a machine-learning model made of many decision trees. It is the
           same model with the same settings at every beach, retrained for each forecast on that beach&apos;s past
-          weeks. It learns from the last few toxin measurements, algae counts, satellite readings of the ocean, river
-          flow and climate indices. Every forecast uses only data that was available a week before the measurement it
-          predicts.
+          weeks. It learns from the last few toxin measurements and the time of year. Every forecast uses only data
+          that was available a week before the measurement it predicts.
         </p>
         <p className="text-gray-600">
-          Data: shellfish toxin monitoring, <i>Pseudo-nitzschia</i> counts, MODIS satellite ocean colour and temperature,
-          the PDO, ONI and BEUTI climate and upwelling indices, and USGS river flow.
+          Data: shellfish toxin monitoring by Washington and Oregon. An earlier version also used satellite, climate,
+          river and algae data; they made the forecast no more accurate and could not be kept up to date.
         </p>
       </Section>
 

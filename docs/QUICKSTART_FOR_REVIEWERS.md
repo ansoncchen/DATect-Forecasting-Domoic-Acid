@@ -31,7 +31,7 @@ Run everything from the repository root. Locally, use a virtual environment with
 | OAD vs ESP mooring correlations | [`../oad/RESULTS.md`](../oad/RESULTS.md), "Check against a mooring" |
 
 The headline, 5-seed, paper-sample, spike and error-band files come from the re-run at
-commit `edf64987`.
+commit `6dba3e83`.
 
 ## Read the headline metrics
 
@@ -129,7 +129,7 @@ A transition is a spike whose previous measurement at the same site was below 20
 
 `scripts/eval/golden_baseline.sh` runs every evaluation behind a reported number
 for one git ref, in a disposable worktree on Hyak scrubbed storage, as one Slurm job:
-chronological validation and holdout, multi-seed 42–46, paper metrics (seed 123,
+chronological validation, holdout and all years, the error band, multi-seed 42–46, paper metrics (seed 123,
 40% sample) and spike detection.
 
 ```bash

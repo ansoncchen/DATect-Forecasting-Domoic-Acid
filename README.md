@@ -7,7 +7,7 @@
 
 ## Overview
 
-DATect forecasts domoic acid (DA), the harmful-algal-bloom toxin, in shellfish at 10 monitoring beaches on the Washington and Oregon coast, one week ahead. It combines satellite ocean data, climate indices, river discharge and past toxin measurements, with strict safeguards against using future data.
+DATect forecasts domoic acid (DA), the harmful-algal-bloom toxin, in shellfish at 10 monitoring beaches on the Washington and Oregon coast, one week ahead. It learns from past toxin measurements and the time of year, with strict safeguards against using future data. Satellite, climate, river and algae data were tried at length: they made the forecast no more accurate, and they cannot be kept current ([§3d](docs/FORECAST_EXPERIMENTS.md)).
 
 **Live demo:** https://datect.onrender.com (Render's free plan: the first load after a pause takes about a minute). The data ends in November 2023, so it shows past weeks and is not a live forecast.
 
@@ -31,13 +31,13 @@ measurement in the window (N = 409, no sampling):
 
 | Metric | Value |
 |---|---|
-| R² [95% CI] | 0.482 [0.218, 0.647] (naive persistence 0.225) |
-| MAE | 7.31 µg/g |
-| Spike recall (actual ≥ 20 µg/g, alert at predicted ≥ 12) | 0.833 (F2 0.723) |
-| Spike onsets caught by the hybrid alert (last known value < 20, measurement ≥ 20) | 19 of 27, alarming on 30% of quiet weeks |
+| R² [95% CI] | 0.471 [0.249, 0.611] (naive persistence 0.225) |
+| MAE | 7.38 µg/g (naive persistence 7.89) |
+| Spike recall (actual ≥ 20 µg/g, alert at predicted ≥ 12) | 0.857 (F2 0.739) |
+| Spike onsets caught by the hybrid alert (last known value < 20, measurement ≥ 20) | 20 of 27, alarming on 39% of quiet weeks |
 
-The pooled R² leans on Coos Bay (0.80 there, 0.17 for the other sites together).
-All five Washington sites score R² 0.56–0.68 on the holdout. Newport (0.07) and
+The pooled R² leans on Coos Bay (0.73 there, 0.20 for the other sites together).
+All five Washington sites score R² 0.56–0.65 on the holdout. Newport (0.10) and
 Gold Beach (below zero) in southern Oregon score lowest: their toxin levels have
 almost no week-to-week persistence (lag-1 R² ≈ 0.05), so a one-week-ahead forecast
 has little to work with.
@@ -179,7 +179,7 @@ A spike is an actual DA of 20 µg/g or more.
 **Reading it:**
 
 - The range is meant to hold 8 times in 10. It held 0.81 of the time on the holdout, but
-  only about 0.4–0.5 at Gold Beach and Newport, and at 11 of the 27 jumps.
+  only about half of it at Gold Beach and Newport, and at 12 of the 27 jumps.
 - The alert is **Quiet**, **Watch** (the classifier's score is at least 0.10, or the
   forecast is at least 12 µg/g) or **Warning** (score at least 0.35). The score ranks weeks;
   it is not a chance.

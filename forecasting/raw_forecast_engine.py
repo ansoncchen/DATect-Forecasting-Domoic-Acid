@@ -214,7 +214,7 @@ class RawForecastEngine:
 
         y_raw = all_train["da_raw"].astype(float).copy()
 
-        drop_cols = NON_FEATURE_COLUMNS + list(config.ZERO_IMPORTANCE_FEATURES)
+        drop_cols = NON_FEATURE_COLUMNS + list(config.EXCLUDED_FEATURES)
         transformer, X_pooled = create_transformer(all_train, drop_cols)
         columns = list(X_pooled.columns)
         X_pooled = transformer.fit_transform(X_pooled)
@@ -572,7 +572,7 @@ class RawForecastEngine:
         train_data = add_temporal_features(train_data)
         test_row = add_temporal_features(test_row)
 
-        drop_cols = NON_FEATURE_COLUMNS + list(config.ZERO_IMPORTANCE_FEATURES)
+        drop_cols = NON_FEATURE_COLUMNS + list(config.EXCLUDED_FEATURES)
 
         # Outside the try: a leak must stop the run, not drop the point
         _verify_no_data_leakage(train_data, test_date, anchor_date)
@@ -634,7 +634,7 @@ class RawForecastEngine:
 
         # Feature importance of the served forecast (the random forest's own), named by the
         # columns it was fitted on: the transformer drops features with no training value
-        # at all (before 2012, the 30-day OAD columns).
+        # at all.
         feature_importance = {}
         if rf_model is not None:
             names = X_train_processed.columns.tolist()

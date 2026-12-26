@@ -52,6 +52,7 @@ def test_global_block_required_keys():
         "spike_alert_prob_threshold", "spike_regression_alert_threshold", "alert_warning_prob_cutoff",
         "spike_threshold_actual", "linear_regression_alpha",
         "zero_importance_features",
+        "unrefreshable_features",
     )
     missing = [k for k in required if k not in g]
     assert not missing, f"global block missing keys: {missing}"
@@ -89,4 +90,4 @@ def test_config_py_loads_from_json(fresh_import):
     # config.py value must equal JSON value
     assert config.SPIKE_THRESHOLD == float(g["spike_threshold_actual"])
     assert config.SPIKE_ALERT_PROB_THRESHOLD == float(g["spike_alert_prob_threshold"])
-    assert list(config.ZERO_IMPORTANCE_FEATURES) == list(g["zero_importance_features"])
+    assert config.EXCLUDED_FEATURES == g["zero_importance_features"] + g["unrefreshable_features"]

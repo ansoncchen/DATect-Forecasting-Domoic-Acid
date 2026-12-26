@@ -35,6 +35,7 @@ HORIZON = pd.Timedelta(days=config.FORECAST_HORIZON_DAYS)
 # Older than this, the last result says too little about next week: show no forecast
 MAX_RESULT_AGE_DAYS = 45
 SAMPLE_COLUMNS = ["source", "site", "place", "species", "date", "raw", "value"]
+SAMPLE_ORDER = ["source", "place", "date", "species", "raw"]
 FORECAST_COLUMNS = ["issued", "target", "site", "forecast", "lo", "hi", "score", "alert", "level",
                     "last_value", "last_date", "commit"]
 
@@ -46,7 +47,7 @@ def merge_samples(saved: pd.DataFrame | None, fetched: pd.DataFrame, today: pd.T
     A result already seen keeps its ``first_seen``. A page that lost results raises.
     """
     if saved is None or saved.empty:
-        return fetched.assign(first_seen=pd.NaT)
+        return fetched.assign(first_seen=pd.NaT).sort_values(SAMPLE_ORDER, kind="stable")
     parts = []
     for source, new in fetched.groupby("source"):
         old = saved[saved["source"] == source]
@@ -64,7 +65,7 @@ def merge_samples(saved: pd.DataFrame | None, fetched: pd.DataFrame, today: pd.T
     out = numbered(merged).merge(seen, on=[*key, "n"], how="left", suffixes=("", "_saved"))
     known = out["known"].eq(True)
     out["first_seen"] = out["first_seen"].where(~known, out["first_seen_saved"])
-    return out[[*SAMPLE_COLUMNS, "first_seen"]].sort_values(["source", "place", "date"], kind="stable")
+    return out[[*SAMPLE_COLUMNS, "first_seen"]].sort_values(SAMPLE_ORDER, kind="stable")
 
 
 def live_engine(samples: pd.DataFrame, today: pd.Timestamp, folder: Path) -> RawForecastEngine:

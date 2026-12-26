@@ -70,6 +70,19 @@ The image is built on GitHub Actions (x86_64, so the store's hash check runs exa
 
 Free-tier limits: 512 MB RAM (the API peaks around 330 MB), 0.1 CPU, and the service sleeps after 15 idle minutes, so the first request after a pause takes about a minute. Forecasts in the store are lookups; other dates or models are computed on demand, which is slow at 0.1 CPU.
 
+## Daily forecasts
+
+`.github/workflows/live-update.yml` runs every day at 16:17 UTC. It downloads the four WDFW beach
+pages and Oregon's sheet, saves new results, issues each beach's forecast for a week ahead, scores
+earlier forecasts, and commits the three files to the `live-data` branch (created on the first
+run). The site reads `latest.json` from there within 10 minutes; nothing is deployed.
+
+- **Run it now:** `gh workflow run live-update.yml`.
+- **It failed:** nothing was saved, and the site says updates have stopped after more than two days.
+  Usually a page changed: fix the parser in `live/results.py`, whose tests use made-up pages.
+- **Missed days** are not filled in: a forecast made later would not be a forecast.
+- `DATECT_LIVE_URL` points the API at another `latest.json`, for local work.
+
 ## The production image (`Dockerfile.production`)
 
 Three stages:

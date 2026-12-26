@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  toForecast, toConfig, toSummary, toStat, toAllSites, toHistory, toTrackRecord,
+  toForecast, toConfig, toSummary, toStat, toAllSites, toHistory, toTrackRecord, toLive,
 } from './contract'
 import configFixture from './__fixtures__/config.json'
 import sitesFixture from './__fixtures__/sites.json'
@@ -133,5 +133,25 @@ describe('contract adapters', () => {
     expect(t.perSite['Cannon Beach'].r2).toBeNull()
     expect(t.rows).toHaveLength(trackRecordFixture.rows.length)
     expect(t.rows[0]).toMatchObject({ site: 'Long Beach', actual: 1, naive: 1 })
+  })
+})
+
+describe('toLive', () => {
+  const raw = {
+    issued: '2030-01-10', target: '2030-01-17', max_result_age_days: 45, score: { n: 0, since: '2030-01-10' },
+    sites: [
+      { site: 'Quinault', results: [], forecast: null },
+      { site: 'Newport', results: [{ date: '2030-01-05', value: 5.5, printed: '<5.5', species: 'Mussels' }],
+        forecast: { value: 2, band: null, score: 0.05, alert: false, level: 'Quiet' } },
+      { site: 'Copalis', results: [{ date: '2030-01-05', value: 30, printed: '30', species: 'Razor Clams' }],
+        forecast: { value: 25, band: { lo: 9, hi: 60 }, score: 0.9, alert: true, level: null } },
+    ],
+  }
+  it('keeps a beach without a recent result empty, and never calls a high beach quiet', () => {
+    const [quinault, newport, copalis] = toLive(raw).sites
+    expect([quinault.value, quinault.alert, quinault.lastMeasurement]).toEqual([null, null, null])
+    expect(newport.lastMeasurement.printed).toBe('<5.5')
+    expect(newport.alert).toEqual({ level: 'Quiet', reason: null })
+    expect(copalis.alert.reason).toBe('already_at_or_above_threshold')
   })
 })

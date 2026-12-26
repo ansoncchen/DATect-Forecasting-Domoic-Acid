@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useConfig } from '../context/ConfigContext'
 import { getSummary } from '../services/datect'
-import { formatDate, formatPct, formatValue } from '../lib/format'
+import { formatPct, formatValue } from '../lib/format'
 import { siteReliability } from '../lib/risk'
 import Panel from '../components/ui/Panel'
 import Caution from '../components/ui/Caution'
@@ -54,12 +54,13 @@ function AboutPage({ config }) {
           harvests when the toxin reaches {threshold} µg/g.
         </p>
         <p>
-          DATect is a research project that forecasts next week&apos;s toxin level at ten beaches on the Washington and
-          Oregon coast, from 2003 to 2023.
+          DATect is a research project that forecasts next week&apos;s toxin level at beaches on the Washington and
+          Oregon coast. Every day it reads the states&apos; newest lab results and makes new forecasts. The Past weeks
+          page shows how it would have done from 2003 to 2023.
         </p>
       </Section>
 
-      <Section title="How to read the forecast page">
+      <Section title="How to read a forecast">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
             <span className="font-medium">How much toxin next week?</span> The forecast and its likely range: across all
@@ -85,7 +86,8 @@ function AboutPage({ config }) {
           that was available a week before the measurement it predicts.
         </p>
         <p className="text-gray-600">
-          Data: shellfish toxin monitoring by Washington and Oregon. An earlier version also used satellite, climate,
+          Data: shellfish toxin monitoring by the Washington Department of Fish and Wildlife, the Oregon Department of
+          Agriculture and partners. An earlier version also used satellite, climate,
           river and algae data; they made the forecast no more accurate and could not be kept up to date.
         </p>
       </Section>
@@ -110,8 +112,8 @@ function AboutPage({ config }) {
       <Section title="Limits">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            The data ends on {formatDate(config.newestMeasurement)}, so this is a demonstration on past weeks, not a live
-            service.
+            Some beaches have no current forecast, because no recent lab result is public for them. Results are missing for
+            Oregon from December 2023 to early November 2025.
           </li>
           {weakSites.length > 0 && (
             <li>

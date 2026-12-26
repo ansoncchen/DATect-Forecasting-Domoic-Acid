@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   categoryOf, reachesThreshold, levelKey, isStale, siteReliability, dataCurrencyNotice, noMeasurementText,
+  updatesStopped,
 } from './risk'
 import { cats } from './testCategories'
 
@@ -68,9 +69,16 @@ describe('siteReliability', () => {
 
 describe('dataCurrencyNotice', () => {
   it('speaks only when the newest measurement is more than 30 days old', () => {
-    expect(dataCurrencyNotice('2023-11-30', '2026-11-03')).toBe('A demo on past data: the newest measurement is from 30 Nov 2023, so every forecast here is for a past week.')
+    expect(dataCurrencyNotice('2023-11-30', '2026-11-03')).toBe('This page covers past weeks, up to 30 Nov 2023.')
     expect(dataCurrencyNotice('2026-10-20', '2026-11-03')).toBeNull()
     expect(dataCurrencyNotice('2026-10-04', '2026-11-03')).toBeNull()
     expect(dataCurrencyNotice('2026-10-03', '2026-11-03')).not.toBeNull()
+  })
+})
+
+describe('updatesStopped', () => {
+  it('allows a late daily run, not a missed one', () => {
+    expect(updatesStopped('2026-12-24', '2026-12-26')).toBe(false)
+    expect(updatesStopped('2026-12-23', '2026-12-26')).toBe(true)
   })
 })

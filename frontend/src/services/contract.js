@@ -191,6 +191,40 @@ export function toHistory(raw) {
   }))
 }
 
+/**
+ * The daily update. `sites` are Forecasts (error null and value null: no recent result), whose
+ * measurements also carry `printed`, the result as the state printed it ("<5.5" is a non-detect).
+ */
+export function toLive(raw) {
+  const { score } = raw
+  return {
+    issued: raw.issued,
+    target: raw.target,
+    maxResultAgeDays: raw.max_result_age_days,
+    sites: raw.sites.map(({ site, results, forecast }) => ({
+      site,
+      value: forecast?.value ?? null,
+      band: forecast?.band ?? null,
+      alert: forecast && {
+        level: forecast.level,
+        reason: forecast.level ? null : 'already_at_or_above_threshold',
+      },
+      recentMeasurements: results,
+      lastMeasurement: results.at(-1) ?? null,
+    })),
+    score: {
+      n: score.n,
+      since: score.since,
+      mae: orNull(score.mae),
+      maeLastValue: orNull(score.mae_last_value),
+      rises: score.rises ?? 0,
+      risesCaught: score.rises_caught ?? 0,
+      alarms: score.alarms ?? 0,
+      alarmsFollowed: score.alarms_followed ?? 0,
+    },
+  }
+}
+
 const toModelScores = (m) => (m ? { r2: m.r2, mae: m.mae } : null)
 
 /** @returns {Reliability} */

@@ -1,7 +1,7 @@
 // Fetchers: each returns a Promise of a view model and rejects with Error(detail).
 import api from './api'
 import {
-  toConfig, toForecast, toAllSites, toHistory, toSummary, toTrackRecord,
+  toConfig, toForecast, toAllSites, toHistory, toSummary, toTrackRecord, toLive,
 } from './contract'
 
 async function request(call) {
@@ -37,6 +37,11 @@ export async function getAllSites(date) {
 export async function getSiteHistory(site, since) {
   const raw = await request(() => api.get(`/api/sites/${encodeURIComponent(site)}/history`, { params: { since } }))
   return toHistory(raw)
+}
+
+/** The coming week's forecasts and their score so far, from the daily update. */
+export async function getLive() {
+  return toLive(await request(() => api.get('/api/live')))
 }
 
 export async function getSummary() {

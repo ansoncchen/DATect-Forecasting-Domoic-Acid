@@ -84,6 +84,37 @@ export function rangeAtRisesText({ band, onsets }) {
   return `The likely range describes typical weeks, not jumps: across all sites it held at ${band.onsetsInside} of ${onsets.n} sudden rises. The rise alert is there for those.`
 }
 
+/**
+ * How the live forecasts have done against repeating the last result, in plain words.
+ * @param {ReturnType<import('../services/contract').toLive>['score']} score
+ * @param {number} threshold
+ * @returns {string[]} one sentence per entry
+ */
+export function liveScoreText(score, threshold) {
+  if (score.n === 0) {
+    return ['No lab result has come in yet for a week these forecasts covered. Beaches are sampled about every two weeks.']
+  }
+  const lines = [
+    `Over ${score.n} lab result${score.n === 1 ? '' : 's'}, the forecast was off by ${formatValue(score.mae)} µg/g on average. Repeating the last result would have been off by ${formatValue(score.maeLastValue)}.`,
+  ]
+  lines.push(score.rises
+    ? `The alert caught ${score.risesCaught} of ${score.rises} sudden rises to ${threshold} µg/g or more.`
+    : `No sudden rise to ${threshold} µg/g or more so far.`)
+  if (score.alarms) lines.push(`${score.alarmsFollowed} of its ${score.alarms} alarms were followed by one.`)
+  if (score.n < 30) lines.push('That is too few results to judge it by.')
+  return lines
+}
+
+/**
+ * How often the alert went off for nothing in the test years.
+ * @param {import('../services/contract').Reliability} overall
+ * @param {string} holdoutLabel
+ * @returns {string}
+ */
+export function falseAlarmText({ onsets }, holdoutLabel) {
+  return `The alert gives many false alarms: in ${holdoutLabel} it caught ${onsets.caught} of ${onsets.n} sudden rises, but also went off in ${onsets.quietAlarmed} of ${onsets.quiet} weeks without one.`
+}
+
 const COUNT_WORDS = ['one', 'two', 'three', 'four', 'five']
 
 /**

@@ -6,6 +6,7 @@ import DataCurrencyBanner from './components/ui/DataCurrencyBanner'
 import { ConfigProvider, useConfig } from './context/ConfigContext'
 
 // Pages load on demand so the About page does not wait for the charting code
+const ThisWeek = lazy(() => import('./pages/ThisWeek'))
 const Forecast = lazy(() => import('./pages/Forecast'))
 const TrackRecord = lazy(() => import('./pages/TrackRecord'))
 const DataExplorer = lazy(() => import('./pages/DataExplorer'))
@@ -20,7 +21,8 @@ function Pages() {
   return (
     <Suspense fallback={<div className="text-gray-500">Loading…</div>}>
       <Routes>
-        <Route path="/" element={<Forecast />} />
+        <Route path="/" element={<ThisWeek />} />
+        <Route path="/past" element={<Forecast />} />
         <Route path="/track-record" element={<TrackRecord />} />
         <Route path="/data" element={<DataExplorer />} />
         <Route path="/about" element={<About />} />

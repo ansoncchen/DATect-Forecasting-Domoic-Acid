@@ -50,7 +50,12 @@ SITES = {
 
 # Date Ranges
 START_DATE = "2003-01-01"
-END_DATE = "2023-12-31"
+END_DATE = "2023-12-31"  # the satellite, climate, river and algae columns end here
+# The committed toxin results and weekly rows end before this Monday. The daily update
+# (live/) adds everything from it on.
+DATASET_END = "2026-11-30"
+# With an older last result than this, a forecast says too little: none is shown
+MAX_RESULT_AGE_DAYS = 45
 
 FINAL_OUTPUT_PATH = "./data/processed/final_output.parquet"
 

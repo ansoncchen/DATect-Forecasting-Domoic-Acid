@@ -32,8 +32,6 @@ from forecasting.raw_forecast_engine import RawForecastEngine
 from live import results
 
 HORIZON = pd.Timedelta(days=config.FORECAST_HORIZON_DAYS)
-# Older than this, the last result says too little about next week: show no forecast
-MAX_RESULT_AGE_DAYS = 45
 SHEET_SPAN = pd.Timedelta(days=460)  # Oregon's sheet covers about 13 months
 MAX_LOST = 2  # rows an agency may withdraw from a page at once; more looks like a broken page
 README = """# DATect live data
@@ -121,7 +119,7 @@ def issue(engine: RawForecastEngine, today: pd.Timestamp, commit: str) -> pd.Dat
     rows = []
     for site in config.SITES:
         known = engine._observations_up_to(site, today)
-        if known.empty or (today - known["date"].iloc[-1]).days > MAX_RESULT_AGE_DAYS:
+        if known.empty or (today - known["date"].iloc[-1]).days > config.MAX_RESULT_AGE_DAYS:
             continue
         out = engine._point_forecast({"date": today + HORIZON, "site": site, "da_raw": np.nan},
                                      engine._feature_frame_cache)
@@ -183,7 +181,7 @@ def latest(samples: pd.DataFrame, forecasts: pd.DataFrame, today: pd.Timestamp) 
                 "level": row["level"] if isinstance(row["level"], str) else None},
         })
     return {"issued": day(today), "target": day(today + HORIZON), "newest_result": day(known["date"].max()),
-            "max_result_age_days": MAX_RESULT_AGE_DAYS, "sites": sites,
+            "max_result_age_days": config.MAX_RESULT_AGE_DAYS, "sites": sites,
             "score": {**summary(scored(forecasts, samples)), "since": day(forecasts["issued"].min())}}
 
 

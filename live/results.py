@@ -4,15 +4,14 @@
   Oregon      the Dept. of Agriculture's current sheet, a PDF covering about the last 13 months
 
 A page whose layout changed raises: a wrong number is worse than a late one. Committed rows are
-never changed; results dated from 2023-12-01 are appended, and the weekly rows after 2023 hold
-only ``da`` (the model uses no satellite, climate or cell-count column).
+never changed; results dated from ``config.DATASET_END`` are appended (scripts/data/
+add_state_results.py moves that date forward with the same functions).
 
-Two choices that matter:
+Oregon's sheet differs from the older Oregon files in two ways:
 
-* Oregon prints non-detects as ``<5.5``. The committed Oregon files write theirs as 0, so 0 is
-  their ``value`` here too, for the model and for the score.
-* No source covers Oregon from December 2023 to early November 2025. Those weeks were sampled, we
-  just lack the results, so ``da`` stays empty and they are not trained on.
+* It prints non-detects as ``<5.5``. The files write theirs as 0, so 0 is their ``value`` here
+  too, for the model and for the score.
+* Its date is the report's, 1 to 6 days (mostly 1 to 3) after the sampling date in the files.
 """
 from __future__ import annotations
 
@@ -37,7 +36,7 @@ OREGON_URL = "https://www.oregon.gov/oda/Documents/Publications/FoodSafety/Curre
 # no page; Mocrocks, just south of it, is a different series.
 WDFW_PAGES = {"kalaloch": "Kalaloch", "copalis": "Copalis", "twin-harbors": "Twin Harbors",
               "long-beach": "Long Beach"}
-LIVE_START = pd.Timestamp("2023-12-01")  # the committed Washington files end on 2023-11-30
+LIVE_START = pd.Timestamp(config.DATASET_END)
 MAX_BYTES, TIMEOUT = 5_000_000, 45
 
 
@@ -144,6 +143,16 @@ def oregon_text(folder: Path) -> str:
 
 # --- Collect, extend ------------------------------------------------------------------------
 
+def values(rows: pd.DataFrame) -> pd.Series:
+    """DA in ug/g from the printed results; NaN where no DA test was reported ("-", "TBD")."""
+    raw = rows["raw"].str.replace(r"\.$", "", regex=True)  # "12." is printed for 12
+    out = parse_da_values(raw)
+    odd = out.isna() & ~rows["raw"].isin(["-", "--", "TBD", ""]) & rows["raw"].notna()
+    if odd.any():
+        raise ValueError(f"unknown DA values: {sorted(rows.loc[odd, 'raw'].unique())}")
+    return out.mask((rows["source"] == "ODA") & raw.str.startswith("<", na=False), 0.0)
+
+
 def collect(wdfw_dir: Path, oregon_dir: Path) -> pd.DataFrame:
     """Every sample on the pages. ``value`` is NaN where no DA test was reported ("-", "TBD")."""
     parts = []
@@ -153,12 +162,7 @@ def collect(wdfw_dir: Path, oregon_dir: Path) -> pd.DataFrame:
     d = parse_oregon(oregon_text(oregon_dir))
     parts.append(d.assign(source="ODA", site=d["place"].map(oregon_site)))
     x = pd.concat(parts, ignore_index=True)
-    # "12." is printed for 12
-    x["value"] = parse_da_values(x["raw"].str.replace(r"\.$", "", regex=True))
-    odd = x["value"].isna() & ~x["raw"].isin(["-", "--", "TBD"]) & x["raw"].notna()
-    if odd.any():
-        raise ValueError(f"unknown DA values: {sorted(x.loc[odd, 'raw'].unique())}")
-    x.loc[(x["source"] == "ODA") & x["raw"].str.startswith("<", na=False), "value"] = 0.0
+    x["value"] = values(x)
     return x[["source", "site", "place", "species", "date", "raw", "value"]]
 
 
@@ -169,18 +173,21 @@ def write_extended_csvs(samples: pd.DataFrame, folder: Path, oregon_nd: str = "z
     live = samples[samples["site"].notna() & samples["value"].notna() & (samples["date"] >= LIVE_START)]
     files = {}
     for key, committed in config.ORIGINAL_DA_FILES.items():
-        body = (ROOT / committed).read_text(encoding="utf-8")
-        body = body if body.endswith("\n") else body + "\n"
+        body = (ROOT / committed).read_bytes().decode("utf-8")
+        eol = "\r\n" if "\r\n" in body else "\n"
+        added = []
         site = key.replace("-", " ").title()
         for r in live[live["site"] == site].sort_values("date", kind="stable").itertuples():
             raw = r.raw.rstrip(".")
             if r.source == "ODA":
                 raw = "0" if oregon_nd == "zero" and raw.startswith("<") else raw
-                body += f"{r.date:%B},{r.date.day},{r.date.year},{raw}\n"
+                added.append(f"{r.date:%B},{r.date.day},{r.date.year},{raw}")
             else:
-                body += f"{r.date.month}/{r.date.day}/{r.date.year},{raw}\n"
+                added.append(f"{r.date.month}/{r.date.day}/{r.date.year},{raw}")
+        if added:
+            body += ("" if body.endswith("\n") else eol) + eol.join(added) + eol
         path = folder / Path(committed).name
-        path.write_text(body, encoding="utf-8")
+        path.write_bytes(body.encode("utf-8"))
         files[key] = str(path)
     return files
 
@@ -203,28 +210,33 @@ def weekly_da(files: dict[str, str], weeks: pd.DataFrame) -> pd.Series:
     return da.reindex(pd.MultiIndex.from_frame(weeks[["Date", "Site"]]))
 
 
-def extend_weekly_table(samples: pd.DataFrame, files: dict[str, str], today: pd.Timestamp) -> pd.DataFrame:
-    """The committed weekly table plus one row per week up to ``today``, for beaches with live samples.
+def extend_weekly_table(samples: pd.DataFrame, files: dict[str, str], today: pd.Timestamp,
+                        refill: bool = False) -> pd.DataFrame:
+    """The committed weekly table plus one row per week up to ``today``, for the beaches it still
+    covers at its end and any with a newer sample. Only ``da`` is filled in the new rows.
 
-    ``da`` is recomputed for all weeks and must equal the committed column, except in the
-    committed weeks of December 2023, which hold decay fill where we now have samples.
+    ``da`` is recomputed for all weeks and must equal the committed column on every committed row.
+    ``refill`` (moving the committed end) allows changes from ``LIVE_START`` on, where decay fill
+    gives way to samples, and adds no rows for a beach without new ones.
     """
     old = pd.read_parquet(ROOT / config.FINAL_OUTPUT_PATH)
     old_dates = pd.to_datetime(old["date"], format="%m/%d/%Y")
     live = samples[samples["site"].notna() & samples["value"].notna() & (samples["date"] >= LIVE_START)]
+    at_end = set() if refill else set(old.loc[old_dates == old_dates.max(), "site"])
+    sites = sorted({*at_end, *live["site"]})
     weeks = pd.date_range(old_dates.max() + pd.Timedelta(days=7), today, freq="7D")
-    new = pd.DataFrame([(w, s) for s in sorted(live["site"].unique()) for w in weeks], columns=["Date", "Site"])
+    new = pd.DataFrame([(w, s) for s in sites for w in weeks], columns=["Date", "Site"])
     da = weekly_da(files, pd.concat([pd.DataFrame({"Date": old_dates, "Site": old["site"]}), new],
                                     ignore_index=True)).to_numpy()
-    resampled = old["site"].isin(live["site"]) & (old_dates + pd.Timedelta(days=6) >= LIVE_START)
-    if not ((da[:len(old)] == old["da"].to_numpy()) | resampled.to_numpy()).all():
+    same = da[:len(old)] == old["da"].to_numpy()
+    if refill:
+        same |= (old_dates + pd.Timedelta(days=6) >= LIVE_START).to_numpy()
+        old["da"] = da[:len(old)]
+    if not same.all():
         raise AssertionError("the rebuilt da column differs from the committed one")
-
-    old["da"] = da[:len(old)]
     added = new.rename(columns={"Date": "date", "Site": "site"}).assign(da=da[len(old):])
-    # Oregon was sampled in the source gap, we lack the results: leave those weeks unfilled
-    first = live[live["source"] == "ODA"].groupby("site")["date"].min()
-    first_week = first - pd.to_timedelta(first.dt.weekday, unit="D")
-    added.loc[added["date"] < added["site"].map(first_week), "da"] = float("nan")
+    for column in ("lat", "lon"):
+        added[column] = added["site"].map(old.groupby("site")[column].first())
     added["date"] = added["date"].dt.strftime("%m/%d/%Y")
-    return pd.concat([old, added.reindex(columns=old.columns)], ignore_index=True)
+    out = pd.concat([old, added.reindex(columns=old.columns)], ignore_index=True)
+    return out.astype({c: t for c, t in old.dtypes.items() if t.kind == "f"})

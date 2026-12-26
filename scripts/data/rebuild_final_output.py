@@ -65,6 +65,8 @@ def rebuild(module, existing: pd.DataFrame, recompute: str) -> pd.DataFrame:
                 if os.path.exists(path):
                     os.remove(path)
         data = module.convert_and_fill(module.compile_da_pn(data, da, pn))
+        # No cell counts after 2023: leave them empty, not decayed to zero
+        data.loc[data["Date"] > pd.Timestamp(module.config.END_DATE), "PN_Levels"] = np.nan
 
     oad_parquet = Path("data/processed/oad_scores.parquet")
     cloud_parquet = Path("data/processed/oad_cloud_fractions.parquet")

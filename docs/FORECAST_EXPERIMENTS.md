@@ -297,6 +297,25 @@ results are at commit `8c046755`.
 onsets caught 19 / 20 of 27, quiet weeks alarmed 30.5% / 39.0%, onset AUC 0.773 / 0.705. The
 same picture as 2019–2021: equal forecasts, more false alarms.
 
+## 3e. New years, 2024 to November 2026: declared before scoring (2026-12-26)
+
+The dataset now runs to 29 November 2026 (it ended in November 2023), with 520 more public lab
+results at nine beaches: WDFW's beach pages, and for Oregon the state's sheet, whose copies at the
+Internet Archive cover December 2023 to November 2025. **This subsection was committed before the
+served model was scored on these years.**
+
+- **What is scored.** The served model (§3d) as it is: no setting, threshold or input changes.
+  Every real measurement in `[2024-01-01, 2026-11-30)`, each forecast made from data up to a week
+  before it. Same metrics as the holdout, with persistence on the same rows.
+- **Nothing hangs on the result.** It is reported whatever it is, beside the 2022-2023 holdout,
+  which stays the headline because it is the number earlier versions can be compared on.
+- **Already seen.** The replay of autumn 2026 (§3d: 51 samples, model MAE 18.0 against 15.0 for the
+  last value) overlaps the end of this window. The rest was never forecast.
+- **Not like the older years.** Oregon's results carry the report date, 1 to 6 days after
+  sampling. Quinault has no newer public results, Cannon Beach one, Kalaloch seven.
+- **The holdout gains rows.** Results from December 2023, missing before, fall inside
+  `[2022-01-01, 2024-01-01)`. Forecasts for measurements up to November 2023 must not change.
+
 ## 4. Shortlist and one-time holdout check
 
 Five changes were fixed from validation and 2015–2018, committed, then run once on the

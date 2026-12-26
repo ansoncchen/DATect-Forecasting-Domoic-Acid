@@ -32,8 +32,11 @@ $PY scripts/eval/chronological_eval.py --window 2019-01-01:2022-01-01
 step "chronological holdout window"
 $PY scripts/eval/chronological_eval.py --window 2022-01-01:2024-01-01
 
+step "chronological recent window (2024-2026)"
+$PY scripts/eval/chronological_eval.py --window 2024-01-01:2026-11-30
+
 step "chronological, all years (the error band's history)"
-$PY scripts/eval/chronological_eval.py --window 2003-01-01:2024-01-01
+$PY scripts/eval/chronological_eval.py --window 2003-01-01:2026-11-30
 
 step "error band"
 $PY scripts/eval/conformal_band_eval.py

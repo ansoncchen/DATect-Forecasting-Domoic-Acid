@@ -25,6 +25,7 @@ Default windows match the rest of the project:
 
     validation = [2019-01-01, 2022-01-01)   # used for tuning objectives
     holdout    = [2022-01-01, 2024-01-01)   # the headline
+    recent     = [2024-01-01, 2026-11-30)   # added after the model was fixed; scored once
 
 Usage:
     python scripts/eval/chronological_eval.py

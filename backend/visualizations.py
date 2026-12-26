@@ -46,10 +46,11 @@ def generate_time_series_comparison(data, site=None):
         })
     
     if has_pn:
-        pn_values = site_data['pn'].values.reshape(-1, 1)
+        counted = site_data[site_data['pn'].notna()]  # cell counts end in 2023
+        pn_values = counted['pn'].values.reshape(-1, 1)
         pn_normalized = scaler.fit_transform(np.nan_to_num(pn_values)).flatten()
         traces.append({
-            "x": site_data['date'].dt.strftime('%Y-%m-%d').tolist(),
+            "x": counted['date'].dt.strftime('%Y-%m-%d').tolist(),
             "y": pn_normalized.tolist(),
             "type": "scatter",
             "mode": "lines",

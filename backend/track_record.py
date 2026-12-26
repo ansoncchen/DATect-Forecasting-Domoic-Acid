@@ -25,7 +25,7 @@ from backend.band import REPO_ROOT
 from forecasting.metrics import alert_parts, exceeds, onset_scores
 from forecasting.tuned_config import get_eval_windows
 
-Window = Literal["holdout", "validation"]
+Window = Literal["holdout", "validation", "recent"]
 BAND_PREDICTIONS_PATH = "results/conformal_band/band_predictions.parquet"
 ROW_COLUMNS = ["date", "anchor_date", "site", "actual_da", "predicted_da", "naive_prediction",
                "predicted_da_linear", "spike_probability", "spike_alert", "band_lo", "band_hi", "p_exceed"]
@@ -55,7 +55,7 @@ def _band_predictions() -> pd.DataFrame:
     return frame
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _window_frame(window: Window) -> pd.DataFrame:
     rows = pd.read_parquet(_run_path(window, "parquet"))
     rows["date"] = pd.to_datetime(rows["date"])
@@ -65,7 +65,7 @@ def _window_frame(window: Window) -> pd.DataFrame:
     return rows[ROW_COLUMNS].sort_values(["date", "site"], kind="stable").reset_index(drop=True)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _window_json(window: Window) -> dict:
     with open(_run_path(window, "json")) as f:
         return json.load(f)

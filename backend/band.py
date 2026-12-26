@@ -33,7 +33,7 @@ from forecasting.conformal import (
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ERROR_HISTORY_PATH = "results/chronological/chronological_regression_ensemble_20030101_20240101.parquet"
+ERROR_HISTORY_PATH = "results/chronological/chronological_regression_ensemble_20030101_20261130.parquet"
 BAND_EVAL_PATH = "results/conformal_band/band_eval.json"
 MIN_CALIBRATION = 30
 

@@ -222,13 +222,14 @@ feature because the score rises with it (r ~ 0.4-0.5): it partly tracks clear sk
 ## Results
 
 All current numbers, their protocol and history are in `docs/CORRECTED_NUMBERS.md`.
-Headline (2022–2023 holdout, every real measurement, commit `edf64987`, one random forest
-at every beach): R² 0.482 [0.218, 0.647], MAE 7.31 ug/g, spike recall 0.833, F2 0.723,
-N = 409; the hybrid alert catches 19 of 27 onsets (last known value < 20, measurement ≥ 20).
+Headline (2022–2023 holdout, every real measurement, commit `6dba3e83`, one random forest
+at every beach, 19 inputs): R² 0.471 [0.249, 0.611], MAE 7.38 ug/g, spike recall 0.857, F2
+0.739, N = 409; the hybrid alert catches 20 of 27 onsets (last known value < 20, measurement
+≥ 20) and alarms on 39% of quiet weeks. With the 44 inputs used until December 2026
+(`edf64987`): R² 0.482, 19 onsets, 30.5% of quiet weeks. Same accuracy, worse alert.
 Training rows need a last known value (`DATECT_TRAIN_REQUIRE_HISTORY`): each beach's first
-measured week, median-imputed, made the forest over-forecast quiet weeks before 2016;
-without it the all-years MAE is 6.08, not 6.86. The over-forecast after large events
-(2016-2018, holdout) remains.
+measured week, median-imputed, made the forest over-forecast quiet weeks before 2016. The
+over-forecast after large events (2016-2018, holdout) remains.
 `tests/test_chronological_eval_smoke.py` pins it, and `tests/test_track_record.py` pins the
 track-record counts served to the dashboard; change them together.
 

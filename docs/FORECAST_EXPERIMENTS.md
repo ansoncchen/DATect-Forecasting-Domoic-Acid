@@ -293,6 +293,10 @@ against 15.0 µg/g, 51 samples) and its alert caught 2 of 4 sudden rises. It was
 was scored on 2022–2023; that window is read once more to report the new headline numbers. A's
 results are at commit `8c046755`.
 
+**On 2022–2023, read once after adoption (A / F, N = 409):** R² 0.482 / 0.471, MAE 7.31 / 7.38,
+onsets caught 19 / 20 of 27, quiet weeks alarmed 30.5% / 39.0%, onset AUC 0.773 / 0.705. The
+same picture as 2019–2021: equal forecasts, more false alarms.
+
 ## 4. Shortlist and one-time holdout check
 
 Five changes were fixed from validation and 2015–2018, committed, then run once on the

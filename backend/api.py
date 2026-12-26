@@ -19,7 +19,7 @@ from pydantic import BaseModel
 
 from forecasting import ForecastEngine
 import config
-from backend import band
+from backend import band, live
 from backend.band import forecast_band
 from forecasting.metrics import alert_parts
 from forecasting.raw_data_forecaster import load_raw_da_measurements
@@ -238,6 +238,15 @@ def get_metrics_summary():
         return clean_for_json(_load_metrics_summary())
     except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=f"Evaluation results not found: {e}") from e
+
+
+@app.get("/api/live")
+def get_live():
+    """The coming week's forecasts and their score so far, from the daily update."""
+    body = live.latest()
+    if body is None:
+        raise HTTPException(status_code=503, detail="The current forecasts could not be loaded.")
+    return body
 
 
 @app.get("/api/config")

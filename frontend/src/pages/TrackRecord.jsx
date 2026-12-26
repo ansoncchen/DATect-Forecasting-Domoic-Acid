@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useConfig } from '../context/ConfigContext'
-import { getSiteHistory, getTrackRecord } from '../services/datect'
+import { getLive, getSiteHistory, getTrackRecord } from '../services/datect'
 import { buildGroundTraces } from '../lib/groundTraces'
 import { exportCsv } from '../lib/csv'
 import { jumpDefinition, rangeAtRisesText } from '../lib/copy'
@@ -8,6 +8,7 @@ import { formatPct, formatStat, formatValue } from '../lib/format'
 import Panel from '../components/ui/Panel'
 import More from '../components/ui/More'
 import Caution from '../components/ui/Caution'
+import LiveScore from '../components/LiveScore'
 import Plot from '../utils/Plot'
 import AlertLevelTable from '../components/trackrecord/AlertLevelTable'
 import WindowSelector from '../components/trackrecord/WindowSelector'
@@ -85,7 +86,18 @@ function TrackRecordPage({ config }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [live, setLive] = useState(null)
   const latest = useRef(0)
+
+  useEffect(() => {
+    let shown = true
+    getLive()
+      .then((l) => shown && setLive(l))
+      .catch(() => {}) // the test-years record stands without it
+    return () => {
+      shown = false
+    }
+  }, [])
 
   useEffect(() => {
     const id = ++latest.current
@@ -113,6 +125,7 @@ function TrackRecordPage({ config }) {
           available at the time, and then compared with what the lab found.
         </p>
       </div>
+      {live && <LiveScore score={live.score} config={config} />}
       <WindowSelector config={config} windowName={windowName} site={site} onWindow={setWindowName} onSite={setSite} />
       {error && <Caution>{error}</Caution>}
       {loading && !data && !error && <p className="text-sm text-gray-500">Loading</p>}

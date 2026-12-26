@@ -20,7 +20,7 @@ function ForecastCells({ row, config }) {
     <>
       <td className="pr-3">
         <span className="font-medium">{formatValue(row.value)}</span>{' '}
-        {row.band && <span className="block sm:inline text-xs sm:text-sm text-gray-500 whitespace-nowrap">(likely {formatValue(row.band.lo)}–{formatValue(row.band.hi)})</span>}
+        {row.band && <span className="block sm:inline text-xs sm:text-sm text-gray-500 sm:whitespace-nowrap">(likely {formatValue(row.band.lo)}–{formatValue(row.band.hi)})</span>}
       </td>
       <td className="pr-3"><LevelTag level={levelKey(row.alert)} config={config} /></td>
     </>

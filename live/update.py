@@ -34,29 +34,46 @@ from live import results
 HORIZON = pd.Timedelta(days=config.FORECAST_HORIZON_DAYS)
 # Older than this, the last result says too little about next week: show no forecast
 MAX_RESULT_AGE_DAYS = 45
+SHEET_SPAN = pd.Timedelta(days=460)  # Oregon's sheet covers about 13 months
+MAX_LOST = 2  # rows an agency may withdraw from a page at once; more looks like a broken page
 SAMPLE_COLUMNS = ["source", "site", "place", "species", "date", "raw", "value"]
 SAMPLE_ORDER = ["source", "place", "date", "species", "raw"]
 FORECAST_COLUMNS = ["issued", "target", "site", "forecast", "lo", "hi", "score", "alert", "level",
                     "last_value", "last_date", "commit"]
 
 
+def plausible(fetched: pd.DataFrame, today: pd.Timestamp) -> pd.DataFrame:
+    """The rows without those a mistyped date puts in the future or, on Oregon's 13-month sheet,
+    years back. They are reported and left out until the agency corrects them."""
+    wrong = (fetched["date"] > today) | ((fetched["source"] == "ODA") & (fetched["date"] < today - SHEET_SPAN))
+    if wrong.any():
+        dates = ", ".join(sorted(fetched.loc[wrong, "date"].dt.strftime("%Y-%m-%d").unique()))
+        print(f"::warning::left out {int(wrong.sum())} results with an impossible date: {dates}")
+    return fetched[~wrong]
+
+
 def merge_samples(saved: pd.DataFrame | None, fetched: pd.DataFrame, today: pd.Timestamp) -> pd.DataFrame:
     """The pages' rows, plus saved Oregon rows the sheet no longer reaches back to.
 
-    Within the dates a page still covers the page wins, so an agency's correction is taken over.
-    A result already seen keeps its ``first_seen``. A page that lost results raises.
+    Within the dates a page covers the page wins, so an agency's correction is taken over. Its
+    oldest date may be cut off part-way: with fewer rows than saved, the saved ones win there. A result already seen keeps
+    its ``first_seen``. A page (each Washington beach, or Oregon's sheet) that lost results raises.
     """
     if saved is None or saved.empty:
         return fetched.assign(first_seen=pd.NaT).sort_values(SAMPLE_ORDER, kind="stable")
+    page = lambda d: d["source"].where(d["source"] == "ODA", d["place"])  # noqa: E731
     parts = []
-    for source, new in fetched.groupby("source"):
-        old = saved[saved["source"] == source]
-        covered = old["date"] >= new["date"].min()
-        if new["date"].max() < old["date"].max() or len(new) < 0.95 * covered.sum():
-            raise ValueError(f"{source}: the page has fewer results than before "
-                             f"({len(new)} rows to {new['date'].max():%Y-%m-%d}, "
-                             f"had {covered.sum()} to {old['date'].max():%Y-%m-%d})")
-        parts += [old[~covered], new.assign(first_seen=today)]
+    for name in sorted({*page(saved), *page(fetched)}):
+        old, new = saved[page(saved) == name], fetched[page(fetched) == name]
+        start = new["date"].min()
+        expected = old[old["date"] > start]
+        lost = len(expected) - int((new["date"] > start).sum())
+        if new.empty or lost > MAX_LOST or (lost > 0 and new["date"].max() < old["date"].max()):
+            raise ValueError(f"{name}: the page has fewer results than before "
+                             f"({len(new)} rows to {new['date'].max()}, saved to {old['date'].max()})")
+        cut = (old["date"] == start).sum() > (new["date"] == start).sum()
+        parts += [old[(old["date"] < start) | (cut & (old["date"] == start))],
+                  new[(new["date"] > start) | (not cut)].assign(first_seen=today)]
     merged = pd.concat([p.astype({"first_seen": "datetime64[ns]"}) for p in parts if len(p)], ignore_index=True)
     # Same-day duplicates are real, so number them before matching rows to the saved ones
     key = ["source", "place", "species", "date", "raw"]
@@ -139,7 +156,8 @@ def latest(samples: pd.DataFrame, forecasts: pd.DataFrame, today: pd.Timestamp) 
         row = None if now.empty else now.iloc[0]
         sites.append({
             "site": site,
-            "results": [{"date": day(r.date), "value": float(r.value), "printed": str(r.raw).rstrip(".")}
+            "results": [{"date": day(r.date), "value": float(r.value), "printed": str(r.raw).rstrip("."),
+                         "species": r.species}
                         for r in recent.itertuples()],
             "forecast": None if row is None else {
                 "value": float(row["forecast"]),
@@ -157,7 +175,7 @@ def update(state: Path, pages: Path, today: pd.Timestamp, commit: str) -> dict:
     samples_path, forecasts_path = state / "samples.csv", state / "forecasts.csv"
     saved = (pd.read_csv(samples_path, parse_dates=["date", "first_seen"], dtype={"raw": str},
                         float_precision="round_trip") if samples_path.exists() else None)
-    samples = merge_samples(saved, results.collect(pages, pages), today)
+    samples = merge_samples(saved, plausible(results.collect(pages, pages), today), today)
     earlier = (pd.read_csv(forecasts_path, parse_dates=["issued", "target", "last_date"],
                            float_precision="round_trip")
                if forecasts_path.exists() else pd.DataFrame(columns=FORECAST_COLUMNS))

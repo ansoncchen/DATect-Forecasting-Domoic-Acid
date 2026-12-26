@@ -50,3 +50,18 @@ def test_no_update_at_all_is_a_503(source):
     source["next"] = requests.ConnectionError("down")
     with TestClient(app) as client:
         assert client.get("/api/live").status_code == 503
+
+
+def test_a_failed_first_download_is_retried_soon(source, monkeypatch):
+    source["next"] = requests.ConnectionError("down")
+    assert live.latest() is None
+    source["next"] = BODY
+    monkeypatch.setattr(live, "RETRY_SECONDS", 0)
+    assert live.latest() == BODY
+
+
+def test_a_slow_refresh_does_not_hold_up_other_visitors(source):
+    live._state["body"] = BODY
+    with live._lock:  # someone else is downloading
+        assert live.latest() == BODY
+    assert source["calls"] == 0

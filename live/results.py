@@ -4,13 +4,13 @@
   Oregon      the Dept. of Agriculture's current sheet, a PDF covering about the last 13 months
 
 A page whose layout changed raises: a wrong number is worse than a late one. Committed rows are
-never changed; results dated from 2024-01-01 are appended, and the weekly rows after 2023 hold
+never changed; results dated from 2023-12-01 are appended, and the weekly rows after 2023 hold
 only ``da`` (the model uses no satellite, climate or cell-count column).
 
 Two choices that matter:
 
 * Oregon prints non-detects as ``<5.5``. The committed Oregon files write theirs as 0, so 0 is
-  what the model gets here too.
+  their ``value`` here too, for the model and for the score.
 * No source covers Oregon from December 2023 to early November 2025. Those weeks were sampled, we
   just lack the results, so ``da`` stays empty and they are not trained on.
 """
@@ -37,7 +37,7 @@ OREGON_URL = "https://www.oregon.gov/oda/Documents/Publications/FoodSafety/Curre
 # no page; Mocrocks, just south of it, is a different series.
 WDFW_PAGES = {"kalaloch": "Kalaloch", "copalis": "Copalis", "twin-harbors": "Twin Harbors",
               "long-beach": "Long Beach"}
-LIVE_START = pd.Timestamp("2024-01-01")
+LIVE_START = pd.Timestamp("2023-12-01")  # the committed Washington files end on 2023-11-30
 MAX_BYTES, TIMEOUT = 5_000_000, 45
 
 
@@ -158,6 +158,7 @@ def collect(wdfw_dir: Path, oregon_dir: Path) -> pd.DataFrame:
     odd = x["value"].isna() & ~x["raw"].isin(["-", "--", "TBD"]) & x["raw"].notna()
     if odd.any():
         raise ValueError(f"unknown DA values: {sorted(x.loc[odd, 'raw'].unique())}")
+    x.loc[(x["source"] == "ODA") & x["raw"].str.startswith("<", na=False), "value"] = 0.0
     return x[["source", "site", "place", "species", "date", "raw", "value"]]
 
 
@@ -205,8 +206,8 @@ def weekly_da(files: dict[str, str], weeks: pd.DataFrame) -> pd.Series:
 def extend_weekly_table(samples: pd.DataFrame, files: dict[str, str], today: pd.Timestamp) -> pd.DataFrame:
     """The committed weekly table plus one row per week up to ``today``, for beaches with live samples.
 
-    ``da`` is recomputed for all weeks, then required to equal the committed column on every
-    committed row.
+    ``da`` is recomputed for all weeks and must equal the committed column, except in the
+    committed weeks of December 2023, which hold decay fill where we now have samples.
     """
     old = pd.read_parquet(ROOT / config.FINAL_OUTPUT_PATH)
     old_dates = pd.to_datetime(old["date"], format="%m/%d/%Y")
@@ -215,9 +216,11 @@ def extend_weekly_table(samples: pd.DataFrame, files: dict[str, str], today: pd.
     new = pd.DataFrame([(w, s) for s in sorted(live["site"].unique()) for w in weeks], columns=["Date", "Site"])
     da = weekly_da(files, pd.concat([pd.DataFrame({"Date": old_dates, "Site": old["site"]}), new],
                                     ignore_index=True)).to_numpy()
-    if not (da[:len(old)] == old["da"].to_numpy()).all():
+    resampled = old["site"].isin(live["site"]) & (old_dates + pd.Timedelta(days=6) >= LIVE_START)
+    if not ((da[:len(old)] == old["da"].to_numpy()) | resampled.to_numpy()).all():
         raise AssertionError("the rebuilt da column differs from the committed one")
 
+    old["da"] = da[:len(old)]
     added = new.rename(columns={"Date": "date", "Site": "site"}).assign(da=da[len(old):])
     # Oregon was sampled in the source gap, we lack the results: leave those weeks unfilled
     first = live[live["source"] == "ODA"].groupby("site")["date"].min()

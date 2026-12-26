@@ -52,7 +52,9 @@ function BeachTable({ live, holdout, config }) {
                 {row.lastMeasurement ? (
                   <>
                     {row.lastMeasurement.printed}{' '}
-                    <span className="block sm:inline text-xs sm:text-sm text-gray-500">on {formatDate(row.lastMeasurement.date)}</span>
+                    <span className="block sm:inline text-xs sm:text-sm text-gray-500">
+                      {row.lastMeasurement.species.toLowerCase()}, {formatDate(row.lastMeasurement.date)}
+                    </span>
                   </>
                 ) : (
                   <span className="text-gray-500">none public</span>
@@ -118,7 +120,8 @@ export default function ThisWeek() {
         <BeachTable live={live} holdout={holdout} config={config} />
         <p className="text-xs text-gray-500 mt-3">
           A beach gets a forecast when its last public result is at most {live.maxResultAgeDays} days old. &quot;&lt;&quot;
-          means too little toxin to measure.
+          means too little toxin to measure. A result is for the species named: razor clams and mussels at the same beach
+          can differ, and the forecast does not tell them apart.
         </p>
         {holdout && (
           <p className="text-xs text-gray-500 mt-1">{falseAlarmText(holdout.overall, config.windows.holdout.label)}</p>
@@ -128,7 +131,7 @@ export default function ThisWeek() {
             {live.sites.filter((s) => s.lastMeasurement).map((s) => (
               <li key={s.site}>
                 <span className="font-medium">{s.site}:</span>{' '}
-                {s.recentMeasurements.map((m) => `${m.printed} on ${formatDate(m.date)}`).join(', ')}
+                {s.recentMeasurements.map((m) => `${m.printed} (${m.species.toLowerCase()}, ${formatDate(m.date)})`).join(', ')}
               </li>
             ))}
           </ul>

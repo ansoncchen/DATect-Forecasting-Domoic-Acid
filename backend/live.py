@@ -15,15 +15,22 @@ logger = logging.getLogger(__name__)
 URL = os.getenv("DATECT_LIVE_URL",
                 "https://raw.githubusercontent.com/ansoncchen/DATect-Forecasting-Domoic-Acid/live-data/latest.json")
 REFRESH_SECONDS = 600
+RETRY_SECONDS = 15  # after a failed first download, when there is nothing to show
 _lock = threading.Lock()
 _state = {"checked": None, "body": None}
 
 
 def latest() -> dict | None:
-    """The newest update, at most ``REFRESH_SECONDS`` old; None if none was ever read."""
-    with _lock:
+    """The newest update, about ``REFRESH_SECONDS`` old at most; None if none was ever read.
+
+    While one request downloads, the others get the copy in memory; they wait only if there is none.
+    """
+    if not _lock.acquire(blocking=_state["body"] is None):
+        return _state["body"]
+    try:
         now = time.monotonic()
-        if _state["checked"] is None or now - _state["checked"] >= REFRESH_SECONDS:
+        wait = RETRY_SECONDS if _state["body"] is None else REFRESH_SECONDS
+        if _state["checked"] is None or now - _state["checked"] >= wait:
             _state["checked"] = now
             try:
                 response = requests.get(URL, timeout=8)
@@ -35,3 +42,5 @@ def latest() -> dict | None:
             except (requests.RequestException, ValueError, TypeError) as e:
                 logger.warning("live update not read: %s", e)
         return _state["body"]
+    finally:
+        _lock.release()

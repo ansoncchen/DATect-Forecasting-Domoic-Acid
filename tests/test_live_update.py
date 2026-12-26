@@ -88,7 +88,7 @@ def test_latest_shows_a_non_detect_as_printed_and_every_beach(no_model, tmp_path
     latest = json.loads((tmp_path / "latest.json").read_text())
     assert latest["target"] == "2030-01-17" and len(latest["sites"]) == 10
     newport = next(s for s in latest["sites"] if s["site"] == "Newport")
-    assert newport["results"] == [{"date": "2030-01-05", "value": 5.5, "printed": "<5.5"}]
+    assert newport["results"] == [{"date": "2030-01-05", "value": 5.5, "printed": "<5.5", "species": "Mussels"}]
     assert [s["site"] for s in latest["sites"] if s["forecast"]] == ["Newport"]
 
 
@@ -100,3 +100,48 @@ def test_a_failed_update_writes_nothing(no_model, tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         update.update(tmp_path, tmp_path, D("2030-01-10"), "a")
     assert not list(tmp_path.iterdir())
+
+
+def test_a_repeated_oregon_non_detect_costs_the_last_value_nothing(tmp_path, monkeypatch):
+    """The score must use the 0 the model gets for "<5.5", or it would favour the model."""
+    sheet = pd.DataFrame({"date": [D("2030-01-08")], "place": ["Seal Rock"], "species": ["Mussels"], "raw": ["<5.5"]})
+    monkeypatch.setattr(results, "parse_oregon", lambda text: sheet)
+    monkeypatch.setattr(results, "oregon_text", lambda folder: "")
+    monkeypatch.setattr(results, "WDFW_PAGES", {})
+    samples = results.collect(tmp_path, tmp_path).assign(first_seen=D("2030-01-12"))
+    s = update.summary(update.scored(forecast_rows(("2030-01-01", 1.2, 0.0, False)), samples))
+    assert s["mae_last_value"] == 0 and s["mae"] == pytest.approx(1.2)
+
+
+def wdfw(beach, *items):
+    return rows(*items, source="WDFW", site=beach, place=beach)
+
+
+def test_one_washington_page_that_lost_results_is_refused_though_the_others_are_current():
+    many = [(f"2030-01-{d:02d}", "3") for d in range(1, 21)]
+    saved = update.merge_samples(None, pd.concat([wdfw("a", *many), wdfw("b", *many)]), D("2030-01-21"))
+    for left in (many[:-1], many[:-5], []):
+        pages = pd.concat([wdfw("a", *many), wdfw("b", *left)]) if left else wdfw("a", *many)
+        with pytest.raises(ValueError, match="b: the page has fewer"):
+            update.merge_samples(saved, pages, D("2030-01-22"))
+
+
+def test_a_corrected_newest_date_is_accepted():
+    saved = update.merge_samples(None, rows(("2030-01-05", "3"), ("2030-02-05", "4")), D("2030-02-10"))
+    fixed = update.merge_samples(saved, rows(("2030-01-05", "3"), ("2030-02-04", "4")), D("2030-02-11"))
+    assert fixed["date"].max() == D("2030-02-04") and len(fixed) == 2
+
+
+def test_an_impossible_date_neither_stops_the_update_nor_erases_saved_history(capsys):
+    today = D("2030-03-01")
+    saved = update.merge_samples(None, rows(("2029-01-20", "7"), ("2029-02-20", "3"), ("2030-02-05", "4")), today)
+    page = rows(("2019-02-20", "3"), ("2029-03-20", "2"), ("2030-02-05", "4"), ("2031-02-20", "9"))
+    merged = update.merge_samples(saved, update.plausible(page, today), today)
+    assert merged["date"].tolist() == [D("2029-01-20"), D("2029-02-20"), D("2029-03-20"), D("2030-02-05")]
+    assert "::warning::left out 2 results" in capsys.readouterr().out
+
+
+def test_a_sheet_that_cuts_its_oldest_date_part_way_keeps_the_saved_rows():
+    saved = update.merge_samples(None, rows(("2030-01-05", "3"), ("2030-01-05", "8"), ("2030-02-05", "4")), D("2030-02-10"))
+    merged = update.merge_samples(saved, rows(("2030-01-05", "8"), ("2030-02-05", "4")), D("2030-02-11"))
+    assert sorted(merged["raw"]) == ["3", "4", "8"]

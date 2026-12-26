@@ -141,9 +141,9 @@ describe('toLive', () => {
     issued: '2030-01-10', target: '2030-01-17', max_result_age_days: 45, score: { n: 0, since: '2030-01-10' },
     sites: [
       { site: 'Quinault', results: [], forecast: null },
-      { site: 'Newport', results: [{ date: '2030-01-05', value: 5.5, printed: '<5.5' }],
+      { site: 'Newport', results: [{ date: '2030-01-05', value: 5.5, printed: '<5.5', species: 'Mussels' }],
         forecast: { value: 2, band: null, score: 0.05, alert: false, level: 'Quiet' } },
-      { site: 'Copalis', results: [{ date: '2030-01-05', value: 30, printed: '30' }],
+      { site: 'Copalis', results: [{ date: '2030-01-05', value: 30, printed: '30', species: 'Razor Clams' }],
         forecast: { value: 25, band: { lo: 9, hi: 60 }, score: 0.9, alert: true, level: null } },
     ],
   }

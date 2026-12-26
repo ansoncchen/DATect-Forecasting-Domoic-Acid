@@ -141,7 +141,9 @@ export default function ThisWeek() {
       <p className="text-xs text-gray-500">
         Lab results: <a className={link} href="https://wdfw.wa.gov/fishing/basics/domoic-acid">Washington Department of Fish and Wildlife</a>{' '}
         and <a className={link} href="https://www.oregon.gov/oda/Documents/Publications/FoodSafety/CurrentBiotoxinData.pdf">Oregon Department of Agriculture</a>.
-        This is a copy, not the official WDFW document, and WDFW cannot guarantee its accuracy.
+        Washington results: This is a reproduction of a Washington Department of Fish and Wildlife document and is not the
+        official document or regulations of the Washington Department of Fish and Wildlife. The accuracy of the
+        reproduction cannot be guaranteed by WDFW.
       </p>
     </div>
   )

@@ -86,6 +86,7 @@ def test_a_second_run_the_same_day_keeps_what_was_issued(no_model, tmp_path):
 def test_latest_shows_a_non_detect_as_printed_and_every_beach(no_model, tmp_path):
     update.update(tmp_path, tmp_path, D("2030-01-10"), "a")
     latest = json.loads((tmp_path / "latest.json").read_text())
+    assert "cannot be guaranteed by WDFW" in " ".join((tmp_path / "README.md").read_text().replace(">", " ").split())
     assert latest["target"] == "2030-01-17" and len(latest["sites"]) == 10
     newport = next(s for s in latest["sites"] if s["site"] == "Newport")
     assert newport["results"] == [{"date": "2030-01-05", "value": 5.5, "printed": "<5.5", "species": "Mussels"}]

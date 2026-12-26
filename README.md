@@ -195,7 +195,7 @@ A spike is an actual DA of 20 µg/g or more.
 
 The model uses the toxin results only; the other columns stay in the dataset, which ends in 2023.
 
-- **Current results** (from 2024): [WDFW](https://wdfw.wa.gov/fishing/basics/domoic-acid) beach pages and the [Oregon Department of Agriculture](https://www.oregon.gov/oda/food-safety/shellfish/pages/shellfish-closures.aspx) sheet, copied daily to the `live-data` branch. These copies are not the official documents, and the agencies do not guarantee their accuracy
+- **Current results** (from 2024): [WDFW](https://wdfw.wa.gov/fishing/basics/domoic-acid) beach pages and the [Oregon Department of Agriculture](https://www.oregon.gov/oda/food-safety/shellfish/pages/shellfish-closures.aspx) sheet, copied daily to the `live-data` branch. For the Washington results: "This is a reproduction of a Washington Department of Fish and Wildlife document and is not the official document or regulations of the Washington Department of Fish and Wildlife. The accuracy of the reproduction cannot be guaranteed by WDFW."
 - **Satellite** (NOAA CoastWatch ERDDAP): MODIS-Aqua chlorophyll-a, SST, PAR, fluorescence line height, K490 (8-day composites), plus chlorophyll and SST anomalies
 - **Climate indices**: PDO and ONI (2-month reporting delay enforced); BEUTI upwelling (daily)
 - **Streamflow**: USGS Columbia River discharge (gauge 14246900)

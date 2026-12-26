@@ -1,5 +1,10 @@
 """Shared pytest fixtures."""
+import os
+
 import pytest
+
+# Tests never read the live site's data: nothing listens here, so the API falls back
+os.environ["DATECT_LIVE_URL"] = "http://127.0.0.1:9"
 
 
 @pytest.fixture(scope="class")

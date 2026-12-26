@@ -164,7 +164,7 @@ DATect-Forecasting-Domoic-Acid/
 ## Using the Dashboard
 
 1. This week: each beach's last public lab result, the forecast for a week ahead with its range and alert level, and how the live forecasts have done so far.
-2. Past weeks: pick a site and a forecast date. The page shows the predicted DA with its error range, the spike alert level, the latest measurement before the forecast, and, for a past week, what happened.
+2. Past weeks: pick a site and a forecast date. The page shows the predicted DA with its error range, the spike alert level, the latest measurement before the forecast, and what happened. It runs from 2003 to this week; no forecast is shown when the last lab result is more than 45 days old.
 3. Track record: how the forecasts performed on the 2022–2023 holdout and the 2019–2021 validation windows.
 4. Data explorer and About: the toxin at every site and the algae beside it over time, and the method and its limits.
 
@@ -193,9 +193,9 @@ A spike is an actual DA of 20 µg/g or more.
 
 ## Data Sources
 
-The model uses the toxin results only; the other columns stay in the dataset, which ends in 2023.
+The model uses the toxin results only. The other columns stay in the dataset and end in 2023.
 
-- **Current results** (from 2024): [WDFW](https://wdfw.wa.gov/fishing/basics/domoic-acid) beach pages and the [Oregon Department of Agriculture](https://www.oregon.gov/oda/food-safety/shellfish/pages/shellfish-closures.aspx) sheet, copied daily to the `live-data` branch. For the Washington results: "This is a reproduction of a Washington Department of Fish and Wildlife document and is not the official document or regulations of the Washington Department of Fish and Wildlife. The accuracy of the reproduction cannot be guaranteed by WDFW."
+- **Results from December 2023**: [WDFW](https://wdfw.wa.gov/fishing/basics/domoic-acid) beach pages and the [Oregon Department of Agriculture](https://www.oregon.gov/oda/food-safety/shellfish/pages/shellfish-closures.aspx) sheet (its December 2023 to November 2025 results come from the Internet Archive's copies, listed in `data/raw/state-results/`). New ones are copied daily to the `live-data` branch. For the Washington results: "This is a reproduction of a Washington Department of Fish and Wildlife document and is not the official document or regulations of the Washington Department of Fish and Wildlife. The accuracy of the reproduction cannot be guaranteed by WDFW."
 - **Satellite** (NOAA CoastWatch ERDDAP): MODIS-Aqua chlorophyll-a, SST, PAR, fluorescence line height, K490 (8-day composites), plus chlorophyll and SST anomalies
 - **Climate indices**: PDO and ONI (2-month reporting delay enforced); BEUTI upwelling (daily)
 - **Streamflow**: USGS Columbia River discharge (gauge 14246900)

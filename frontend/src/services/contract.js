@@ -9,7 +9,7 @@ import { windowLabel } from '../lib/format'
  *   spikeThreshold: number, regressionAlert: number, classifierCutoff: number,
  *   levels: { name: string, cutoff: number | null }[],
  *   categories: { lo: number, hi: number, label: string }[],
- *   windows: { validation: Window, holdout: Window },
+ *   windows: { validation: Window, holdout: Window, recent: Window },
  *   bandLevel: number, newestMeasurement: string, latestWeek: string,
  *   sites: string[], dateRange: { min: string, max: string }
  * }} Config
@@ -102,6 +102,7 @@ export function toConfig(raw, rawSites) {
     windows: {
       validation: toWindow('validation', w.validation_start, w.validation_end),
       holdout: toWindow('holdout', w.holdout_start, w.holdout_end),
+      recent: toWindow('recent', w.recent_start, w.recent_end),
     },
     bandLevel: raw.band_level,
     newestMeasurement: raw.newest_measurement_date,

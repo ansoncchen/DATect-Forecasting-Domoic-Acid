@@ -1,6 +1,8 @@
 import React from 'react'
 import Panel from '../ui/Panel'
 
+const NOTES = { recent: 'newest', holdout: 'held out', validation: 'used for tuning' }
+
 /**
  * @param {{ config: import('../../services/contract').Config, windowName: string, site: string,
  *   onWindow: (name: string) => void, onSite: (site: string) => void }} props
@@ -13,9 +15,9 @@ export default function WindowSelector({ config, windowName, site, onWindow, onS
         <div>
           <label htmlFor="window" className="block text-xs text-gray-500 mb-1">Years</label>
           <select id="window" value={windowName} onChange={(e) => onWindow(e.target.value)} className={select}>
-            {['holdout', 'validation'].map((n) => (
+            {['recent', 'holdout', 'validation'].map((n) => (
               <option key={n} value={n}>
-                {config.windows[n].label} ({n === 'holdout' ? 'held out' : 'used for tuning'})
+                {config.windows[n].label} ({NOTES[n]})
               </option>
             ))}
           </select>

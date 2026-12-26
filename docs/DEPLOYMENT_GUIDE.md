@@ -18,7 +18,7 @@ The store is a directory holding one Delta table that the API reads with `deltal
 
 | Table | Contents | Built by |
 |---|---|---|
-| `forecasts` | `generate_single_forecast` output for every (site, week) in `final_output.parquet`, model `ensemble`, 10,950 entries | `datect_spark/forecast_serving.py precompute` |
+| `forecasts` | `generate_single_forecast` output for every (site, week) in `final_output.parquet`, model `ensemble`, 12,318 entries | `datect_spark/forecast_serving.py precompute` |
 
 Every row carries a **config hash**: a hash of `forecasting/*.py`, `config.py`, `backend/visualizations.py`, `backend/records.py` (how rows are written), the tuned JSON, `final_output.parquet`, the raw DA CSVs, the `DATECT_*` variables the engine reads (all but `DATECT_TEMPORAL_HOLDOUT_CUTOFF`), the model-library versions, the CPU architecture and the Python version. The API serves only rows whose hash equals its own; anything else is computed on demand, and `/health` reports stale rows. **Rebuild the store whenever code, config or data change** — at the commit you deploy. The image pins the model libraries to the versions the store is built with (`constraints.txt`, matching the Hyak Spark env), and uses the same Python (3.10), so a store built on Hyak at the deployed commit matches the image's hash (CI prints both hashes; the image build refuses a stale or incomplete store).
 
@@ -74,14 +74,15 @@ Free-tier limits: 512 MB RAM (the API peaks around 330 MB), 0.1 CPU, and the ser
 
 `.github/workflows/live-update.yml` runs every day at 16:17 UTC. It downloads the four WDFW beach
 pages and Oregon's sheet, saves new results, issues each beach's forecast for a week ahead, scores
-earlier forecasts, and commits the three files to the `live-data` branch (created on the first
-run). The site reads `latest.json` from there within 10 minutes; nothing is deployed.
+earlier forecasts, and commits the files to the `live-data` branch (created on the first
+run). The site reads `latest.json` (This week) and `weeks.json` (Past weeks after the committed
+dataset) from there within 10 minutes; nothing is deployed.
 
 - **Run it now:** `gh workflow run live-update.yml`.
 - **It failed:** nothing was saved, and the site says updates have stopped after more than two days.
   Usually a page changed: fix the parser in `live/results.py`, whose tests use made-up pages.
 - **Missed days** are not filled in: a forecast made later would not be a forecast.
-- `DATECT_LIVE_URL` points the API at another `latest.json`, for local work.
+- `DATECT_LIVE_URL` points the API at another copy of the branch's files, for local work.
 
 ## The production image (`Dockerfile.production`)
 

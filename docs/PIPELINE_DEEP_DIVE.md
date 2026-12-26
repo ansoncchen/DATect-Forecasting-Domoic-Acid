@@ -117,7 +117,7 @@ Tests: `tests/test_leakage_audit.py`.
 
 `data/processed/final_output.parquet` (tracked in git):
 
-- One row per site per Monday, `config.START_DATE` → `config.END_DATE` (2003-01-06 to 2023-12-25): 10 sites × 1,095 weeks = 10,950 rows.
+- One row per site per Monday from 2003-01-06: 10 sites × 1,095 weeks to 2023-12-25, then 9 sites × 152 weeks to 2026-11-23 (none for Quinault, which has no newer public results) = 12,318 rows. After 2023 only `da` is filled (`scripts/data/add_state_results.py`). The daily update adds the weeks from `config.DATASET_END` on.
 - **33 columns**: `date`, `site`, `lat`, `lon`, `oni`, `pdo`, `discharge`, `da`, `pn`, `beuti`, 7 satellite columns (`chla-anom`, `modis-chla`, `modis-flr`, `modis-k490`, `modis-par`, `modis-sst`, `sst-anom`) and 16 OAD columns (14 score features + 2 cloud fractions, below).
 - Column names are lowercase. `date` is stored as a string `"MM/DD/YYYY"`; call `pd.to_datetime(df["date"])` before joins.
 - `da` and `pn` are gap-filled weekly series used as training targets/features. Evaluation never scores against them; it uses the raw measurements in `data/raw/da-input/`.

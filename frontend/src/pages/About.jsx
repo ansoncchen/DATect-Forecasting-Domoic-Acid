@@ -56,7 +56,7 @@ function AboutPage({ config }) {
         <p>
           DATect is a research project that forecasts next week&apos;s toxin level at beaches on the Washington and
           Oregon coast. Every day it reads the states&apos; newest lab results and makes new forecasts. The Past weeks
-          page shows how it would have done from 2003 to 2023.
+          page shows how it would have done since 2003.
         </p>
       </Section>
 
@@ -112,8 +112,8 @@ function AboutPage({ config }) {
       <Section title="Limits">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            Some beaches have no current forecast, because no recent lab result is public for them. Results are missing for
-            Oregon from December 2023 to early November 2025.
+            Some beaches have no current forecast, because no recent lab result is public for them. Newer Oregon results are
+            dated by the lab report, a few days after the sample was taken.
           </li>
           {weakSites.length > 0 && (
             <li>

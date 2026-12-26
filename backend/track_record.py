@@ -21,6 +21,7 @@ import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score
 
 import config
+from backend import live
 from backend.band import REPO_ROOT
 from forecasting.metrics import alert_parts, exceeds, onset_scores
 from forecasting.tuned_config import get_eval_windows
@@ -164,6 +165,9 @@ def site_history(site: str, since: str = "2019-01-01", until: str | None = None)
     """Each real measurement at ``site`` with the forecast made for it, its band,
     the classifier probability, the alert and its level."""
     bp = _band_predictions()
+    later = live.history(site)
+    if len(later):
+        bp = pd.concat([bp[HISTORY_COLUMNS], later[HISTORY_COLUMNS]], ignore_index=True)
     keep = (bp["site"] == site) & (bp["date"] >= pd.Timestamp(since))
     if until is not None:
         keep &= bp["date"] <= pd.Timestamp(until)

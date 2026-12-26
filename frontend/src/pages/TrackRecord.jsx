@@ -135,9 +135,11 @@ function TrackRecordPage({ config }) {
             <h2 className="text-base font-semibold">{site || 'All sites'}, {label}</h2>
             <p className="text-xs text-gray-500 mt-0.5">
               {scope ? `${scope.n} lab measurements. ` : ''}
-              {shownName === 'validation'
-                ? `${label} was used to tune the model, so these numbers flatter it.`
-                : `${label} was held out when the model was chosen, and has been checked many times since.`}
+              {{
+                recent: `${label} was added after the model was fixed, so it played no part in choosing it.`,
+                holdout: `${label} was held out when the model was chosen, and has been checked many times since.`,
+                validation: `${label} was used to tune the model, so these numbers flatter it.`,
+              }[shownName]}
             </p>
             {scope ? (
               <>

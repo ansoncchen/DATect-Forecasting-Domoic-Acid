@@ -126,8 +126,11 @@ def test_all_sites_returns_every_site_for_one_week(client):
     body = client.get("/api/forecast/all").json()
     assert body["date"] == config_body["latest_forecast_week"]
     assert [s["site"] for s in body["sites"]] == config_body["sites_north_to_south"]
-    assert len(engine.calls) == 10 and {c[2] for c in engine.calls} == {"regression"}
-    first = body["sites"][0]
+    # One engine call for each beach with a recent result, a reason for every other
+    assert len(engine.calls) == sum(s["error"] is None for s in body["sites"]) > 0
+    assert {c[2] for c in engine.calls} == {"regression"}
+    assert all("No recent result" in s["error"] for s in body["sites"] if s["error"])
+    first = next(s for s in body["sites"] if s["error"] is None)
     assert set(first) == {"site", "anchor_date", "predicted_da", "band", "alert", "last_measurement",
                           "source", "error"}
     assert first["alert"]["level"] in ("Quiet", "Watch", "Warning", None)
@@ -203,12 +206,12 @@ def test_enhanced_rejects_unknown_models(client):
 
 def test_all_sites_survives_one_failing_site(client):
     client.use(_FailsAt("Newport", predicted=4.0))
-    response = client.get("/api/forecast/all", params={"date": "2019-06-03"})
+    response = client.get("/api/forecast/all", params={"date": "2023-12-04"})
     assert response.status_code == 200
     sites = {s["site"]: s for s in response.json()["sites"]}
     newport = sites.pop("Newport")
     assert newport["predicted_da"] is None and newport["error"]
-    assert newport["last_measurement"] is not None and newport["anchor_date"] == "2019-05-27"
+    assert newport["last_measurement"] is not None and newport["anchor_date"] == "2023-11-27"
     assert all(s["predicted_da"] == 4.0 and s["error"] is None for s in sites.values())
 
 

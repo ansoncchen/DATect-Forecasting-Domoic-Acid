@@ -19,7 +19,7 @@ function storedSite(sites) {
   } catch {
     // storage unavailable
   }
-  return sites[0]
+  return sites.includes('Long Beach') ? 'Long Beach' : sites[0] // sampled often, year after year
 }
 
 export default function Forecast() {

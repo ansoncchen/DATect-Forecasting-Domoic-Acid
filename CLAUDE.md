@@ -114,14 +114,23 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
   reports it) until it is rebuilt, and the image build refuses a stale store. The image pins
   those libraries and Python 3.10 to the Hyak Spark env (`constraints.txt`,
   `datect_spark/env-freeze.txt`); change them together. Only the `ensemble` model's forecasts are precomputed.
-- **Live forecasts** (`live/`): `live-update.yml` runs `live/update.py` daily and commits
-  `samples.csv`, `forecasts.csv` and `latest.json` to the `live-data` branch; `/api/live`
-  (`backend/live.py`) reads the last one, so new forecasts need no deploy or store rebuild. The
-  committed dataset stays frozen at 2023: the job builds an extended copy in a temporary folder.
+- **One dataset, in two parts.** Committed: results and weekly rows before `config.DATASET_END`
+  (2026-11-30), served from the store and evaluated. After it: the daily update (`live/`).
+  `live-update.yml` runs `live/update.py` and commits `samples.csv`, `forecasts.csv`, `latest.json`
+  (This week) and `weeks.json` (Past weeks after `DATASET_END`) to the `live-data` branch;
+  `backend/live.py` reads the two JSON files, so new forecasts need no deploy or store rebuild. The
+  job builds an extended copy of the dataset in a temporary folder with the same functions.
+  To move `DATASET_END` (about once a year): `scripts/data/add_state_results.py`, then the golden
+  run, the store, the pinned numbers, and a publish. A `weeks.json` made for another
+  `DATASET_END` is ignored.
+- **Oregon dates:** results up to November 2023 carry the sampling date, later ones the report
+  date (1 to 6 days after). Satellite, climate, river and algae columns end in 2023 and are empty after.
+- **No forecast on an old result:** the API gives none when the last result is more than
+  `config.MAX_RESULT_AGE_DAYS` (45) before the anchor, on every page and for every year. The
+  evaluations still score every measurement.
   `forecasts.csv` is append-only and never edited by hand; only forecasts issued before a
   result's `first_seen` are scored. A page whose layout changed must raise, never guess.
-  Oregon non-detects count as 0, as in the committed Oregon files. Never commit live results to
-  `data/raw`: that would make the store stale.
+  Oregon non-detects count as 0, as in the older Oregon files.
 - **Tests:** use the `fast_models` (class-scoped model shrinking, restored afterwards) and
   `fresh_import` (re-import config modules for one test, originals restored) fixtures in
   `tests/conftest.py`. Never mutate shared config dicts without restoring them; tests must

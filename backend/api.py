@@ -81,8 +81,12 @@ def get_forecast_engine() -> ForecastEngine:
 
 def _single_forecast(site: str, forecast_date, task: str, model_type: str):
     """(generate_single_forecast output, model_version): from the precomputed store
-    when it holds this request for the same code, config and data
+    when it holds this request for the same code, config and data, from the daily update
+    for a week after the committed dataset
     (DATECT_PRECOMPUTED_DIR), computed on demand otherwise (model_version None)."""
+    later = live.forecast(site, forecast_date) if model_type == "ensemble" else None
+    if later is not None:
+        return later, "daily update"
     hit = precomputed.forecast(site, forecast_date, task, model_type)
     if hit is not None:
         return hit.result, hit.model_version
@@ -136,7 +140,7 @@ def get_sites():
         sites = sorted(data['site'].unique().tolist())
         date_range = {
             "min": data['date'].min().date(),
-            "max": data['date'].max().date()
+            "max": _latest_forecast_week().date()
         }
         
         return SiteInfo(sites=sites, date_range=date_range)
@@ -150,7 +154,7 @@ def _load_metrics_summary() -> dict:
 
     The dashboard shows these instead of hardcoding numbers that drift from the
     latest evaluation: the deterministic chronological holdout, overall and per
-    site, and the reliability counts of both windows.
+    site, and the reliability counts of every window.
     """
     import json
 
@@ -163,7 +167,7 @@ def _load_metrics_summary() -> dict:
     )
 
     reliability = {}
-    for name in ("holdout", "validation"):
+    for name in ("holdout", "validation", "recent"):
         sites = sorted(track_record.window_rows(name)["site"].unique())
         reliability[name] = {
             "summary": track_record.window_summary(name),
@@ -243,7 +247,7 @@ def get_metrics_summary():
 @app.get("/api/live")
 def get_live():
     """The coming week's forecasts and their score so far, from the daily update."""
-    body = live.latest()
+    body = live.LATEST.get()
     if body is None:
         raise HTTPException(status_code=503, detail="The current forecasts could not be loaded.")
     return body
@@ -272,8 +276,9 @@ def _sites_north_to_south() -> list:
 
 
 def _latest_forecast_week() -> pd.Timestamp:
-    """The newest weekly row: the dashboard's default date, always precomputed."""
-    return pd.to_datetime(load_data_cached()["date"]).max()
+    """This week once the daily update was read, else the newest weekly row of the dataset."""
+    later = live.weeks()
+    return pd.Timestamp(later["latest_week"]) if later else pd.to_datetime(load_data_cached()["date"]).max()
 
 
 def _alert_levels() -> list:
@@ -312,9 +317,16 @@ CATEGORY_LABELS = ['Low (<5)', 'Moderate (5–<20)', 'High (20–<40)', 'Extreme
 
 
 @lru_cache(maxsize=1)
-def _raw_measurements() -> pd.DataFrame:
-    """Real DA measurements, one row per site-day at the max (``load_raw_da_measurements``)."""
+def _committed_measurements() -> pd.DataFrame:
     return load_raw_da_measurements()
+
+
+def _raw_measurements() -> pd.DataFrame:
+    """Real DA measurements, one row per site-day at the max: the committed ones
+    (``load_raw_da_measurements``), then the daily update's."""
+    committed = _committed_measurements()  # only these are cached: the daily update's change
+    later = live.measurements()
+    return pd.concat([committed, later], ignore_index=True) if len(later) else committed
 
 
 def _recent_measurements(site: str, anchor_date, n: int = 6) -> list:
@@ -342,17 +354,19 @@ def _no_forecast(site: str, forecast_date: pd.Timestamp, error: str, source: dic
 def _forecast_payload(site: str, forecast_date: pd.Timestamp, model_type: str) -> dict:
     """One week's regression forecast with its conformal band, the alert's parts and
     the measurements the forecast could see (dashboard design, section 6)."""
+    if forecast_date > _latest_forecast_week():
+        return _no_forecast(site, forecast_date, f"No forecast: {forecast_date.date().isoformat()} is past the "
+                            f"newest data ({_latest_forecast_week().date().isoformat()})")
+    anchor = forecast_date - pd.Timedelta(days=config.FORECAST_HORIZON_DAYS)
+    known = _recent_measurements(site, anchor, 1)
+    if known and (anchor - pd.Timestamp(known[0]["date"])).days > config.MAX_RESULT_AGE_DAYS:
+        return _no_forecast(site, forecast_date, f"No recent result, so no forecast: the last one before "
+                            f"{anchor.date().isoformat()} is more than {config.MAX_RESULT_AGE_DAYS} days old")
     result, version = _single_forecast(site, forecast_date, "regression", model_type)
     source = {"source": "precomputed" if version is not None else "computed", "model_version": version}
     if result is None or "predicted_da" not in result:
-        anchor = forecast_date - pd.Timedelta(days=config.FORECAST_HORIZON_DAYS)
-        latest = _latest_forecast_week()
-        if forecast_date > latest:
-            error = f"No forecast: {forecast_date.date().isoformat()} is past the newest data ({latest.date().isoformat()})"
-        else:
-            why = ("too little training data" if _recent_measurements(site, anchor)
-                   else "no measurement at this site")
-            error = f"No forecast: {why} before {anchor.date().isoformat()}"
+        why = "too little training data" if known else "no measurement at this site"
+        error = f"No forecast: {why} before {anchor.date().isoformat()}"
         return _no_forecast(site, forecast_date, error, source)
 
     predicted = float(result["predicted_da"])

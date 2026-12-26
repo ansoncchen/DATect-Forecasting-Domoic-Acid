@@ -65,7 +65,7 @@ jobs:
       - name: Save
         run: |
           cd state
-          git add README.md samples.csv forecasts.csv latest.json
+          git add README.md samples.csv forecasts.csv latest.json weeks.json
           git diff --cached --quiet && exit 0
           git commit -qm "Update of $(TZ=America/Los_Angeles date +%F)"
           git push origin live-data

@@ -1,0 +1,200 @@
+"""One daily update: collect new lab results, save today's forecasts, score the earlier ones.
+
+    python -m live.update --state DIR                       # fetch, then update DIR
+    python -m live.update --state DIR --pages DIR --today YYYY-MM-DD   # saved pages, for tests
+
+DIR is a checkout of the ``live-data`` branch and holds everything the site shows:
+
+  samples.csv     every result seen, with the day it was first seen (append-only in effect:
+                  Oregon's sheet drops results after about 13 months, this file keeps them)
+  forecasts.csv   one row per beach and day, written before the measurement it predicts exists
+  latest.json     what the API serves
+
+A forecast is issued every day for the day a week later, so a sample taken on day D is scored
+against the forecast issued on D - 7, as in the retrospective evaluation. It is a harder test than
+that evaluation: results appear days after sampling, and only what was posted counts as known.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import tempfile
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+import config
+from backend.band import forecast_band
+from forecasting.metrics import alert_parts, exceeds
+from forecasting.raw_forecast_engine import RawForecastEngine
+from live import results
+
+HORIZON = pd.Timedelta(days=config.FORECAST_HORIZON_DAYS)
+# Older than this, the last result says too little about next week: show no forecast
+MAX_RESULT_AGE_DAYS = 45
+SAMPLE_COLUMNS = ["source", "site", "place", "species", "date", "raw", "value"]
+FORECAST_COLUMNS = ["issued", "target", "site", "forecast", "lo", "hi", "score", "alert", "level",
+                    "last_value", "last_date", "commit"]
+
+
+def merge_samples(saved: pd.DataFrame | None, fetched: pd.DataFrame, today: pd.Timestamp) -> pd.DataFrame:
+    """The pages' rows, plus saved Oregon rows the sheet no longer reaches back to.
+
+    Within the dates a page still covers the page wins, so an agency's correction is taken over.
+    A result already seen keeps its ``first_seen``. A page that lost results raises.
+    """
+    if saved is None or saved.empty:
+        return fetched.assign(first_seen=pd.NaT)
+    parts = []
+    for source, new in fetched.groupby("source"):
+        old = saved[saved["source"] == source]
+        covered = old["date"] >= new["date"].min()
+        if new["date"].max() < old["date"].max() or len(new) < 0.95 * covered.sum():
+            raise ValueError(f"{source}: the page has fewer results than before "
+                             f"({len(new)} rows to {new['date'].max():%Y-%m-%d}, "
+                             f"had {covered.sum()} to {old['date'].max():%Y-%m-%d})")
+        parts += [old[~covered], new.assign(first_seen=today)]
+    merged = pd.concat([p.astype({"first_seen": "datetime64[ns]"}) for p in parts if len(p)], ignore_index=True)
+    # Same-day duplicates are real, so number them before matching rows to the saved ones
+    key = ["source", "place", "species", "date", "raw"]
+    numbered = lambda d: d.assign(n=d.groupby(key, dropna=False).cumcount())  # noqa: E731
+    seen = numbered(saved).assign(known=True)[[*key, "n", "known", "first_seen"]]
+    out = numbered(merged).merge(seen, on=[*key, "n"], how="left", suffixes=("", "_saved"))
+    known = out["known"].eq(True)
+    out["first_seen"] = out["first_seen"].where(~known, out["first_seen_saved"])
+    return out[[*SAMPLE_COLUMNS, "first_seen"]].sort_values(["source", "place", "date"], kind="stable")
+
+
+def live_engine(samples: pd.DataFrame, today: pd.Timestamp, folder: Path) -> RawForecastEngine:
+    """The served engine reading the committed history plus these results."""
+    files = results.write_extended_csvs(samples, folder / "da-input")
+    table = folder / "final_output.parquet"
+    results.extend_weekly_table(samples, files, today).to_parquet(table, index=False)
+    committed, config.ORIGINAL_DA_FILES = config.ORIGINAL_DA_FILES, files
+    try:
+        engine = RawForecastEngine(data_file=str(table))
+        engine._load_feature_frame()
+    finally:
+        config.ORIGINAL_DA_FILES = committed
+    return engine
+
+
+def issue(engine: RawForecastEngine, today: pd.Timestamp, commit: str) -> pd.DataFrame:
+    """Today's forecast for every beach with a recent enough result."""
+    rows = []
+    for site in config.SITES:
+        known = engine._observations_up_to(site, today)
+        if known.empty or (today - known["date"].iloc[-1]).days > MAX_RESULT_AGE_DAYS:
+            continue
+        out = engine._point_forecast({"date": today + HORIZON, "site": site, "da_raw": np.nan},
+                                     engine._feature_frame_cache)
+        if out is None:
+            raise RuntimeError(f"no forecast for {site} although it has a result from {known['date'].iloc[-1]:%Y-%m-%d}")
+        value, last = out["predicted_da_rf"], float(known["da_raw"].iloc[-1])
+        alert = alert_parts(out["spike_probability"], value, last,
+                            prob_cutoff=config.SPIKE_ALERT_PROB_THRESHOLD,
+                            regression_cutoff=config.SPIKE_REGRESSION_ALERT_THRESHOLD,
+                            warning_cutoff=config.ALERT_WARNING_PROB_CUTOFF, threshold=config.SPIKE_THRESHOLD)
+        band = forecast_band(value, today) or {"lo": np.nan, "hi": np.nan}
+        rows.append({"issued": today, "target": today + HORIZON, "site": site, "forecast": value,
+                     "lo": band["lo"], "hi": band["hi"], "score": out["spike_probability"],
+                     "alert": alert["alert"], "level": alert["level"], "last_value": last,
+                     "last_date": known["date"].iloc[-1], "commit": commit})
+    return pd.DataFrame(rows, columns=FORECAST_COLUMNS)
+
+
+def scored(forecasts: pd.DataFrame, samples: pd.DataFrame) -> pd.DataFrame:
+    """Each sample with the forecast issued a week before it. Only forecasts saved before the result
+    was first seen count, which rules out any added afterwards."""
+    s = samples[samples["site"].notna() & samples["value"].notna() & samples["first_seen"].notna()]
+    s = s.groupby(["site", "date"]).agg(actual=("value", "max"), first_seen=("first_seen", "min")).reset_index()
+    both = forecasts.merge(s, left_on=["site", "target"], right_on=["site", "date"])
+    return both[both["issued"] < both["first_seen"]].drop(columns="date")
+
+
+def summary(done: pd.DataFrame) -> dict:
+    """The live score against repeating the last result."""
+    if done.empty:
+        return {"n": 0}
+    below = ~exceeds(done["last_value"], config.SPIKE_THRESHOLD)
+    high, alert = exceeds(done["actual"], config.SPIKE_THRESHOLD), done["alert"].astype(bool)
+    return {"n": len(done), "mae": float((done["forecast"] - done["actual"]).abs().mean()),
+            "mae_last_value": float((done["last_value"] - done["actual"]).abs().mean()),
+            "rises": int((below & high).sum()), "rises_caught": int((below & high & alert).sum()),
+            "alarms": int((below & alert).sum()), "alarms_followed": int((below & high & alert).sum())}
+
+
+def latest(samples: pd.DataFrame, forecasts: pd.DataFrame, today: pd.Timestamp) -> dict:
+    day = lambda d: pd.Timestamp(d).date().isoformat()  # noqa: E731
+    known = samples[samples["value"].notna() & samples["site"].notna()]
+    # Shown as printed: Oregon's "<5.5" is a non-detect, not a zero
+    daily = known.sort_values("value").groupby(["site", "date"]).last().reset_index()
+    sites = []
+    for site in sorted(config.SITES, key=lambda s: -config.SITES[s][0]):
+        recent = daily[daily["site"] == site].sort_values("date").tail(6)
+        now = forecasts[(forecasts["site"] == site) & (forecasts["issued"] == today)]
+        row = None if now.empty else now.iloc[0]
+        sites.append({
+            "site": site,
+            "results": [{"date": day(r.date), "value": float(r.value), "printed": str(r.raw).rstrip(".")}
+                        for r in recent.itertuples()],
+            "forecast": None if row is None else {
+                "value": float(row["forecast"]),
+                "band": None if pd.isna(row["lo"]) else {"lo": float(row["lo"]), "hi": float(row["hi"])},
+                "score": float(row["score"]), "alert": bool(row["alert"]),
+                "level": row["level"] if isinstance(row["level"], str) else None},
+        })
+    return {"issued": day(today), "target": day(today + HORIZON), "newest_result": day(known["date"].max()),
+            "max_result_age_days": MAX_RESULT_AGE_DAYS, "sites": sites,
+            "score": {**summary(scored(forecasts, samples)), "since": day(forecasts["issued"].min())}}
+
+
+def update(state: Path, pages: Path, today: pd.Timestamp, commit: str) -> dict:
+    """Everything after the download. Nothing is written unless every step worked."""
+    samples_path, forecasts_path = state / "samples.csv", state / "forecasts.csv"
+    saved = (pd.read_csv(samples_path, parse_dates=["date", "first_seen"], dtype={"raw": str},
+                        float_precision="round_trip") if samples_path.exists() else None)
+    samples = merge_samples(saved, results.collect(pages, pages), today)
+    earlier = (pd.read_csv(forecasts_path, parse_dates=["issued", "target", "last_date"],
+                           float_precision="round_trip")
+               if forecasts_path.exists() else pd.DataFrame(columns=FORECAST_COLUMNS))
+    if (earlier["issued"] == today).any():
+        new, forecasts = None, earlier  # a second run the same day never replaces what was issued
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            new = issue(live_engine(samples, today, Path(tmp)), today, commit)
+        forecasts = new if earlier.empty else pd.concat([earlier, new], ignore_index=True)
+    out = latest(samples, forecasts, today)
+    state.mkdir(parents=True, exist_ok=True)
+    samples.to_csv(samples_path, index=False)
+    if new is not None:  # append: the rows already issued are never rewritten
+        new.to_csv(forecasts_path, index=False, mode="a", header=not forecasts_path.exists())
+    (state / "latest.json").write_text(json.dumps(out, indent=1, allow_nan=False) + "\n")
+    return out
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--state", type=Path, required=True)
+    p.add_argument("--pages", type=Path, help="use these saved pages instead of downloading")
+    p.add_argument("--today", type=pd.Timestamp, default=pd.Timestamp.now(tz="America/Los_Angeles").tz_localize(None).normalize())
+    a = p.parse_args()
+    state = a.state.resolve()
+    pages = a.pages.resolve() if a.pages else None
+    os.chdir(results.ROOT)
+    with tempfile.TemporaryDirectory() as tmp:
+        if pages is None:
+            pages = Path(tmp) / "pages"
+            results.fetch_all(pages)
+        out = update(state, pages, a.today, os.environ.get("GITHUB_SHA", "local"))
+    print(json.dumps({k: v for k, v in out.items() if k != "sites"}))
+    for s in out["sites"]:
+        f, r = s["forecast"], s["results"][-1:] or [{"date": "-", "printed": "-"}]
+        print(f"{s['site']:14s} last {r[0]['printed']:>5s} on {r[0]['date']}  next week "
+              + (f"{f['value']:6.1f}  {f['level'] or 'already at or above 20'}" if f else "no recent result"))
+
+
+if __name__ == "__main__":
+    main()

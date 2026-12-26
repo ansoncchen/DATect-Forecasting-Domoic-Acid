@@ -1,0 +1,102 @@
+"""The daily update (live/update.py) on made-up results: nothing here is a lab value."""
+import json
+
+import pandas as pd
+import pytest
+
+from live import results, update
+
+D = pd.Timestamp
+
+
+def rows(*items, source="ODA", site="Newport", place="Seal Rock"):
+    out = pd.DataFrame([{"source": source, "site": site, "place": place, "species": "Mussels",
+                         "date": D(day), "raw": raw} for day, raw in items])
+    return out.assign(value=[float(r.lstrip("<")) for r in out["raw"]])
+
+
+def test_saved_results_outlive_the_sheet_and_keep_the_day_they_were_first_seen():
+    first = update.merge_samples(None, rows(("2030-01-05", "3"), ("2030-02-05", "4")), D("2030-02-10"))
+    assert first["first_seen"].isna().all()  # already public when the log began: never scored
+    second = update.merge_samples(first, rows(("2030-02-05", "4"), ("2030-02-20", "9")), D("2030-02-25"))
+    assert second["date"].tolist() == [D("2030-01-05"), D("2030-02-05"), D("2030-02-20")]
+    assert second["first_seen"].isna().tolist() == [True, True, False]
+    third = update.merge_samples(second, rows(("2030-02-05", "4"), ("2030-02-20", "9")), D("2030-03-01"))
+    assert third["first_seen"].tolist()[-1] == D("2030-02-25")
+
+
+def test_a_correction_replaces_the_old_value_and_same_day_duplicates_stay():
+    old = update.merge_samples(None, rows(("2030-01-05", "3"), ("2030-01-05", "3")), D("2030-01-10"))
+    new = update.merge_samples(old, rows(("2030-01-05", "3"), ("2030-01-05", "8")), D("2030-01-20"))
+    assert sorted(new["raw"]) == ["3", "8"]
+    assert len(update.merge_samples(old, rows(("2030-01-05", "3"), ("2030-01-05", "3")), D("2030-01-20"))) == 2
+
+
+def test_a_page_that_lost_results_is_refused():
+    old = update.merge_samples(None, rows(("2030-01-05", "3"), ("2030-02-05", "4")), D("2030-02-10"))
+    with pytest.raises(ValueError, match="fewer results"):
+        update.merge_samples(old, rows(("2030-01-05", "3")), D("2030-02-11"))
+
+
+def forecast_rows(*items):
+    return pd.DataFrame([{"issued": D(i), "target": D(i) + update.HORIZON, "site": "Newport", "forecast": f,
+                          "last_value": last, "alert": alert} for i, f, last, alert in items])
+
+
+def test_only_forecasts_saved_before_the_result_was_seen_are_scored():
+    samples = rows(("2030-01-08", "30"), ("2030-01-15", "5"), ("2030-01-22", "7"))
+    samples["first_seen"] = [D("2030-01-12"), pd.NaT, D("2030-01-15")]
+    done = update.scored(forecast_rows(("2030-01-01", 22.0, 10.0, True), ("2030-01-08", 6.0, 30.0, True),
+                                       ("2030-01-15", 7.0, 5.0, False)), samples)
+    assert done["issued"].tolist() == [D("2030-01-01")]
+    assert update.summary(done) == {"n": 1, "mae": 8.0, "mae_last_value": 20.0, "rises": 1, "rises_caught": 1,
+                                    "alarms": 1, "alarms_followed": 1}
+    assert update.summary(done.iloc[:0]) == {"n": 0}
+
+
+@pytest.fixture
+def no_model(monkeypatch):
+    """An update whose pages and forecasts are made up, so only the bookkeeping runs."""
+    pages = {"rows": rows(("2030-01-05", "<5.5"))}
+    monkeypatch.setattr(results, "collect", lambda *a: pages["rows"])
+    monkeypatch.setattr(update, "live_engine", lambda *a: None)
+    calls = []
+
+    def issue(engine, today, commit):
+        calls.append(today)
+        return pd.DataFrame([{"issued": today, "target": today + update.HORIZON, "site": "Newport", "forecast": 4.9605388925090255,
+                              "lo": 0.0, "hi": 5.0, "score": 0.05, "alert": False, "level": "Quiet", "last_value": 0.0,
+                              "last_date": D("2030-01-05"), "commit": commit}], columns=update.FORECAST_COLUMNS)
+
+    monkeypatch.setattr(update, "issue", issue)
+    return pages, calls
+
+
+def test_a_second_run_the_same_day_keeps_what_was_issued(no_model, tmp_path):
+    _, calls = no_model
+    update.update(tmp_path, tmp_path, D("2030-01-10"), "a")
+    before = (tmp_path / "forecasts.csv").read_bytes()
+    update.update(tmp_path, tmp_path, D("2030-01-10"), "b")
+    assert calls == [D("2030-01-10")] and (tmp_path / "forecasts.csv").read_bytes() == before
+    update.update(tmp_path, tmp_path, D("2030-01-11"), "b")
+    after = (tmp_path / "forecasts.csv").read_bytes()
+    assert after.startswith(before) and after.count(b"issued") == 1  # earlier rows never change
+
+
+def test_latest_shows_a_non_detect_as_printed_and_every_beach(no_model, tmp_path):
+    update.update(tmp_path, tmp_path, D("2030-01-10"), "a")
+    latest = json.loads((tmp_path / "latest.json").read_text())
+    assert latest["target"] == "2030-01-17" and len(latest["sites"]) == 10
+    newport = next(s for s in latest["sites"] if s["site"] == "Newport")
+    assert newport["results"] == [{"date": "2030-01-05", "value": 5.5, "printed": "<5.5"}]
+    assert [s["site"] for s in latest["sites"] if s["forecast"]] == ["Newport"]
+
+
+def test_a_failed_update_writes_nothing(no_model, tmp_path, monkeypatch):
+    def broken(*a):
+        raise ValueError("the page layout changed")
+
+    monkeypatch.setattr(results, "collect", broken)
+    with pytest.raises(ValueError):
+        update.update(tmp_path, tmp_path, D("2030-01-10"), "a")
+    assert not list(tmp_path.iterdir())

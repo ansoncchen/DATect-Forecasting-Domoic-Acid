@@ -1,0 +1,406 @@
+{
+ "issued": "2026-12-26",
+ "target": "2027-01-02",
+ "newest_result": "2026-12-11",
+ "max_result_age_days": 45,
+ "sites": [
+  {
+   "site": "Kalaloch",
+   "results": [
+    {
+     "date": "2024-05-10",
+     "value": 0.5,
+     "printed": "0.5",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2024-05-13",
+     "value": 3.0,
+     "printed": "3.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2024-06-07",
+     "value": 3.0,
+     "printed": "3.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2024-06-25",
+     "value": 2.0,
+     "printed": "2.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2024-07-08",
+     "value": 1.0,
+     "printed": "1.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2025-07-14",
+     "value": 2.0,
+     "printed": "2.0",
+     "species": "Razor Clams"
+    }
+   ],
+   "forecast": null
+  },
+  {
+   "site": "Quinault",
+   "results": [],
+   "forecast": null
+  },
+  {
+   "site": "Copalis",
+   "results": [
+    {
+     "date": "2026-10-24",
+     "value": 8.0,
+     "printed": "8.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-10-31",
+     "value": 5.0,
+     "printed": "5.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-09",
+     "value": 5.0,
+     "printed": "5.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-21",
+     "value": 5.0,
+     "printed": "5.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-28",
+     "value": 7.0,
+     "printed": "7.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-12-11",
+     "value": 4.0,
+     "printed": "4.0",
+     "species": "Razor Clams"
+    }
+   ],
+   "forecast": {
+    "value": 5.021315388813026,
+    "band": {
+     "lo": 0.0,
+     "hi": 9.962908611783444
+    },
+    "score": 0.01722194254398346,
+    "alert": false,
+    "level": "Quiet"
+   }
+  },
+  {
+   "site": "Twin Harbors",
+   "results": [
+    {
+     "date": "2026-10-24",
+     "value": 20.0,
+     "printed": "20.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-10-30",
+     "value": 26.0,
+     "printed": "26.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-09",
+     "value": 23.0,
+     "printed": "23.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-23",
+     "value": 16.0,
+     "printed": "16.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-29",
+     "value": 17.0,
+     "printed": "17.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-12-11",
+     "value": 13.0,
+     "printed": "13.0",
+     "species": "Razor Clams"
+    }
+   ],
+   "forecast": {
+    "value": 15.324049152903129,
+    "band": {
+     "lo": 1.3344527746827939,
+     "hi": 28.72092432992718
+    },
+    "score": 0.3854844868183136,
+    "alert": true,
+    "level": "Warning"
+   }
+  },
+  {
+   "site": "Long Beach",
+   "results": [
+    {
+     "date": "2026-09-30",
+     "value": 22.0,
+     "printed": "22.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-10-12",
+     "value": 18.0,
+     "printed": "18.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-10-24",
+     "value": 32.0,
+     "printed": "32.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-09",
+     "value": 44.0,
+     "printed": "44.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-23",
+     "value": 31.0,
+     "printed": "31.0",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-12-07",
+     "value": 42.0,
+     "printed": "42.0",
+     "species": "Razor Clams"
+    }
+   ],
+   "forecast": {
+    "value": 29.88711408898124,
+    "band": {
+     "lo": 0.0,
+     "hi": 55.64467380655578
+    },
+    "score": 0.9761829972267151,
+    "alert": true,
+    "level": null
+   }
+  },
+  {
+   "site": "Clatsop Beach",
+   "results": [
+    {
+     "date": "2026-10-02",
+     "value": 44.0,
+     "printed": "44",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-10-19",
+     "value": 96.0,
+     "printed": "96",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-10-30",
+     "value": 96.0,
+     "printed": "96",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-13",
+     "value": 100.0,
+     "printed": "100",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-11-30",
+     "value": 85.0,
+     "printed": "85",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-12-11",
+     "value": 93.0,
+     "printed": "93",
+     "species": "Razor Clams"
+    }
+   ],
+   "forecast": {
+    "value": 78.12929696318598,
+    "band": {
+     "lo": 1.2338719540608583,
+     "hi": 144.11725511516036
+    },
+    "score": 0.9939048886299133,
+    "alert": true,
+    "level": null
+   }
+  },
+  {
+   "site": "Cannon Beach",
+   "results": [],
+   "forecast": null
+  },
+  {
+   "site": "Newport",
+   "results": [
+    {
+     "date": "2026-08-28",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-09-14",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-10-02",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-10-30",
+     "value": 6.2,
+     "printed": "6.2",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-11-13",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-12-11",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    }
+   ],
+   "forecast": {
+    "value": 1.0123473529712763,
+    "band": {
+     "lo": 0.0,
+     "hi": 6.3517596749913645
+    },
+    "score": 0.03880896046757698,
+    "alert": false,
+    "level": "Quiet"
+   }
+  },
+  {
+   "site": "Coos Bay",
+   "results": [
+    {
+     "date": "2025-12-12",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-01-09",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-01-23",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-02-20",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Razor Clams"
+    },
+    {
+     "date": "2026-03-06",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Razor Clams"
+    }
+   ],
+   "forecast": null
+  },
+  {
+   "site": "Gold Beach",
+   "results": [
+    {
+     "date": "2026-10-02",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-10-19",
+     "value": 8.1,
+     "printed": "8.1",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-10-30",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-11-13",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-11-30",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    },
+    {
+     "date": "2026-12-11",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
+    }
+   ],
+   "forecast": {
+    "value": 1.8332689048500936,
+    "band": {
+     "lo": 0.0,
+     "hi": 9.350853222396532
+    },
+    "score": 0.08980265259742737,
+    "alert": false,
+    "level": "Quiet"
+   }
+  }
+ ],
+ "score": {
+  "n": 0,
+  "since": "2026-12-26"
+ }
+}

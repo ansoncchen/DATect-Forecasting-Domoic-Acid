@@ -43,7 +43,7 @@ def main() -> None:
     if not (same and np.allclose(a["actual_da"], f["actual_da"])):
         raise SystemExit(f"row sets differ: {len(a)} and {len(f)}")
 
-    year, oregon = a["date"].dt.year, a["site"].map(config.SITE_STATES).eq("OR")
+    year, oregon = a["date"].dt.year, a["site"].map(lambda s: config.SITES[s][0]).lt(46.25)  # the Columbia River
     groups = {"2015-2021": year > 0, "2015-2018": year < 2019, "2019-2021": year >= 2019,
               "Washington": ~oregon, "Oregon": oregon}
     for label, m in groups.items():

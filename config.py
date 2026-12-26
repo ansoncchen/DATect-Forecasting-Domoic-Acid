@@ -158,14 +158,14 @@ TEST_SAMPLE_FRACTION = 0.20
 # History requirement: anchor must have >= this fraction of site's total history
 HISTORY_REQUIREMENT_FRACTION = 0.33
 
-# Features to drop before model training — loaded from tuned_hyperparameters.json.
-# This is a tuning decision (per-feature ablation showed each has |ΔR²| < 0.005;
-# removing all simultaneously costs ΔR² = -0.004). See provenance in the JSON.
-ZERO_IMPORTANCE_FEATURES = list(_tuned["zero_importance_features"])
-# Env override: append extra features to drop (comma-separated)
+# Columns of the dataset the models do not use, from tuned_hyperparameters.json (reasons in
+# its provenance block): inputs whose removal changed nothing, and inputs that cannot be kept
+# current. What is left is past DA and the calendar.
+EXCLUDED_FEATURES = list(_tuned["zero_importance_features"]) + list(_tuned["unrefreshable_features"])
+# Env override: leave out extra features (comma-separated)
 _extra_drop = os.environ.get("DATECT_EXTRA_DROP_FEATURES", "")
 if _extra_drop:
-    ZERO_IMPORTANCE_FEATURES += [f.strip() for f in _extra_drop.split(",") if f.strip()]
+    EXCLUDED_FEATURES += [f.strip() for f in _extra_drop.split(",") if f.strip()]
 
 # Minimum test date (early lower bound; per-site history fraction is the real filter)
 MIN_TEST_DATE = "2003-01-01"

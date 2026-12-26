@@ -32,7 +32,7 @@ the engine in a fresh process (`scripts/eval/_subprocess.py`).
 5. Rolling stats, computed on that already shifted `last_observed_da_raw`, so the current row never contributes: window 4 → mean, std, max; windows 8 and 12 → std, max.
 6. Observation-order lags (`create_raw_lag_features`, `LAG_FEATURES = [1, 2, 3, 4]`): `da_raw_prev_obs_1..4` are the Nth most recent real measurements strictly before the row date; `da_raw_prev_obs_2_weeks_ago` and `_3_weeks_ago` give their age; `da_raw_prev_obs_diff_1_2` is the latest change. Grid-shift lags would be mostly NaN on sparse sampling.
 
-After dropping metadata, targets and `ZERO_IMPORTANCE_FEATURES` (`lat`, `lon`, `modis-par`, `modis-k490`, `chla-anom`, `modis-chla`), the frame offers **44 candidate features**: 7 environmental/satellite (`oni`, `pdo`, `discharge`, `beuti`, `modis-flr`, `modis-sst`, `sst-anom`), `pn` and `pn_log`, 16 OAD columns, 3 calendar, 2 persistence, 7 rolling and 7 lag features. The model uses all 44 at every beach.
+The model uses **19 features** at every beach: 3 calendar, 2 persistence, 7 rolling and 7 lag features, all from past DA and the date. `config.EXCLUDED_FEATURES` leaves out the rest of the dataset (lists and reasons in the tuned JSON): `zero_importance_features`, and `unrefreshable_features`, the 25 satellite, climate, river, algae and OAD columns that stop in December 2023. The model used those 25 until December 2026 ([`FORECAST_EXPERIMENTS.md`](FORECAST_EXPERIMENTS.md) §3d).
 
 ## Training and test rows
 
@@ -46,7 +46,7 @@ Every prediction trains fresh models; nothing is pre-trained.
 
 ## Preprocessing (`create_transformer`)
 
-Keys, targets and the gap-fill marker (`NON_FEATURE_COLUMNS`) and the zero-importance list
+Keys, targets and the gap-fill marker (`NON_FEATURE_COLUMNS`) and `config.EXCLUDED_FEATURES`
 are dropped. The remaining numeric columns that are not entirely empty go through
 `SimpleImputer(median)` → `MinMaxScaler`, fit on the training rows only.
 
@@ -223,7 +223,8 @@ Why decay rather than linear interpolation or unlimited forward fill: interpolat
 
 The `oad/` subproject trains an autoencoder on MODIS imagery and scores how unusual each
 coastal region looks each day ([`../oad/README.md`](../oad/README.md)). DATect reads the
-scores of one checkpoint, `ae_3d_l32_c4_t4_s42_mae070`. Each day and region reaches DATect
+scores of one checkpoint, `ae_3d_l32_c4_t4_s42_mae070`, into its dataset; the model stopped
+using them in December 2026 (§3d). Each day and region reaches DATect
 as one number, the mean reconstruction error; the autoencoder's 32-dimensional latent
 state is not used. A declared test of it was void, and it beat no control
 ([`FORECAST_EXPERIMENTS.md`](FORECAST_EXPERIMENTS.md)).
@@ -231,7 +232,7 @@ state is not used. A declared test of it was void, and it beat no control
 **They do not help the beach forecast.** Removing all 16 columns moved R² by −0.026 on one
 20% sample, +0.009 on 2019–2021 and −0.016 on 2015–2018 (per-site model, since retired):
 small, and the sign changes. An earlier checkpoint (`mae050`) gave the same answer. They
-are kept because they do no harm. Offshore, the score does follow *Pseudo-nitzschia* cell
+are kept in the dataset as a record. Offshore, the score does follow *Pseudo-nitzschia* cell
 counts modestly at one mooring ([`../oad/RESULTS.md`](../oad/RESULTS.md)). What the
 integration work found:
 
@@ -243,9 +244,8 @@ integration work found:
   [J. Mar. Sci. Eng. 9(3):336](https://www.mdpi.com/2077-1312/9/3/336)) show cells and
   toxin rising about two days *before* surface chlorophyll, so colour lags the bloom.
 
-To measure the effect again, list the columns (`OAD_FEATURES_ALL` in
-`forecasting/oad_features.py`) in `DATECT_EXTRA_DROP_FEATURES` in a fresh process and
-compare with the seed-to-seed noise.
+To measure the effect again, take them out of `unrefreshable_features` in the tuned JSON in
+a disposable worktree and compare with the seed-to-seed noise.
 
 ## The path of the scores
 

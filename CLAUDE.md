@@ -204,11 +204,16 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 | `oad/` | Ocean Anomaly Detection subproject (MODIS autoencoder; see `oad/README.md`) |
 | `papers/` | Out-of-date, unpublished drafts (`papers/README.md`): never quote them |
 
+**Inputs:** 19 features, all from past DA and the calendar, so public lab results alone keep the
+model current. `config.EXCLUDED_FEATURES` leaves out the dataset's other columns (satellite, climate,
+river, algae, OAD; they stop in December 2023). The model used them until December 2026 (§3d of
+`docs/FORECAST_EXPERIMENTS.md`).
+
 **Models:** one random forest with shared settings at every beach (served as `ensemble`; chosen over XGBoost in `docs/FORECAST_EXPERIMENTS.md` §3c); naive persistence
 is an external baseline; Ridge (`linear`) is a competitor. Training uses real plus
 gap-filled DA rows; evaluation uses real raw measurements only.
 
-**OAD integration:** the AE checkpoint `ae_3d_l32_c4_t4_s42_mae070` scores 5 PNW regions;
+**OAD integration (dataset only, not a model input since December 2026):** the AE checkpoint `ae_3d_l32_c4_t4_s42_mae070` scores 5 PNW regions;
 each site maps to one region. Scores are lagged so the centered 8-day composite ends before
 the anchor (newest score at `test_date - 18`: the row's week must end by the anchor, and the
 score stops 5 days before the row), and the in-region valid-pixel fraction is a parallel

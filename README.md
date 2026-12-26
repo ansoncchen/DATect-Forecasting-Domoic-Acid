@@ -7,7 +7,7 @@
 
 ## Overview
 
-DATect forecasts domoic acid (DA), the harmful-algal-bloom toxin, in shellfish at 10 monitoring beaches on the Washington and Oregon coast, one week ahead. It combines satellite ocean data, climate indices, river discharge and past toxin measurements, with strict safeguards against using future data.
+DATect forecasts domoic acid (DA), the harmful-algal-bloom toxin, in shellfish at 10 monitoring beaches on the Washington and Oregon coast, one week ahead. It learns from past toxin measurements and the time of year, with strict safeguards against using future data. Satellite, climate, river and algae data were tried at length: they made the forecast no more accurate, and they cannot be kept current ([§3d](docs/FORECAST_EXPERIMENTS.md)).
 
 **Live demo:** https://datect.onrender.com (Render's free plan: the first load after a pause takes about a minute). The data ends in November 2023, so it shows past weeks and is not a live forecast.
 

@@ -50,7 +50,7 @@ jobs:
           git ls-remote --exit-code --heads origin live-data > /dev/null || status=$?
           if [ "$status" = 0 ]; then
             git fetch origin live-data
-            git worktree add -B live-data state origin/live-data
+            git worktree add -B live-data state FETCH_HEAD
           elif [ "$status" = 2 ]; then
             git worktree add --detach state
             git -C state checkout --orphan live-data

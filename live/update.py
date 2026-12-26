@@ -144,7 +144,7 @@ def latest(samples: pd.DataFrame, forecasts: pd.DataFrame, today: pd.Timestamp) 
             "forecast": None if row is None else {
                 "value": float(row["forecast"]),
                 "band": None if pd.isna(row["lo"]) else {"lo": float(row["lo"]), "hi": float(row["hi"])},
-                "score": float(row["score"]), "alert": bool(row["alert"]),
+                "score": None if pd.isna(row["score"]) else float(row["score"]), "alert": bool(row["alert"]),
                 "level": row["level"] if isinstance(row["level"], str) else None},
         })
     return {"issued": day(today), "target": day(today + HORIZON), "newest_result": day(known["date"].max()),

@@ -73,5 +73,15 @@ export function siteReliability(reliability) {
  */
 export function dataCurrencyNotice(newestIso, todayIso) {
   if (daysBetween(newestIso, todayIso) <= 30) return null
-  return `A demo on past data: the newest measurement is from ${formatDate(newestIso)}, so every forecast here is for a past week.`
+  return `This page covers past weeks, up to ${formatDate(newestIso)}.`
+}
+
+/**
+ * Whether the daily update has missed more than a day.
+ * @param {string} issuedIso
+ * @param {string} todayIso
+ * @returns {boolean}
+ */
+export function updatesStopped(issuedIso, todayIso) {
+  return daysBetween(issuedIso, todayIso) > 2
 }

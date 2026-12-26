@@ -9,7 +9,7 @@
 
 DATect forecasts domoic acid (DA), the harmful-algal-bloom toxin, in shellfish at 10 monitoring beaches on the Washington and Oregon coast, one week ahead. It learns from past toxin measurements and the time of year, with strict safeguards against using future data. Satellite, climate, river and algae data were tried at length: they made the forecast no more accurate, and they cannot be kept current ([§3d](docs/FORECAST_EXPERIMENTS.md)).
 
-**Live demo:** https://datect.onrender.com (Render's free plan: the first load after a pause takes about a minute). The data ends in November 2023, so it shows past weeks and is not a live forecast.
+**Live demo:** https://datect.onrender.com (Render's free plan: the first load after a pause takes about a minute). Every day it reads the newest public lab results and forecasts a week ahead at the beaches that have a recent one. It is an experiment, not safety advice: always follow the official closures.
 
 How it works, in short:
 
@@ -100,6 +100,7 @@ normally computed instead.
 | `python run_datect.py` | Start API + dashboard locally |
 | `pip install -r requirements-dev.txt && pytest tests/` | Run the test suite |
 | `cd frontend && npm run dev` / `npm run build` / `npm run lint` | Frontend development |
+| `python -m live.update --state <dir>` | One daily update by hand (needs `pdftotext`); GitHub runs it every day |
 | `sbatch datect_spark/store.sbatch` | Build the precomputed store on Spark (Hyak only) |
 | `python scripts/data/rebuild_final_output.py --recompute measurements` | Rebuild `da`/`pn` columns of the dataset offline after a change to the raw CSVs or their parsing |
 | `python scripts/data/export_oad_features.py <checkpoint>` then `rebuild_final_output.py --recompute oad` | Switch or refresh the OAD input and features |
@@ -138,6 +139,7 @@ DATect-Forecasting-Domoic-Acid/
 │   └── logging_config.py
 ├── backend/                        # FastAPI server (api.py, precomputed.py, band.py, track_record.py,
 │                                   #  records.py, visualizations.py)
+├── live/                           # The daily update: results.py (reads the public result pages), update.py
 ├── frontend/                       # React + Vite dashboard
 ├── data/
 │   ├── raw/da-input/, raw/pn-input/  # Raw toxin and Pseudo-nitzschia measurements (one CSV per site)
@@ -161,9 +163,10 @@ DATect-Forecasting-Domoic-Acid/
 
 ## Using the Dashboard
 
-1. Forecast: pick a site and a forecast date. The page shows the predicted DA with its error range, the spike alert level, the latest measurement before the forecast, and, for a past week, what happened.
-2. Track record: how the forecasts performed on the 2022–2023 holdout and the 2019–2021 validation windows.
-3. Data explorer and About: the toxin at every site and the algae beside it over time, and the method and its limits.
+1. This week: each beach's last public lab result, the forecast for a week ahead with its range and alert level, and how the live forecasts have done so far.
+2. Past weeks: pick a site and a forecast date. The page shows the predicted DA with its error range, the spike alert level, the latest measurement before the forecast, and, for a past week, what happened.
+3. Track record: how the forecasts performed on the 2022–2023 holdout and the 2019–2021 validation windows.
+4. Data explorer and About: the toxin at every site and the algae beside it over time, and the method and its limits.
 
 **Risk categories** (left-closed bins; a value on a boundary belongs to the higher category):
 
@@ -190,6 +193,9 @@ A spike is an actual DA of 20 µg/g or more.
 
 ## Data Sources
 
+The model uses the toxin results only; the other columns stay in the dataset, which ends in 2023.
+
+- **Current results** (from 2024): [WDFW](https://wdfw.wa.gov/fishing/basics/domoic-acid) beach pages and the [Oregon Department of Agriculture](https://www.oregon.gov/oda/food-safety/shellfish/pages/shellfish-closures.aspx) sheet, copied daily to the `live-data` branch. These copies are not the official documents, and the agencies do not guarantee their accuracy
 - **Satellite** (NOAA CoastWatch ERDDAP): MODIS-Aqua chlorophyll-a, SST, PAR, fluorescence line height, K490 (8-day composites), plus chlorophyll and SST anomalies
 - **Climate indices**: PDO and ONI (2-month reporting delay enforced); BEUTI upwelling (daily)
 - **Streamflow**: USGS Columbia River discharge (gauge 14246900)

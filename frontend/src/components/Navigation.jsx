@@ -2,7 +2,8 @@ import React from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 const NAV_ITEMS = [
-  { path: '/', label: 'Forecast' },
+  { path: '/', label: 'This week' },
+  { path: '/past', label: 'Past weeks' },
   { path: '/track-record', label: 'Track record' },
   { path: '/data', label: 'Data explorer' },
   { path: '/about', label: 'About' },

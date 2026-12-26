@@ -1,3 +1,4 @@
+import * as copy from './copy'
 import { describe, it, expect } from 'vitest'
 import {
   trackRecordText, siteRecordText, bandVsAlertText,
@@ -115,5 +116,19 @@ describe('plain-language helpers', () => {
   it('flags a weak site with its counts', () => {
     expect(weakSiteText('Newport', newport, L)).toBe(
       'Less reliable at Newport: in 2022–2023 only 23 of 48 measurements landed inside the likely range.')
+  })
+})
+
+describe('liveScoreText', () => {
+  const none = { n: 0, since: '2026-12-26', mae: null, maeLastValue: null, rises: 0, risesCaught: 0, alarms: 0, alarmsFollowed: 0 }
+  it('claims nothing before the first result', () => {
+    expect(copy.liveScoreText(none, 20)).toHaveLength(1)
+  })
+  it('compares with repeating the last result and warns while there are few', () => {
+    const text = copy.liveScoreText({ ...none, n: 12, mae: 9.04, maeLastValue: 7.5, rises: 2, risesCaught: 1, alarms: 5, alarmsFollowed: 1 }, 20).join(' ')
+    expect(text).toContain('off by 9.0 µg/g on average. Repeating the last result would have been off by 7.5')
+    expect(text).toContain('caught 1 of 2 sudden rises')
+    expect(text).toContain('1 of its 5 alarms')
+    expect(text).toContain('too few')
   })
 })

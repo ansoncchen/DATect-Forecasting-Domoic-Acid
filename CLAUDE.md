@@ -114,6 +114,14 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
   reports it) until it is rebuilt, and the image build refuses a stale store. The image pins
   those libraries and Python 3.10 to the Hyak Spark env (`constraints.txt`,
   `datect_spark/env-freeze.txt`); change them together. Only the `ensemble` model's forecasts are precomputed.
+- **Live forecasts** (`live/`): `live-update.yml` runs `live/update.py` daily and commits
+  `samples.csv`, `forecasts.csv` and `latest.json` to the `live-data` branch; `/api/live`
+  (`backend/live.py`) reads the last one, so new forecasts need no deploy or store rebuild. The
+  committed dataset stays frozen at 2023: the job builds an extended copy in a temporary folder.
+  `forecasts.csv` is append-only and never edited by hand; only forecasts issued before a
+  result's `first_seen` are scored. A page whose layout changed must raise, never guess.
+  Oregon non-detects count as 0, as in the committed Oregon files. Never commit live results to
+  `data/raw`: that would make the store stale.
 - **Tests:** use the `fast_models` (class-scoped model shrinking, restored afterwards) and
   `fresh_import` (re-import config modules for one test, originals restored) fixtures in
   `tests/conftest.py`. Never mutate shared config dicts without restoring them; tests must
@@ -195,6 +203,7 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 | `forecasting/oad_features.py` | 16 OAD features (leak-safe R-5 day lag; cloud fractions) |
 | `forecasting/raw_model_factory.py`, `classification_adapter.py` | XGB/RF/Ridge builders; threshold categories and the binary spike classifier |
 | `backend/api.py` | FastAPI: forecasts, track record, history, visualizations, `/api/metrics/summary` |
+| `live/`, `backend/live.py` | The daily update from the states' public result pages, and the API's reader of it |
 | `frontend/` | React + Vite dashboard (trimmed Plotly bundle in `src/utils/Plot.js`) |
 | `scripts/data/dataset_creation.py`, `sources.py` | Full dataset build and its download addresses (see hard rule 1) |
 | `scripts/eval/`, `scripts/data/` | Evaluation, offline data tools |

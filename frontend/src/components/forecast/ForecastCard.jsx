@@ -20,7 +20,7 @@ export default function ForecastCard({ forecast, summary, config }) {
 
   return (
     <Panel className="p-5">
-      <h2 className="text-sm font-semibold text-gray-900">How much toxin next week?</h2>
+      <h2 className="text-sm font-semibold text-gray-900">How much toxin that week?</h2>
       {error ? (
         <Caution>{error}</Caution>
       ) : (

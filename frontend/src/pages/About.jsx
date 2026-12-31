@@ -5,14 +5,6 @@ import { getSummary } from '../services/datect'
 import { formatPct, formatValue } from '../lib/format'
 import { siteReliability } from '../lib/risk'
 import Panel from '../components/ui/Panel'
-import Caution from '../components/ui/Caution'
-
-export default function About() {
-  const { config, error } = useConfig()
-  if (error) return <Caution>{error}</Caution>
-  if (!config) return <p className="text-sm text-gray-500">Loading</p>
-  return <AboutPage config={config} />
-}
 
 function Section({ title, children }) {
   return (
@@ -23,7 +15,8 @@ function Section({ title, children }) {
   )
 }
 
-function AboutPage({ config }) {
+export default function About() {
+  const { config } = useConfig()
   const [summary, setSummary] = useState(null)
   const [failed, setFailed] = useState(false)
 
@@ -40,7 +33,7 @@ function AboutPage({ config }) {
   const threshold = config.spikeThreshold
   const holdout = summary?.reliability?.holdout
   const holdoutLabel = config.windows.holdout.label
-  const mae = summary?.headline?.overall?.mae
+  const mae = holdout?.overall.mae
   const weakSites = holdout ? config.sites.filter((s) => siteReliability(holdout.perSite[s]) === 'weak') : []
 
   return (
@@ -63,7 +56,7 @@ function AboutPage({ config }) {
       <Section title="How to read a forecast">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            <span className="font-medium">How much toxin next week?</span> The forecast and its likely range: across all
+            <span className="font-medium">How much toxin that week?</span> The forecast and its likely range: across all
             sites, about {formatPct(config.bandLevel)} of measurements land inside that range.
           </li>
           <li>

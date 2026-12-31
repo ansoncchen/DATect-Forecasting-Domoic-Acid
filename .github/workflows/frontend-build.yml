@@ -1,6 +1,6 @@
 name: frontend-build
 
-# Verifies the React + Vite dashboard lints and builds cleanly on every PR.
+# Verifies the React + Vite dashboard lints, passes its tests and builds on every PR.
 # Catches broken imports, lint regressions, and dependency drift in the webapp
 # that would otherwise only surface on local `npm run dev`.
 
@@ -39,6 +39,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Test
+        run: npm test
 
       - name: Build production bundle
         run: npm run build

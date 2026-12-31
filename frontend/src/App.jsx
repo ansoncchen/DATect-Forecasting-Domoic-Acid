@@ -1,8 +1,7 @@
 import React, { Suspense, lazy } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import Navigation from './components/Navigation'
 import ErrorBoundary from './components/ErrorBoundary'
-import DataCurrencyBanner from './components/ui/DataCurrencyBanner'
 import { ConfigProvider, useConfig } from './context/ConfigContext'
 
 // Pages load on demand so the About page does not wait for the charting code
@@ -34,13 +33,14 @@ function Pages() {
 }
 
 function App() {
+  const { pathname } = useLocation()
   return (
     <ConfigProvider>
       <div className="min-h-screen bg-gray-50 text-gray-900">
         <Navigation />
         <main className="max-w-6xl mx-auto px-4 py-5 space-y-5">
-          <DataCurrencyBanner />
-          <ErrorBoundary>
+          {/* The key clears a crash when the page changes */}
+          <ErrorBoundary key={pathname}>
             <Pages />
           </ErrorBoundary>
         </main>

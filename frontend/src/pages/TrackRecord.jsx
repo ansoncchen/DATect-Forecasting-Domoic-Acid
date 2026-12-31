@@ -10,21 +10,14 @@ import More from '../components/ui/More'
 import Caution from '../components/ui/Caution'
 import LiveScore from '../components/LiveScore'
 import Plot from '../utils/Plot'
+import { PLOT_CONFIG } from '../utils/plotConfig'
 import AlertLevelTable from '../components/trackrecord/AlertLevelTable'
 import WindowSelector from '../components/trackrecord/WindowSelector'
 import PerSiteTable, { RangeHeld } from '../components/trackrecord/PerSiteTable'
 import PredictedVsActualChart from '../components/trackrecord/PredictedVsActualChart'
 import ModelComparison from '../components/trackrecord/ModelComparison'
 
-const PLOT_CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'] }
 const muted = 'text-gray-500'
-
-export default function TrackRecord() {
-  const { config, error } = useConfig()
-  if (error) return <Caution>{error}</Caution>
-  if (!config) return <p className="text-sm text-gray-500">Loading</p>
-  return <TrackRecordPage config={config} />
-}
 
 function Item({ label, children }) {
   return (
@@ -45,7 +38,7 @@ function BigStat({ label, value, note }) {
   )
 }
 
-function SiteHistoryChart({ site, rows, window, config }) {
+function SiteHistoryChart({ site, window, config }) {
   const [history, setHistory] = useState(null) // { site, rows }
   const [error, setError] = useState(null)
   const latest = useRef(0)
@@ -72,7 +65,7 @@ function SiteHistoryChart({ site, rows, window, config }) {
         shaded; hollow dots fell outside that range.
       </p>
       {error && <Caution>{error}</Caution>}
-      {built && rows.length > 0 && (
+      {built && (
         <Plot data={built.traces} layout={built.layout} config={PLOT_CONFIG} useResizeHandler style={{ width: '100%', height: 400 }} />
       )}
       {!built && !error && <p className="mt-2 text-sm text-gray-500">Loading</p>}
@@ -80,7 +73,8 @@ function SiteHistoryChart({ site, rows, window, config }) {
   )
 }
 
-function TrackRecordPage({ config }) {
+export default function TrackRecord() {
+  const { config } = useConfig()
   const [windowName, setWindowName] = useState('holdout')
   const [site, setSite] = useState('')
   const [data, setData] = useState(null)
@@ -112,7 +106,7 @@ function TrackRecordPage({ config }) {
   }, [windowName])
 
   const shownName = data?.window.name
-  const label = data ? config.windows[shownName]?.label ?? data.window.label : null
+  const label = data?.window.label
   const scope = data ? (site ? data.perSite[site] : data.overall) : null
   const rows = useMemo(() => (data ? data.rows.filter((r) => !site || r.site === site) : []), [data, site])
 
@@ -136,7 +130,7 @@ function TrackRecordPage({ config }) {
             <p className="text-xs text-gray-500 mt-0.5">
               {scope ? `${scope.n} lab measurements. ` : ''}
               {{
-                recent: `${label} was added after the model was fixed, so it played no part in choosing it.`,
+                recent: `${label} was added after the model was chosen; only autumn 2026 had been looked at before.`,
                 holdout: `${label} was held out when the model was chosen, and has been checked many times since.`,
                 validation: `${label} was used to tune the model, so these numbers flatter it.`,
               }[shownName]}
@@ -188,41 +182,43 @@ function TrackRecordPage({ config }) {
             )}
           </Panel>
 
-          <Panel className="p-5">
-            {site ? (
-              <SiteHistoryChart site={site} rows={rows} window={data.window} config={config} />
-            ) : (
-              <>
-                <h2 className="text-base font-semibold">Forecast against measurement, all sites</h2>
-                <p className="text-sm text-gray-600 max-w-3xl mt-0.5">
-                  Each point is one measurement. A point on the gray line was forecast exactly; points above it were
-                  over-forecast, points below it under-forecast. The dotted red lines mark {config.spikeThreshold} µg/g.
-                </p>
-                <PredictedVsActualChart rows={rows} config={config} />
-              </>
-            )}
-          </Panel>
-
           {scope && (
-            <Panel className="p-5">
-              <h2 className="text-base font-semibold">What each alert level meant, {site || 'all sites'}</h2>
-              <p className="text-sm text-gray-600 mt-0.5 max-w-3xl">
-                How many weeks at each level were followed by a sudden rise. Weeks already at or above{' '}
-                {config.spikeThreshold} µg/g are left out, because the alert does not apply to them.
-                {site && ' One site has few rises, so read these as counts, not rates.'}
-              </p>
-              <AlertLevelTable reliability={scope} config={config} />
-            </Panel>
-          )}
+            <>
+              <Panel className="p-5">
+                {site ? (
+                  <SiteHistoryChart site={site} window={data.window} config={config} />
+                ) : (
+                  <>
+                    <h2 className="text-base font-semibold">Forecast against measurement, all sites</h2>
+                    <p className="text-sm text-gray-600 max-w-3xl mt-0.5">
+                      Each point is one measurement. A point on the gray line was forecast exactly; points above it were
+                      over-forecast, points below it under-forecast. The dotted red lines mark {config.spikeThreshold} µg/g.
+                    </p>
+                    <PredictedVsActualChart rows={rows} config={config} />
+                  </>
+                )}
+              </Panel>
 
-          <Panel className="p-5">
-            <h2 className="text-base font-semibold">Compared with simpler methods, {site || 'all sites'}</h2>
-            <p className="text-sm text-gray-600 mt-0.5 max-w-3xl">
-              The simplest forecast is to repeat the last measurement. A useful model should beat it on the same
-              measurements.
-            </p>
-            <ModelComparison models={scope?.r2 ? scope.models : null} />
-          </Panel>
+              <Panel className="p-5">
+                <h2 className="text-base font-semibold">What each alert level meant, {site || 'all sites'}</h2>
+                <p className="text-sm text-gray-600 mt-0.5 max-w-3xl">
+                  How many weeks at each level were followed by a sudden rise. Weeks already at or above{' '}
+                  {config.spikeThreshold} µg/g are left out, because the alert does not apply to them.
+                  {site && ' One site has few rises, so read these as counts, not rates.'}
+                </p>
+                <AlertLevelTable reliability={scope} config={config} />
+              </Panel>
+
+              <Panel className="p-5">
+                <h2 className="text-base font-semibold">Compared with simpler methods, {site || 'all sites'}</h2>
+                <p className="text-sm text-gray-600 mt-0.5 max-w-3xl">
+                  The simplest forecast is to repeat the last measurement. A useful model should beat it on the same
+                  measurements.
+                </p>
+                <ModelComparison models={scope.r2 ? scope.models : null} />
+              </Panel>
+            </>
+          )}
 
           <PerSiteTable config={config} perSite={data.perSite} site={site} label={label} onSelectSite={setSite} />
 

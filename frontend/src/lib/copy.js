@@ -141,7 +141,7 @@ export function jumpDefinition(threshold) {
  * @returns {string}
  */
 export function scoreCaption(threshold) {
-  return `classifier score for ${threshold} µg/g or more next week. Not a calibrated chance.`
+  return `classifier score for ${threshold} µg/g or more that week. Not a calibrated chance.`
 }
 
 /**
@@ -169,6 +169,19 @@ export function classifierConditionText(score, cutoff, holds) {
   const [s, c] = [formatScore(score), formatScore(cutoff)]
   if (holds) return `Classifier score ${s} ≥ ${c}`
   return s === c ? `Classifier score just under ${c}` : `Classifier score ${s} < ${c}`
+}
+
+/**
+ * The forecast's alert condition, worded like the classifier's: never "12.0 < 12".
+ * @param {number} value
+ * @param {number} cutoff
+ * @param {boolean} holds
+ * @returns {string}
+ */
+export function forecastConditionText(value, cutoff, holds) {
+  const v = formatValue(value)
+  if (holds) return `Forecast ${v} ≥ ${cutoff} µg/g`
+  return v === formatValue(cutoff) ? `Forecast just under ${cutoff} µg/g` : `Forecast ${v} < ${cutoff} µg/g`
 }
 
 /**

@@ -3,10 +3,10 @@ import Panel from '../ui/Panel'
 import LevelTag from '../ui/LevelTag'
 import More from '../ui/More'
 import { INK } from '../../lib/colors'
-import { formatScore, formatValue } from '../../lib/format'
+import { formatScore } from '../../lib/format'
 import { levelKey } from '../../lib/risk'
 import {
-  alertPlain, classifierConditionText, jumpDefinition, levelCutoffsText, levelRecordPlain, recentValuesText,
+  alertPlain, classifierConditionText, forecastConditionText, jumpDefinition, levelCutoffsText, levelRecordPlain, recentValuesText,
   scoreCaption, siteRecordText, trackRecordText,
 } from '../../lib/copy'
 
@@ -101,7 +101,7 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
                 {classifierConditionText(score, config.classifierCutoff, alert.byClassifier)}
               </Condition>
               <Condition holds={alert.byRegression}>
-                Forecast {formatValue(forecast.value)} {alert.byRegression ? '≥' : '<'} {config.regressionAlert} µg/g
+                {forecastConditionText(forecast.value, config.regressionAlert, alert.byRegression)}
               </Condition>
             </ul>
             {recent.length > 0 && (

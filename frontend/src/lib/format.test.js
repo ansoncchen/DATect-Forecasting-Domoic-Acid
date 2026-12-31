@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { windowLabel, formatValue, formatPct, formatScore, formatDate, daysBetween, formatAge, ratioWords } from './format'
+import { windowLabel, formatValue, formatPct, formatScore, formatDate, daysBetween, formatAge, ratioWords, formatStat } from './format'
 
 describe('windowLabel', () => {
   it('uses an en dash and the inclusive end year', () => {
@@ -43,6 +43,11 @@ describe('formatters', () => {
     expect(formatAge(59)).toBe('8 weeks')
     expect(formatAge(60)).toBe('2 months')
     expect(formatAge(475)).toBe('16 months')
+  })
+  it('prints a statistic with its interval, low end first', () => {
+    expect(formatStat({ value: 0.516, ci: [0.308, 0.654] }, 2)).toBe('0.52 [0.31, 0.65]')
+    expect(formatStat({ value: 7.44, ci: null }, 1)).toBe('7.4')
+    expect(formatStat(null, 1)).toBe('—')
   })
   it('puts ratios in words', () => {
     expect(ratioWords(19, 27)).toBe('about 7 in 10')

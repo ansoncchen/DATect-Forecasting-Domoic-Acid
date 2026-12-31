@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Plot from '../../utils/Plot'
+import { PLOT_CONFIG } from '../../utils/plotConfig'
 import Panel from '../ui/Panel'
 import Caution from '../ui/Caution'
 import { getSiteHistory } from '../../services/datect'
@@ -11,7 +12,6 @@ const RANGES = [
   ['2y', '2 yr'],
   ['all', 'All years'],
 ]
-const PLOT_CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'] }
 
 /**
  * Real lab measurements with the forecast each was given a week earlier and its range.

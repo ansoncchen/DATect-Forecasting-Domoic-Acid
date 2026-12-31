@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Plot from '../utils/Plot'
-import api from '../services/api'
+import { getVisualization } from '../services/datect'
 import { plotConfig, getPlotFilename } from '../utils/plotConfig'
 import { useConfig } from '../context/ConfigContext'
 import Panel from '../components/ui/Panel'
@@ -15,45 +15,32 @@ const DESCRIPTIONS = {
   waterfall:
     'Toxin over time at every site, north at the top. Each line sits at its site\'s latitude, and peaks are toxin events. Weeks between samples are filled in.',
   comparison:
-    'Domoic acid and Pseudo-nitzschia, the algae that produce it, at one site. Both are scaled to 0–1 so you can compare their timing. Weeks between samples are filled in.',
+    'Domoic acid and Pseudo-nitzschia, the algae that produce it, at one site. Both are scaled to 0–1 so you can compare their timing. Weeks between samples are filled in. Algae counts end in 2023.',
 }
 
 // Server-rendered layouts carry a fixed width; drop it so the figure fills its panel and redraws on resize.
 const fitted = (layout) => ({ ...layout, autosize: true, width: undefined })
 
 export default function DataExplorer() {
-  const { config, error } = useConfig()
-  if (error) return <Caution>{error}</Caution>
-  if (!config) return <p className="text-sm text-gray-500">Loading</p>
-  return <DataExplorerPage sites={config.sites} />
-}
-
-function DataExplorerPage({ sites }) {
+  const { config } = useConfig()
   const [type, setType] = useState('waterfall')
-  const [site, setSite] = useState(sites[0])
+  const [site, setSite] = useState(config.sites[0])
   const [plot, setPlot] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const latest = useRef(0)
 
   const oneSite = type === 'comparison'
-  const endpoint = oneSite ? `/api/visualizations/comparison/${site}` : '/api/visualizations/waterfall'
 
   useEffect(() => {
     const id = ++latest.current
     setLoading(true)
     setError(null)
-    api
-      .get(endpoint)
-      .then((r) => latest.current === id && setPlot(r.data.plot))
-      .catch((e) => {
-        if (latest.current !== id) return
-        const detail = e.response?.data?.detail
-        setPlot(null)
-        setError(typeof detail === 'string' ? detail : e.message || 'Request failed')
-      })
+    getVisualization(type, oneSite ? site : null)
+      .then((p) => latest.current === id && setPlot(p))
+      .catch((e) => latest.current === id && (setPlot(null), setError(e?.message || String(e))))
       .finally(() => latest.current === id && setLoading(false))
-  }, [endpoint])
+  }, [type, oneSite, site])
 
   const renderPlot = () => {
     if (error) return <Caution>{error}</Caution>
@@ -119,7 +106,7 @@ function DataExplorerPage({ sites }) {
               onChange={(e) => setSite(e.target.value)}
               className="px-2 py-1.5 border border-gray-300 rounded text-sm min-w-[14rem] max-w-full bg-white"
             >
-              {sites.map((s) => (
+              {config.sites.map((s) => (
                 <option key={s} value={s}>{s}</option>
               ))}
             </select>

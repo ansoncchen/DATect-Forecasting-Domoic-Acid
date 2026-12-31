@@ -1,5 +1,5 @@
 import React from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 
 const NAV_ITEMS = [
   { path: '/', label: 'This week' },
@@ -10,8 +10,6 @@ const NAV_ITEMS = [
 ]
 
 const Navigation = () => {
-  const { pathname } = useLocation()
-
   return (
     <nav className="bg-white border-b border-gray-200">
       <div className="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-y-1 sm:h-14">
@@ -21,15 +19,16 @@ const Navigation = () => {
         </div>
         <div className="flex flex-wrap -mx-3 sm:mx-0 sm:gap-4 text-sm">
           {NAV_ITEMS.map(({ path, label }) => (
-            <Link
+            <NavLink
               key={path}
               to={path}
-              className={`px-3 py-1.5 rounded ${
-                pathname === path ? 'bg-gray-100 text-gray-900 font-medium' : 'text-gray-600 hover:text-gray-900'
+              end
+              className={({ isActive }) => `px-3 py-1.5 rounded ${
+                isActive ? 'bg-gray-100 text-gray-900 font-medium' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
               {label}
-            </Link>
+            </NavLink>
           ))}
         </div>
       </div>

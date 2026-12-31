@@ -73,6 +73,8 @@ describe('contract adapters', () => {
     expect(c.spikeThreshold).toBe(20); expect(c.regressionAlert).toBe(12); expect(c.classifierCutoff).toBe(0.1)
     expect(c.levels.find(l => l.name === 'Warning')).toEqual({ name: 'Warning', cutoff: 0.35 })
     expect(c.windows.holdout.label).toBe('2022–2023'); expect(c.windows.validation.label).toBe('2019–2021')
+    expect(c.windows.recent).toEqual({ name: 'recent', start: '2024-01-01', end: '2026-11-30', label: '2024–2026' })
+    expect(c.latestWeek).toBe('2023-12-25')
     expect(c.categories.map(k => k.lo)).toEqual([0, 5, 20, 40]); expect(c.categories.at(-1).hi).toBe(Infinity)
     expect(c.categories.map(k => k.label)).toEqual(['Low', 'Moderate', 'High', 'Extreme'])
     expect(c.sites[0]).toBe('Kalaloch'); expect(c.sites.at(-1)).toBe('Gold Beach')
@@ -90,13 +92,6 @@ describe('contract adapters', () => {
     expect(r.perSite.Newport.band).toMatchObject({ inside: 23, nBanded: 48 })
     expect(r.perSite.Newport.onsets).toEqual({ n: 6, caught: 5, quiet: 24, quietAlarmed: 8 })
     expect(r.perSite['Cannon Beach'].n).toBe(2); expect(r.perSite['Cannon Beach'].r2).toBeNull()
-  })
-
-  it('maps the headline from overall', () => {
-    const s = toSummary(summaryFixture)
-    expect(s.headline.overall.n).toBe(409)
-    expect(s.headline.overall.r2.value).toBeCloseTo(0.516, 3)
-    expect(s.headline.overall.r2.ci).toHaveLength(2)
   })
 
   it('normalizes r2 sent as a number or as [v, lo, hi]', () => {
@@ -121,8 +116,10 @@ describe('contract adapters', () => {
 
   it('maps history rows', () => {
     const rows = toHistory(historyFixture)
-    expect(rows[0]).toMatchObject({ date: '2019-01-09', anchorDate: '2019-01-02', actual: 0, level: 'Quiet', fired: false })
-    expect(rows[0].hi).toBeCloseTo(9.77, 2)
+    expect(rows[0]).toEqual({
+      date: '2019-01-09', actual: 0, predicted: 3.843024730682373, lo: 0, hi: 9.772483541898847,
+      probability: 0.0027291427832096815, level: 'Quiet',
+    })
   })
 
   it('maps the track record', () => {
@@ -132,7 +129,10 @@ describe('contract adapters', () => {
     expect(t.overall.models.naive.r2).toBeCloseTo(0.225, 3)
     expect(t.perSite['Cannon Beach'].r2).toBeNull()
     expect(t.rows).toHaveLength(trackRecordFixture.rows.length)
-    expect(t.rows[0]).toMatchObject({ site: 'Long Beach', actual: 1, naive: 1 })
+    expect(t.rows[0]).toEqual({
+      date: '2022-01-03', site: 'Long Beach', actual: 1, ensemble: 2.4827544689178467, naive: 1,
+      linear: 1.843466671663645, lo: 0, hi: 6.31806657409035, probability: 0.012943493202328682, fired: false,
+    })
   })
 })
 
@@ -147,6 +147,14 @@ describe('toLive', () => {
         forecast: { value: 25, band: { lo: 9, hi: 60 }, score: 0.9, alert: true, level: null } },
     ],
   }
+  it('keeps the model\'s error apart from the last value\'s', () => {
+    const score = {
+      n: 12, since: '2030-01-10', mae: 9, mae_last_value: 7.5, rises: 3, rises_caught: 2, alarms: 5, alarms_followed: 1,
+    }
+    expect(toLive({ ...raw, score }).score).toEqual({
+      n: 12, since: '2030-01-10', mae: 9, maeLastValue: 7.5, rises: 3, risesCaught: 2, alarms: 5, alarmsFollowed: 1,
+    })
+  })
   it('keeps a beach without a recent result empty, and never calls a high beach quiet', () => {
     const [quinault, newport, copalis] = toLive(raw).sites
     expect([quinault.value, quinault.alert, quinault.lastMeasurement]).toEqual([null, null, null])

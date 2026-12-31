@@ -1,9 +1,8 @@
 import React, { useMemo } from 'react'
 import Plot from '../../utils/Plot'
+import { PLOT_CONFIG } from '../../utils/plotConfig'
 import { BLUE, INK, RED } from '../../lib/colors'
 import { formatDate, formatValue } from '../../lib/format'
-
-const PLOT_CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'] }
 
 function tip(r) {
   const range = r.lo != null && r.hi != null ? ` [${formatValue(r.lo)}–${formatValue(r.hi)}]` : ''

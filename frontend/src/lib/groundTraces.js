@@ -63,7 +63,7 @@ function tip(r) {
  * Traces and layout for the ground-data chart: lab measurements, the forecast made a
  * week before each, its range, and level ticks. Pure; thresholds come from `config`.
  * @param {import('../services/contract').HistoryRow[]} rows oldest first
- * @param {import('../services/contract').Forecast | null} forecast null for no anchor and no next-week point
+ * @param {import('../services/contract').Forecast | null} forecast null for no anchor and no chosen-week point
  * @param {import('../services/contract').Config} config
  * @param {{ range: '6m' | '1y' | '2y' | 'all', showAfter?: boolean }} options
  */
@@ -140,18 +140,18 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
 
   if (forecast && forecast.value != null) {
     const band = forecast.band
-    const next = {
+    const chosen = {
       x: [forecast.date],
       y: [forecast.value],
       mode: 'markers',
-      name: 'Next week',
+      name: 'Chosen week',
       marker: { color: BLUE, size: 9, symbol: 'diamond' },
-      hovertemplate: `Next week (${formatDate(forecast.date)})<br>Forecast ${formatValue(forecast.value)}${
+      hovertemplate: `Chosen week (${formatDate(forecast.date)})<br>Forecast ${formatValue(forecast.value)}${
         band ? ` [${formatValue(band.lo)}–${formatValue(band.hi)}]` : ''
       }<extra></extra>`,
     }
     if (band) {
-      next.error_y = {
+      chosen.error_y = {
         type: 'data',
         symmetric: false,
         array: [band.hi - forecast.value],
@@ -161,7 +161,7 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
         width: 5,
       }
     }
-    traces.push(next)
+    traces.push(chosen)
   }
 
   for (const level of config.levels.filter((l) => l.cutoff != null)) {

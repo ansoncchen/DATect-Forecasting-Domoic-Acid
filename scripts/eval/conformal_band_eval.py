@@ -5,7 +5,7 @@ Error band on the regression forecast, and the declared one-model test.
 Input: one chronological retrospective over every real DA measurement, so each
 forecast can be calibrated by all earlier ones:
 
-    python scripts/eval/chronological_eval.py --window 2003-01-01:2026-11-30
+    python scripts/eval/chronological_eval.py --window 2003-01-01:<config.DATASET_END>
 
 The protocol is fixed in docs/ERROR_BAND.md before the holdout is scored:
 
@@ -29,13 +29,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-try:
-    from _repo import ensure_repo_root
-    ensure_repo_root()
-except ImportError:
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from _repo import ensure_repo_root
+
+ensure_repo_root()
 
 import config  # noqa: E402
+from backend.band import ERROR_HISTORY_PATH  # noqa: E402
 from forecasting.conformal import interval_score, past_residual_bands  # noqa: E402
 from forecasting.metrics import onset_scores  # noqa: E402
 from forecasting.tuned_config import get_eval_windows  # noqa: E402
@@ -163,8 +162,7 @@ def parity_with_committed(frame: pd.DataFrame, w: dict) -> dict:
 def main() -> int:
     w = get_eval_windows()
     p = argparse.ArgumentParser()
-    p.add_argument("--predictions",
-                   default="results/chronological/chronological_regression_ensemble_20030101_20261130.parquet")
+    p.add_argument("--predictions", default=ERROR_HISTORY_PATH)
     p.add_argument("--out-dir", default="results/conformal_band")
     args = p.parse_args()
 

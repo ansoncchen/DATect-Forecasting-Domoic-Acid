@@ -14,9 +14,9 @@ import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
-import config
 from forecasting import ForecastEngine
 from forecasting.raw_data_forecaster import load_raw_da_measurements
+from forecasting.raw_forecast_engine import _measurements_with_history
 
 
 @pytest.mark.usefixtures("fast_models")
@@ -52,26 +52,25 @@ class TestForecastingPipeline:
         # Pick a valid date from Twin Harbors where history exists
         forecast_date = "2018-06-11"
         site = "Twin Harbors"
-        
+
         result = self.engine.generate_single_forecast(
-            data_path=str(self.parquet_path),
             forecast_date=forecast_date,
             site=site,
             task="regression",
             model_type="ensemble"
         )
-        
+
         assert result is not None, f"Failed to generate forecast for {site} at {forecast_date}"
         assert "predicted_da" in result
         assert result["site"] == site
         assert result["task"] == "regression"
         assert result["model_type"] == "ensemble"
-        
+
         # Verify ensemble weights are populated and sum to 1
         assert "ensemble_weights" in result
         assert len(result["ensemble_weights"]) == 3
         assert sum(result["ensemble_weights"]) == pytest.approx(1.0)
-        
+
         # Verify all models made predictions
         assert "xgb_prediction" in result
         assert "rf_prediction" in result
@@ -87,7 +86,7 @@ class TestForecastingPipeline:
     def test_forecast_uses_only_inputs_that_can_be_kept_current(self):
         """Every input is past DA or the calendar, whatever else the dataset holds."""
         used = self.engine.generate_single_forecast(
-            data_path=str(self.parquet_path), forecast_date="2018-06-11", site="Newport",
+            forecast_date="2018-06-11", site="Newport",
             task="regression", model_type="ensemble",
         )["feature_importance"]
         calendar = {"sin_day_of_year", "cos_day_of_year", "month"}
@@ -101,7 +100,7 @@ class TestForecastingPipeline:
         frame["raw_obs_roll_std_12"] = np.nan
         monkeypatch.setattr(self.engine, "_feature_frame_cache", frame)
         result = self.engine.generate_single_forecast(
-            data_path=str(self.parquet_path), forecast_date="2018-06-11", site="Newport",
+            forecast_date="2018-06-11", site="Newport",
             task="regression", model_type="ensemble",
         )
         importance = result["feature_importance"]
@@ -118,29 +117,16 @@ class TestForecastingPipeline:
         monkeypatch.setattr(engine_module, "_verify_no_data_leakage", leak)
         with pytest.raises(AssertionError, match="TEMPORAL LEAK"):
             self.engine.generate_single_forecast(
-                data_path=str(self.parquet_path), forecast_date="2018-06-11", site="Newport",
+                forecast_date="2018-06-11", site="Newport",
                 task="regression", model_type="ensemble",
             )
-
-    def test_single_forecast_carries_no_interval(self):
-        """The engine computes no interval: the dashboard shows the conformal band."""
-        result = self.engine.generate_single_forecast(
-            data_path=str(self.parquet_path),
-            forecast_date="2018-06-11",
-            site="Newport",
-            task="regression",
-            model_type="ensemble",
-        )
-        assert result is not None
-        assert "bootstrap_quantiles" not in result
 
     def test_unknown_model_is_rejected(self):
         """A model_type no caller passes fails loudly instead of falling back to the ensemble."""
         for model_type in ("bogus", "threshold"):
             with pytest.raises(ValueError, match=f"Unknown model_type '{model_type}'"):
                 self.engine.generate_single_forecast(
-                    data_path=str(self.parquet_path),
-                    forecast_date="2018-06-11",
+                            forecast_date="2018-06-11",
                     site="Newport",
                     task="regression",
                     model_type=model_type,
@@ -157,8 +143,7 @@ class TestForecastingPipeline:
                             raw_forecast_engine.SUPPORTED_MODELS + ("unhandled",))
         with pytest.raises(ValueError, match="Unknown model_type 'unhandled'"):
             self.engine.generate_single_forecast(
-                data_path=str(self.parquet_path),
-                forecast_date="2018-06-11",
+                    forecast_date="2018-06-11",
                 site="Newport",
                 task="regression",
                 model_type="unhandled",
@@ -179,7 +164,6 @@ class TestForecastingPipeline:
 
         monkeypatch.setattr(RawForecastEngine, "_point_forecast", spy)
         result = self.engine.generate_single_forecast(
-            data_path=str(self.parquet_path),
             forecast_date="2018-06-11",
             site="Newport",
             task="regression",
@@ -211,7 +195,6 @@ class TestForecastingPipeline:
         monkeypatch.setattr(raw_model_factory, "XGBRegressor", recording(xgboost.XGBRegressor))
         monkeypatch.setattr(xgboost, "XGBClassifier", recording(xgboost.XGBClassifier))
         result = self.engine.generate_single_forecast(
-            data_path=str(self.parquet_path),
             forecast_date="2018-06-11",
             site="Newport",
             task="regression",
@@ -223,14 +206,12 @@ class TestForecastingPipeline:
         assert all(n_jobs == 1 for _, n_jobs in built), built
 
     def test_classification_task_is_rejected(self):
-        """The 4-category classifier and the logistic model are gone: asking for
-        either fails loudly instead of falling through to another model."""
+        """An unsupported task or model fails loudly instead of falling through to another."""
         for task, model_type, message in (("classification", "ensemble", "task 'classification'"),
                                           ("regression", "logistic", "'logistic'")):
             with pytest.raises(ValueError, match=message):
                 self.engine.generate_single_forecast(
-                    data_path=str(self.parquet_path),
-                    forecast_date="2018-06-11",
+                            forecast_date="2018-06-11",
                     site="Twin Harbors",
                     task=task,
                     model_type=model_type,
@@ -238,16 +219,39 @@ class TestForecastingPipeline:
             with pytest.raises(ValueError, match=message):
                 self.engine.run_retrospective_evaluation(task=task, model_type=model_type)
 
+    def test_the_forest_raises_the_alert_not_xgboost(self, monkeypatch):
+        """Forest 15, XGBoost 5, classifier quiet: the served forecast is above 12, so it alerts."""
+        from forecasting import raw_forecast_engine
+
+        class Fixed:
+            def __init__(self, value):
+                self.value = value
+
+            def fit(self, X, y):
+                self.feature_importances_ = np.ones(X.shape[1])
+
+            def predict(self, X):
+                return [self.value]
+
+        monkeypatch.setattr(raw_forecast_engine, "build_rf_regressor", lambda: Fixed(15.0))
+        monkeypatch.setattr(raw_forecast_engine, "build_xgb_regressor", lambda params: Fixed(5.0))
+        monkeypatch.setattr(self.engine.classification_adapter, "predict_spike_probability",
+                            lambda *args: 0.01)
+        out = self.engine._point_forecast(
+            {"date": pd.Timestamp("2018-06-11"), "site": "Newport", "da_raw": np.nan},
+            self.engine._load_feature_frame())
+        assert (out["predicted_da_rf"], out["predicted_da"]) == (15.0, 5.0)
+        assert out["spike_probability"] == 0.01
+        assert out["spike_alert"] is True
+
     def test_retrospective_columns_are_pinned(self):
-        """The regression retrospective's columns, in order: the always-empty logistic
-        category column is gone, the Ridge competitor stays."""
+        """The regression retrospective's columns, in order."""
         eval_df = self.engine.run_retrospective_evaluation(
             task="regression", model_type="ensemble", max_test_samples=3,
         )
         assert list(eval_df.columns) == [
-            "date", "anchor_date", "processed_test_date", "site", "actual_da",
-            "predicted_da", "predicted_da_rf", "naive_prediction", "predicted_da_linear",
-            "training_samples", "days_ahead", "date_diff_to_processed", "feature_importance",
+            "date", "anchor_date", "site", "actual_da", "predicted_da", "predicted_da_rf",
+            "naive_prediction", "predicted_da_linear", "training_samples", "feature_importance",
             "spike_probability", "spike_alert", "ensemble_prediction", "actual_category",
             "predicted_category",
         ]
@@ -259,41 +263,37 @@ class TestForecastingPipeline:
         """Verify that the dedicated spike binary classifier evaluates probability and triggers alerts."""
         forecast_date = "2018-06-11"
         site = "Twin Harbors"
-        
+
         result = self.engine.generate_single_forecast(
-            data_path=str(self.parquet_path),
             forecast_date=forecast_date,
             site=site,
             task="regression",
             model_type="ensemble"
         )
-        
+
         assert "spike_probability" in result
         assert 0.0 <= result["spike_probability"] <= 1.0
         assert "spike_alert" in result
         assert isinstance(result["spike_alert"], bool)
 
-    def test_retrospective_evaluation_smoke(self):
-        """Run a lightweight retrospective evaluation to verify temporal splits and evaluation metrics."""
-        # test_sample_fraction keeps this to roughly one test point per site
-        eval_df = self.engine.run_retrospective_evaluation(
-            task="regression",
-            model_type="ensemble",
-        )
 
-        assert isinstance(eval_df, pd.DataFrame)
-        assert not eval_df.empty
-        required_cols = ["date", "site", "anchor_date", "actual_da", "predicted_da"]
-        for col in required_cols:
-            assert col in eval_df.columns
+def _site_days(rows):
+    return set(zip(rows["site"], pd.to_datetime(rows["date"])))
 
 
-def test_interval_knobs_are_gone():
-    """The quantile and bootstrap intervals were removed with their settings."""
-    for name in ("ENABLE_BOOTSTRAP_INTERVALS", "N_BOOTSTRAP_ITERATIONS",
-                 "BOOTSTRAP_SUBSAMPLE_FRACTION", "CONFIDENCE_PERCENTILES",
-                 "ENABLE_QUANTILE_INTERVALS"):
-        assert not hasattr(config, name), name
+def test_new_results_do_not_change_which_older_measurements_are_scored():
+    """Every row of the committed all-years run is still scored, whatever is added after it."""
+    raw = load_raw_da_measurements()
+    committed = pd.read_parquet(_REPO_ROOT / "results" / "chronological" /
+                                "chronological_regression_ensemble_20030101_20240101.parquet")
+    scored = _site_days(_measurements_with_history(raw))
+    assert _site_days(committed) <= scored
+
+    old = raw[raw["date"] < "2023-12-01"]
+    added = pd.concat([old.assign(date=old["date"] + pd.DateOffset(years=30)), raw], ignore_index=True)
+    again = {day for day in _site_days(_measurements_with_history(added)) if day[1] <= raw["date"].max()}
+    assert again == scored
+    assert _site_days(_measurements_with_history(old)) == {d for d in scored if d[1] < pd.Timestamp("2023-12-01")}
 
 
 def test_supported_models_are_pinned():

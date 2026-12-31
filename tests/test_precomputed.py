@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import precomputed as pf
+from backend.records import decode, encode, same
 
 
 def _result(site="Newport", day="2019-06-03", task="regression"):
@@ -29,18 +30,18 @@ def test_codec_round_trips_exactly_with_types():
     r = _result()
     r.update(nan=float("nan"), np64=np.float64(0.1), npint=np.int64(3), npbool=np.bool_(True),
              tup=(1, 2.5), arr=np.array([0.5, np.nan], dtype=np.float32), none=None)
-    back = pf.decode(pf.encode(r))
-    assert pf.same(back, r)
+    back = decode(encode(r))
+    assert same(back, r)
     assert type(back["feature_importance"]["sst"]) is np.float32
     assert type(back["np64"]) is np.float64 and type(back["tup"]) is tuple
-    assert pf.decode(pf.encode(None)) is None
+    assert decode(encode(None)) is None
 
 
 def test_same_is_strict_about_values_and_types():
-    assert not pf.same({"a": 1.0}, {"a": np.float64(1.0)})
-    assert not pf.same({"a": np.float32(0.1)}, {"a": np.float32(0.1000001)})
-    assert not pf.same([1, 2], (1, 2))
-    assert pf.same({"a": float("nan")}, {"a": float("nan")})
+    assert not same({"a": 1.0}, {"a": np.float64(1.0)})
+    assert not same({"a": np.float32(0.1)}, {"a": np.float32(0.1000001)})
+    assert not same([1, 2], (1, 2))
+    assert same({"a": float("nan")}, {"a": float("nan")})
 
 
 def test_codec_fails_closed_on_types_it_cannot_round_trip():
@@ -49,7 +50,7 @@ def test_codec_fails_closed_on_types_it_cannot_round_trip():
     for value in (np.str_("x"), OrderedDict(a=1), np.zeros((0, 3)), np.array(1.5),
                   {"__ts__": "2019-06-03"}, {1: "int key"}):
         with pytest.raises(TypeError):
-            pf.encode({"v": value})
+            encode({"v": value})
 
 
 def test_config_hash_tracks_what_changes_a_row(monkeypatch):
@@ -58,10 +59,10 @@ def test_config_hash_tracks_what_changes_a_row(monkeypatch):
     monkeypatch.setenv("DATECT_TRAIN_REQUIRE_HISTORY", "true")
     assert pf.config_hash() != first
     monkeypatch.delenv("DATECT_TRAIN_REQUIRE_HISTORY")
-    # Serving and executor settings never change a stored row
+    # Where the store is never changes a stored row
     monkeypatch.setenv(pf.STORE_ENV, "/elsewhere")
-    monkeypatch.setenv("DATECT_TEMPORAL_HOLDOUT_CUTOFF", "2021-01-01")
     assert pf.config_hash() == first
+
 
 def _reset(monkeypatch):
     monkeypatch.setattr(pf, "_loaded_root", None)
@@ -71,15 +72,14 @@ def _reset(monkeypatch):
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    """A store directory: Newport 2019-06-03 (both
-    tasks), an insufficient-data entry, and a row from another config, which must not
-    be served."""
+    """A store directory: Newport 2019-06-03 (both tasks), an insufficient-data entry,
+    and a row from another config, which must not be served."""
     deltalake = pytest.importorskip("deltalake")
     current = pf.config_hash()
-    rows = [("Newport", "2019-06-03", "regression", pf.encode(_result()), current),
-            ("Newport", "2019-06-03", "classification", pf.encode(_result(task="classification")), current),
-            ("Newport", "2003-01-13", "regression", pf.encode(None), current),
-            ("Coos Bay", "2019-06-03", "regression", pf.encode(_result("Coos Bay")), "stale")]
+    rows = [("Newport", "2019-06-03", "regression", encode(_result()), current),
+            ("Newport", "2019-06-03", "classification", encode(_result(task="classification")), current),
+            ("Newport", "2003-01-13", "regression", encode(None), current),
+            ("Coos Bay", "2019-06-03", "regression", encode(_result("Coos Bay")), "stale")]
     df = pd.DataFrame(rows, columns=["site", "day", "task", "result_json", "config_hash"])
     df["forecast_date"] = [datetime.date.fromisoformat(d) for d in df.pop("day")]
     df["model_type"] = "ensemble"
@@ -95,14 +95,13 @@ def test_store_hits_misses_and_ignores_stale_rows(store):
     s = pf.load_from_env()
     assert s.tables["forecasts"]["entries"] == 3 and s.stale_rows == 1
     hit = pf.forecast("Newport", pd.Timestamp("2019-06-03"), "regression", "ensemble")
-    assert hit.model_version == "datect-forecaster/7" and pf.same(hit.result, _result())
+    assert hit.model_version == "datect-forecaster/7" and same(hit.result, _result())
     assert pf.forecast("Newport", "2003-01-13", "regression", "ensemble") == pf.Hit(None, "datect-forecaster/7")
     assert pf.forecast("Newport", "2019-06-03", "regression", "naive") is None
     assert pf.forecast("Coos Bay", "2019-06-03", "regression", "ensemble") is None
 
 
 def test_tables_the_api_does_not_read_are_ignored(tmp_path, monkeypatch):
-    # Stores built before the Data explorer was cut also hold chart tables
     deltalake = pytest.importorskip("deltalake")
     deltalake.write_deltalake(str(tmp_path / "correlation"), pd.DataFrame(
         [{"site": "Newport", "plot_json": "{}", "config_hash": "stale"}]))
@@ -138,7 +137,7 @@ class _Engine:
     def __init__(self):
         self.calls = []
 
-    def generate_single_forecast(self, data_path, forecast_date, site, task, model_type):
+    def generate_single_forecast(self, forecast_date, site, task, model_type):
         self.calls.append((site, pd.Timestamp(forecast_date).date().isoformat(), task, model_type))
         return _result(site, pd.Timestamp(forecast_date).date().isoformat(), task)
 
@@ -197,7 +196,7 @@ def test_unreadable_store_falls_back_without_retrying(tmp_path, monkeypatch):
     assert "error" in pf.status()["tables"]["forecasts"]
 
 
-def test_check_requires_every_table_current(store, tmp_path):
+def test_check_requires_a_current_complete_table(store, tmp_path):
     # The image build runs this: a deployed store must be complete and current,
     # or the API would recompute its forecasts on the server
     problems = pf.check_store(store)
@@ -208,13 +207,22 @@ def test_check_requires_every_table_current(store, tmp_path):
     current = pf.config_hash()
     deltalake.write_deltalake(str(good / "forecasts"), pd.DataFrame(
         [{"site": "Newport", "forecast_date": datetime.date(2019, 6, 3), "task": "regression",
-          "model_type": "ensemble", "result_json": pf.encode(None), "model_version": "v",
+          "model_type": "ensemble", "result_json": encode(None), "model_version": "v",
           "config_hash": current}]))
-    # A chart table left over from an older store does not count, even when stale
+    # Any other table does not count, even when stale
     deltalake.write_deltalake(str(good / "correlation"), pd.DataFrame(
         [{"site": "Newport", "plot_json": "{}", "config_hash": "stale"}]))
     assert pf.check_store(str(good)) == []
-    assert pf.check_store(str(good), require=("forecasts", "nope")) == ["nope: missing"]
+    assert pf.check_store(str(tmp_path)) == ["forecasts: missing"]
+
+
+def test_check_refuses_a_store_with_failed_forecasts(tmp_path):
+    deltalake = pytest.importorskip("deltalake")
+    rows = [{"site": "Newport", "forecast_date": datetime.date(2019, 6, day), "task": "regression",
+             "model_type": "ensemble", "result_json": text, "model_version": "v", "config_hash": pf.config_hash()}
+            for day, text in ((3, encode(_result())), (10, None))]
+    deltalake.write_deltalake(str(tmp_path / "forecasts"), pd.DataFrame(rows))
+    assert pf.check_store(str(tmp_path)) == ["forecasts: 1 rows hold an error instead of a forecast"]
 
 
 def test_config_hash_covers_row_serialization_and_python(monkeypatch, tmp_path):
@@ -250,7 +258,7 @@ def test_write_sample_stores_regression_forecasts_only(tmp_path, monkeypatch):
         def __init__(self, **kw):
             pass
 
-        def generate_single_forecast(self, data_path, forecast_date, site, task, model_type):
+        def generate_single_forecast(self, forecast_date, site, task, model_type):
             return _result(site, pd.Timestamp(forecast_date).date().isoformat(), task)
 
     monkeypatch.setattr(forecasting, "ForecastEngine", _Stub)

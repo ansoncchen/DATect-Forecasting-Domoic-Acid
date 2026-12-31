@@ -64,7 +64,7 @@ def get_mlflow(experiment: str):
     return mlflow
 
 
-def get_spark(app_name: str, master: str | None = None, conf: dict | None = None):
+def get_spark(app_name: str, conf: dict | None = None):
     """A SparkSession with the Delta extensions; ``conf`` adds or overrides settings."""
     from delta import configure_spark_with_delta_pip
     from pyspark.sql import SparkSession
@@ -73,7 +73,7 @@ def get_spark(app_name: str, master: str | None = None, conf: dict | None = None
     ivy = os.environ.get("DATECT_IVY_DIR", os.path.join(os.path.dirname(lake), "ivy"))
     builder = (
         SparkSession.builder.appName(app_name)
-        .master(master or os.environ.get("SPARK_MASTER", "local[*]"))
+        .master(os.environ.get("SPARK_MASTER", "local[*]"))
         .config("spark.jars.ivy", ivy)
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")

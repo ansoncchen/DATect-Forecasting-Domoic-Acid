@@ -1,36 +1,17 @@
 #!/usr/bin/env python3
 """
-Chronological deterministic retrospective evaluation.
+Chronological evaluation: every real DA measurement in a date window is a test point, so the
+result has no sampling noise. The engine runs once over all years; each window is then scored
+and saved on its own. Row-level bootstrap intervals (B = 10,000) show how much the metrics depend
+on which rows were measured; multi_seed_baseline.py gives the spread over sampling seeds.
 
-Unlike ``multi_seed_baseline.py`` (which samples ``TEST_SAMPLE_FRACTION`` of
-real DA measurements at a given random seed and then filters by date),
-this script uses **every** real DA measurement in the requested date range
-as a test point. Output is a single deterministic number per metric per
-site — no seed dimension, no sampling noise.
-
-Why both protocols exist:
-
-* Multi-seed bootstrap (``multi_seed_baseline.py``): gives a noise estimate
-  via cross-seed dispersion. Useful for "how much would a different sample
-  draw change the headline." 5 seeds × 20% sample → ~1200 anchors / seed,
-  ~160 per seed in the post-2022 holdout window.
-
-* Chronological deterministic (this script): uses 100% of real DA in the
-  window, no sampling. Result is one number per metric. Row-level bootstrap
-  CIs (``B=10,000``) quantify variance over which rows happen to be
-  measured, but not over sampling choice. Cleaner for paper claims about
-  generalization to new data; less suited for sampling-noise estimation.
-
-Default windows match the rest of the project:
-
-    validation = [2019-01-01, 2022-01-01)   # used for tuning objectives
-    holdout    = [2022-01-01, 2024-01-01)   # the headline
-    recent     = [2024-01-01, 2026-11-30)   # added after the model was fixed; scored once
+    validation = [2019-01-01, 2022-01-01)          # used for tuning objectives
+    holdout    = [2022-01-01, 2024-01-01)          # the headline
+    recent     = [2024-01-01, config.DATASET_END)  # added after the model was fixed; scored once
 
 Usage:
-    python scripts/eval/chronological_eval.py
-    python scripts/eval/chronological_eval.py --window 2022-01-01:2024-01-01
-    python scripts/eval/chronological_eval.py --task regression --model ensemble
+    python scripts/eval/chronological_eval.py      # the holdout
+    python scripts/eval/chronological_eval.py --window 2019-01-01:2022-01-01 2022-01-01:2024-01-01
 """
 from __future__ import annotations
 
@@ -46,11 +27,9 @@ from sklearn.metrics import (
 )
 
 # Repo root on sys.path so ``import config`` works from anywhere
-try:
-    from _repo import ensure_repo_root
-    ensure_repo_root()
-except ImportError:
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from _repo import ensure_repo_root
+
+ensure_repo_root()
 
 import config  # noqa: E402
 from forecasting.metrics import bootstrap_samples, detection_scores, exceeds, onset_scores  # noqa: E402
@@ -91,29 +70,21 @@ def _alert_scores(sub: pd.DataFrame, y: np.ndarray, p: np.ndarray,
     }
 
 
-def run_chronological(window_start: str, window_end: str, task: str, model_type: str,
-                       outdir: Path) -> dict:
-    """Run a deterministic retrospective over every real DA measurement in window."""
-    print(f"\n=== chronological_eval: {window_start} to {window_end} "
-          f"({task}, {model_type}) ===", flush=True)
-
-    engine = RawForecastEngine()
-    # Patch the engine's anchor sampling: instead of random-fraction sampling,
-    # use every real DA measurement in window. We do this by overriding
-    # ``TEST_SAMPLE_FRACTION=1.0`` and then filtering by date after the run.
-    # (Cleaner than reaching into engine internals.)
-    saved = config.TEST_SAMPLE_FRACTION
-    try:
-        config.TEST_SAMPLE_FRACTION = 1.0
-        results = engine.run_retrospective_evaluation(
-            task=task, model_type=model_type,
-        )
-    finally:
-        config.TEST_SAMPLE_FRACTION = saved
-
+def run_chronological(windows: list[tuple[str, str]], task: str, model_type: str, outdir: Path) -> None:
+    """One retrospective over every real DA measurement, scored in each window."""
+    config.TEST_SAMPLE_FRACTION = 1.0
+    results = RawForecastEngine().run_retrospective_evaluation(task=task, model_type=model_type)
     if results is None or results.empty:
         raise RuntimeError("No retrospective results returned")
     results["date"] = pd.to_datetime(results["date"])
+    for start, end in windows:
+        _score_window(results, start, end, task, model_type, outdir)
+
+
+def _score_window(results: pd.DataFrame, window_start: str, window_end: str,
+                  task: str, model_type: str, outdir: Path) -> None:
+    print(f"\n=== chronological_eval: {window_start} to {window_end} "
+          f"({task}, {model_type}) ===", flush=True)
     in_window = (results["date"] >= window_start) & (results["date"] < window_end)
     sub = results[in_window].copy()
 
@@ -186,25 +157,23 @@ def run_chronological(window_start: str, window_end: str, task: str, model_type:
                 print(f"  onsets ({name}): {o['onsets_caught']}/{o['n_onsets']} caught, "
                       f"{o['quiet_alarm_rate']:.1%} of {o['n_quiet']} quiet weeks alarmed, "
                       f"AUC {o.get('onset_auc', float('nan')):.3f}", flush=True)
-    return out
 
 
 def main() -> int:
-    # Load canonical window defaults from tuned_hyperparameters.json
     from forecasting.tuned_config import get_eval_windows
     w = get_eval_windows()
     default_window = f"{w['holdout_start']}:{w['holdout_end']}"
 
     p = argparse.ArgumentParser()
-    p.add_argument("--window", default=default_window,
-                   help=f"Date range as 'YYYY-MM-DD:YYYY-MM-DD' (default holdout: {default_window})")
+    p.add_argument("--window", nargs="+", default=[default_window],
+                   help=f"Date ranges as 'YYYY-MM-DD:YYYY-MM-DD' (default holdout: {default_window})")
     p.add_argument("--task", default="regression", choices=["regression"])
     p.add_argument("--model", default="ensemble")
     p.add_argument("--out-dir", default="results/chronological")
     args = p.parse_args()
 
-    start, end = args.window.split(":")
-    run_chronological(start, end, args.task, args.model, Path(args.out_dir))
+    windows = [tuple(window.split(":")) for window in args.window]
+    run_chronological(windows, args.task, args.model, Path(args.out_dir))
     return 0
 
 

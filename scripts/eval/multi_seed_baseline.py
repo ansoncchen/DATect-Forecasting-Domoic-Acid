@@ -1,35 +1,24 @@
 #!/usr/bin/env python3
 """
-Multi-seed bootstrap baseline R²/MAE — get genuine CIs for the headline metrics.
-
-The single-seed R² values currently quoted (0.17 to 0.49 across runs) span 0.32
-R² units, far exceeding any tuning effect we've measured. This is the wrong
-unit for scientific reporting. Run the standard retrospective with 5 seeds and
-compute bootstrap CIs.
-
-Each task = one seed × one retrospective evaluation, saved to a per-seed parquet.
-Aggregator (separate, run locally) computes bootstrap CIs from the 5 parquets.
+One seed of the 5-seed check on the headline metrics: a retrospective over 20% of all real DA,
+saved to <out-dir>/baseline_seed<seed>_predictions.parquet. golden_baseline.sbatch runs seeds
+42-46; seed_stability_table.py tabulates them.
 
 Usage:
-  python scripts/eval/multi_seed_baseline.py --seed 42
-  # Or via slurm array (--array=0-4 → seeds 42, 43, 44, 45, 46):
-  sbatch scripts/eval/multi_seed_baseline.sbatch
+  python scripts/eval/multi_seed_baseline.py --seed 42 --out-dir golden_multi_seed
 """
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 import time
 from pathlib import Path
 
 from _subprocess import run_python
 
-try:
-    from _repo import ensure_repo_root
-    ensure_repo_root()
-except ImportError:
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from _repo import ensure_repo_root
+
+ensure_repo_root()
 
 
 SUBPROCESS_SCRIPT = '''
@@ -54,12 +43,12 @@ print(f"saved {len(results_df)} rows to {os.environ['OUT_PATH']}")
 '''
 
 
-def run_one_seed(seed: int, out_dir: Path) -> None:
+def run_one_seed(seed: int, out_dir: Path) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"baseline_seed{seed}_predictions.parquet"
     if out_path.exists():
-        print(f"[seed {seed}] already exists: {out_path}")
-        return
+        print(f"[seed {seed}] already exists: {out_path}")  # a requeued job resumes here
+        return 0
     print(f"[seed {seed}] starting retrospective...", flush=True)
     t0 = time.time()
     result = run_python(SUBPROCESS_SCRIPT, {
@@ -69,21 +58,17 @@ def run_one_seed(seed: int, out_dir: Path) -> None:
     elapsed = time.time() - t0
     if result.returncode != 0:
         print(f"[seed {seed}] FAILED ({elapsed/60:.1f} min)")
-        return
+        return 1
     print(f"[seed {seed}] done in {elapsed/60:.1f} min")
+    return 0
 
 
 def main() -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--seed", type=int, default=None)
-    p.add_argument("--out-dir", type=str, default="results/multi_seed")
+    p.add_argument("--seed", type=int, required=True)
+    p.add_argument("--out-dir", type=Path, required=True)
     args = p.parse_args()
-    if args.seed is None:
-        # Array task: seeds 42, 43, 44, 45, 46
-        idx = int(os.environ.get("SLURM_ARRAY_TASK_ID", "0"))
-        args.seed = 42 + idx
-    run_one_seed(args.seed, Path(args.out_dir))
-    return 0
+    return run_one_seed(args.seed, args.out_dir)
 
 
 if __name__ == "__main__":

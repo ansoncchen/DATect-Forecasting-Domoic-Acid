@@ -15,17 +15,13 @@ conformal error band (``backend/band.py``).
 from __future__ import annotations
 
 import functools
-import random
+import logging
 import warnings
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 from joblib import Parallel, delayed
-from sklearn.metrics import (
-    r2_score,
-    mean_absolute_error,
-)
 from tqdm import tqdm
 
 import config
@@ -33,7 +29,6 @@ from .raw_data_forecaster import (
     load_raw_da_measurements,
     aggregate_raw_to_weekly,
     build_raw_feature_frame,
-    get_last_known_raw_da,
     get_site_anchor_row,
     get_site_training_frame,
     recompute_test_row_persistence_features,
@@ -47,21 +42,16 @@ from .raw_model_factory import (
 )
 from .feature_utils import add_temporal_features, create_transformer
 from .classification_adapter import ClassificationAdapter
-from .logging_config import get_logger
-from .metrics import detection_scores, exceeds
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 # Never model inputs: keys, the targets and the gap-fill marker
 NON_FEATURE_COLUMNS = ["date", "site", "da_raw", "da", "_is_interpolated"]
 
 
 def _quiet_warnings(fn):
-    """Silence third-party (sklearn/xgboost/pandas) warnings during model fitting.
-
-    Scoped per call so importing the engine no longer disables warnings for the
-    whole process (tests, API, scripts).
-    """
+    """Silence third-party (sklearn/xgboost/pandas) warnings during model fitting only,
+    not for the whole process."""
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         with warnings.catch_warnings():
@@ -71,7 +61,7 @@ def _quiet_warnings(fn):
 
 
 # ---------------------------------------------------------------------------
-# Helpers: supported requests; leakage verification (ported from source config.py)
+# Helpers: supported requests; leakage verification; test-point choice
 # ---------------------------------------------------------------------------
 
 # The model_type values callers pass: the API and the store builder (ensemble,
@@ -80,11 +70,8 @@ SUPPORTED_MODELS = ("ensemble", "xgboost", "xgb", "rf", "naive", "linear")
 
 
 def _require_regression(task: str, model_type: str) -> None:
-    """The engine forecasts DA levels only, with one of ``SUPPORTED_MODELS``. The
-    4-category classifier and the logistic model were removed (categories come from
-    the predicted level, and on the dashboard from the error band), so asking for
-    them, or for any other model, fails here instead of falling through to another
-    model."""
+    """The engine forecasts DA levels only, with one of ``SUPPORTED_MODELS``; anything
+    else fails here instead of falling through to another model."""
     if task != "regression":
         raise ValueError(f"Unknown task '{task}': the engine supports 'regression' only")
     if model_type == "logistic":
@@ -111,6 +98,21 @@ def _verify_no_data_leakage(train_data, test_date, anchor_date):
         )
 
 
+def _measurements_with_history(raw_data: pd.DataFrame) -> pd.DataFrame:
+    """The measurements an evaluation may score: by the anchor, the site already had
+    HISTORY_REQUIREMENT_FRACTION of its measurements dated before HISTORY_TOTAL_BEFORE."""
+    raw_data = raw_data.sort_values(["site", "date"])
+    kept = []
+    for _, dates in raw_data.groupby("site")["date"]:
+        total = int((dates < pd.Timestamp(config.HISTORY_TOTAL_BEFORE)).sum())
+        required = max(int(np.ceil(config.HISTORY_REQUIREMENT_FRACTION * total)),
+                       config.MIN_TRAINING_SAMPLES)
+        anchors = dates - pd.Timedelta(days=config.FORECAST_HORIZON_DAYS)
+        n_history = np.searchsorted(dates.to_numpy(), anchors.to_numpy(), side="right")
+        kept.append(dates.index[n_history >= required])
+    return raw_data.loc[np.concatenate(kept)]
+
+
 class RawForecastEngine:
     """Leak-free domoic acid forecasts: ``generate_single_forecast`` for one site and
     date, ``run_retrospective_evaluation`` over past measurements."""
@@ -118,7 +120,6 @@ class RawForecastEngine:
     def __init__(self, data_file=None):
         logger.info("Initializing RawForecastEngine")
         self.data_file = data_file or config.FINAL_OUTPUT_PATH
-        self.results_df = None
         self._feature_frame_cache: Optional[pd.DataFrame] = None
         self._raw_data_cache: Optional[pd.DataFrame] = None
 
@@ -128,12 +129,6 @@ class RawForecastEngine:
             1, int(config.MIN_TRAINING_SAMPLES)
         )
         self.random_seed = config.RANDOM_SEED
-
-        # No engine code draws from the global RNGs (every model takes
-        # config.MODEL_SEED; sampling uses its own RandomState). They stay seeded
-        # so an implicit consumer a grep cannot see would still be deterministic.
-        random.seed(self.random_seed)
-        np.random.seed(self.random_seed)
 
         logger.info("RawForecastEngine initialization completed")
 
@@ -148,19 +143,15 @@ class RawForecastEngine:
 
         logger.info("Building feature frame from raw + processed data")
 
-        # Load processed environmental data
         processed = pd.read_parquet(self.data_file)
         processed["date"] = pd.to_datetime(processed["date"])
         processed = processed.sort_values(["site", "date"]).reset_index(drop=True)
 
-        # Load raw DA measurements
         raw_df = load_raw_da_measurements()
         self._raw_data_cache = raw_df
 
-        # Add temporal features to processed data before merging
         processed = add_temporal_features(processed)
 
-        # Aggregate raw to weekly and build feature frame
         raw_weekly = aggregate_raw_to_weekly(raw_df)
         feature_frame = build_raw_feature_frame(processed, raw_weekly)
 
@@ -210,8 +201,6 @@ class RawForecastEngine:
         if len(all_train) < 30:
             return None, None, None, None
 
-        all_train = add_temporal_features(all_train)
-
         y_raw = all_train["da_raw"].astype(float).copy()
 
         drop_cols = NON_FEATURE_COLUMNS + list(config.EXCLUDED_FEATURES)
@@ -228,7 +217,6 @@ class RawForecastEngine:
     @_quiet_warnings
     def generate_single_forecast(
         self,
-        data_path: str,
         forecast_date,
         site: str,
         task: str,
@@ -245,8 +233,6 @@ class RawForecastEngine:
 
         Parameters
         ----------
-        data_path : str
-            Path to processed parquet (used for cache key only).
         forecast_date : date-like
             Date to forecast for.
         site : str
@@ -287,16 +273,11 @@ class RawForecastEngine:
         elif model_type == "naive":
             primary_prediction = naive_prediction
         elif model_type == "linear":
-            primary_prediction = (
-                linear_prediction
-                if linear_prediction is not None
-                else rf_prediction
-            )
+            primary_prediction = linear_prediction
         else:
             raise ValueError(f"Unknown model_type '{model_type}': the engine supports "
                              + ", ".join(f"'{m}'" for m in SUPPORTED_MODELS) + " only")
 
-        # Build result dict matching the API contract
         result = {
             "forecast_date": forecast_date,
             "anchor_date": core["anchor_date"],
@@ -360,48 +341,11 @@ class RawForecastEngine:
         feature_frame = self._load_feature_frame()
         raw_data = self._raw_data_cache
 
-        min_test_ts = pd.Timestamp(config.MIN_TEST_DATE)
-        min_training = self.min_training_samples
-        forecast_horizon = config.FORECAST_HORIZON_DAYS
-        history_frac = config.HISTORY_REQUIREMENT_FRACTION
-
-        # Filter to valid test dates
-        candidate_raw = raw_data[raw_data["date"] >= min_test_ts].copy()
-        before = raw_data[raw_data["date"] < pd.Timestamp(config.HISTORY_TOTAL_BEFORE)]
-        site_total_counts = before.groupby("site")["date"].size().to_dict()
-
-        # Apply history requirement filter
-        valid_rows = []
-        for _, row in candidate_raw.iterrows():
-            anchor_dt = row["date"] - pd.Timedelta(days=forecast_horizon)
-            site = row["site"]
-            total_site = site_total_counts.get(site, 0)
-            if total_site == 0:
-                continue
-            min_required = max(
-                int(np.ceil(history_frac * total_site)),
-                min_training,
-            )
-            n_history = len(
-                raw_data[
-                    (raw_data["site"] == site) & (raw_data["date"] <= anchor_dt)
-                ]
-            )
-            if n_history < min_required:
-                continue
-            site_history = feature_frame[
-                (feature_frame["site"] == site)
-                & (feature_frame["date"] <= anchor_dt)
-                & (feature_frame["da_raw"].notna())
-            ]
-            if len(site_history) >= min_training:
-                valid_rows.append(row)
-
-        if not valid_rows:
+        site_total_counts = raw_data.groupby("site")["date"].size().to_dict()
+        valid_df = _measurements_with_history(raw_data)
+        if valid_df.empty:
             logger.warning("No valid test samples found")
             return None
-
-        valid_df = pd.DataFrame(valid_rows)
 
         # Per-site sampling (~20% of total raw measurements)
         rng = np.random.RandomState(self.random_seed)
@@ -429,107 +373,46 @@ class RawForecastEngine:
             ).reset_index(drop=True)
         logger.info("Selected %d test measurements for retrospective", len(test_samples))
 
-        # Build measurement dicts
         sample_rows = [
             {"date": row["date"], "site": row["site"], "da_raw": row["da_raw"]}
             for _, row in test_samples.iterrows()
         ]
 
-        # Run validation
-        enable_parallel = config.ENABLE_PARALLEL
-        n_jobs = config.N_JOBS
-
-        if enable_parallel:
-            results = Parallel(n_jobs=n_jobs)(
-                delayed(self._point_forecast)(row, feature_frame)
-                for row in tqdm(sample_rows, desc="Retrospective", unit="sample")
-            )
-        else:
-            results = [
-                self._point_forecast(row, feature_frame)
-                for row in tqdm(sample_rows, desc="Retrospective", unit="sample")
-            ]
-
+        results = Parallel(n_jobs=config.N_JOBS)(
+            delayed(self._point_forecast)(row, feature_frame)
+            for row in tqdm(sample_rows, desc="Retrospective", unit="sample")
+        )
         n_processed = len(results)
         results = [r for r in results if r is not None]
-        n_success = len(results)
-        n_failed = n_processed - n_success
 
         if not results:
             logger.warning("No successful retrospective predictions")
             return None
 
-        if n_failed > 0:
-            logger.info(
-                "Retrospective: %d/%d samples produced a prediction (%d failed: no train data, no test row, naive=None, or exception)",
-                n_success, n_processed, n_failed,
-            )
+        if len(results) < n_processed:
+            logger.warning("Retrospective: %d of %d samples had too little data for a forecast",
+                           n_processed - len(results), n_processed)
 
         results_df = pd.DataFrame(results)
 
         # The ensemble is the random forest alone (docs/FORECAST_EXPERIMENTS.md §3c)
         results_df["ensemble_prediction"] = results_df["predicted_da_rf"]
 
-        # --- Canonical keys for API ---
-        # Map raw column names to what the API expects
-        rename_map = {
-            "actual_da_raw": "actual_da",
-            "test_date": "date",
-        }
-        results_df = results_df.rename(columns=rename_map)
+        results_df = results_df.rename(columns={"actual_da_raw": "actual_da", "test_date": "date"})
 
-        # Derive categories
-        if "actual_da" in results_df.columns:
-            results_df["actual_category"] = (
-                self.classification_adapter.threshold_classify_series(
-                    results_df["actual_da"]
-                )
-            )
-        if model_type == "naive":
-            results_df["predicted_da"] = results_df["naive_prediction"]
-        elif model_type == "linear":
-            if "predicted_da_linear" in results_df.columns:
-                results_df["predicted_da"] = results_df["predicted_da_linear"]
-        elif model_type == "rf":
-            if "predicted_da_rf" in results_df.columns:
-                results_df["predicted_da"] = results_df["predicted_da_rf"]
-        elif model_type in ("ensemble",):
-            if "ensemble_prediction" in results_df.columns:
-                results_df["predicted_da"] = results_df["ensemble_prediction"]
-        # else: predicted_da stays as XGBoost prediction (as _point_forecast returns it)
-
-        # For predicted_category, use the final predicted_da
-        pred_col = "predicted_da"
-        if pred_col in results_df.columns:
-            results_df["predicted_category"] = (
-                self.classification_adapter.threshold_classify_series(
-                    results_df[pred_col]
-                )
-            )
-
-        # Sort and deduplicate (defensive: raw measurements are already one row per site-day)
-        n_before_dedup = len(results_df)
-        results_df = results_df.sort_values(["date", "site"]).drop_duplicates(
-            ["date", "site"]
+        results_df["actual_category"] = self.classification_adapter.threshold_classify_series(
+            results_df["actual_da"]
         )
-        n_after_dedup = len(results_df)
-        n_dedup_dropped = n_before_dedup - n_after_dedup
-        if n_dedup_dropped > 0:
-            logger.info(
-                "Retrospective: dropped %d duplicate (date, site) rows -> %d unique predictions",
-                n_dedup_dropped, n_after_dedup,
-            )
-        # One-line summary: why run count (n_processed) can exceed saved count (n_after_dedup)
-        if n_processed != n_after_dedup:
-            logger.info(
-                "Retrospective: %d samples run -> %d saved (%d failed, %d duplicate date+site)",
-                n_processed, n_after_dedup, n_failed, n_dedup_dropped,
-            )
+        # Report the requested model; _point_forecast's predicted_da is XGBoost's
+        column = {"naive": "naive_prediction", "linear": "predicted_da_linear",
+                  "rf": "predicted_da_rf", "ensemble": "ensemble_prediction"}.get(model_type)
+        if column:
+            results_df["predicted_da"] = results_df[column]
+        results_df["predicted_category"] = self.classification_adapter.threshold_classify_series(
+            results_df["predicted_da"]
+        )
 
-        self.results_df = results_df
-        self._display_evaluation_metrics()
-
-        return results_df
+        return results_df.sort_values(["date", "site"])
 
     @_quiet_warnings
     def _point_forecast(
@@ -566,29 +449,25 @@ class RawForecastEngine:
 
         # Persistence features from real measurements dated on or before the anchor
         observations = self._observations_up_to(site, anchor_date)
+        if observations.empty:
+            return None
         test_row = recompute_test_row_persistence_features(
             test_row, observations, config.SPIKE_THRESHOLD
         )
 
-        train_data = add_temporal_features(train_data)
-        test_row = add_temporal_features(test_row)
+        test_row = add_temporal_features(test_row)  # its date is now the test date
 
         drop_cols = NON_FEATURE_COLUMNS + list(config.EXCLUDED_FEATURES)
 
-        # Outside the try: a leak must stop the run, not drop the point
         _verify_no_data_leakage(train_data, test_date, anchor_date)
 
-        try:
-            transformer, X_train = create_transformer(train_data, drop_cols)
-            y_train = train_data["da_raw"].astype(float).copy()
+        transformer, X_train = create_transformer(train_data, drop_cols)
+        y_train = train_data["da_raw"].astype(float).copy()
+        X_train_processed = transformer.fit_transform(X_train)
 
-            X_train_processed = transformer.fit_transform(X_train)
-
-            X_test = test_row.drop(columns=drop_cols, errors="ignore")
-            X_test = X_test.reindex(columns=X_train.columns, fill_value=0)
-            X_test_processed = transformer.transform(X_test)
-        except Exception:
-            return None
+        X_test = test_row.drop(columns=drop_cols, errors="ignore")
+        X_test = X_test.reindex(columns=X_train.columns, fill_value=0)
+        X_test_processed = transformer.transform(X_test)
 
         def _floor(value) -> float:
             return float(max(0.0, float(value)))
@@ -605,87 +484,52 @@ class RawForecastEngine:
         xgb_model.fit(X_train_processed, y_train)
         xgb_prediction = _floor(xgb_model.predict(X_test_processed)[0])
 
-        # Random Forest (on failure the XGBoost prediction stands in, so it is never None)
-        try:
-            rf_model = build_rf_regressor()
-            rf_model.fit(X_train_processed, y_train)
-            rf_prediction = _floor(rf_model.predict(X_test_processed)[0])
-        except Exception as e:
-            logger.warning("RF training failed for %s on %s: %s — using XGB prediction only", site, test_date, e)
-            rf_model = None
-            rf_prediction = xgb_prediction
+        # Random forest: the served forecast
+        rf_model = build_rf_regressor()
+        rf_model.fit(X_train_processed, y_train)
+        rf_prediction = _floor(rf_model.predict(X_test_processed)[0])
 
-        # Naive (always use real observations only)
-        naive_prediction = get_last_known_raw_da(
-            observations,
-            anchor_date=anchor_date,
-        )
-        if naive_prediction is None:
-            return None
+        naive_prediction = float(observations["da_raw"].iloc[-1])
 
-        # Ridge (always trained as scientific baseline for "ML earns its keep" comparison)
-        # Negligible cost — single matrix solve.
-        linear_prediction = None
-        try:
-            linear_model = build_linear_regressor()
-            linear_model.fit(X_train_processed, y_train)
-            linear_prediction = _floor(linear_model.predict(X_test_processed)[0])
-        except Exception:
-            linear_prediction = None
+        linear_model = build_linear_regressor()
+        linear_model.fit(X_train_processed, y_train)
+        linear_prediction = _floor(linear_model.predict(X_test_processed)[0])
 
         # Feature importance of the served forecast (the random forest's own), named by the
         # columns it was fitted on: the transformer drops features with no training value
         # at all.
         feature_importance = {}
-        if rf_model is not None:
-            names = X_train_processed.columns.tolist()
-            total = np.asarray(rf_model.feature_importances_, dtype=float)
-            if total.any():
-                feature_importance = dict(zip(names, total / total.sum()))
+        total = np.asarray(rf_model.feature_importances_, dtype=float)
+        if total.any():
+            feature_importance = dict(zip(X_train_processed.columns.tolist(), total / total.sum()))
 
-        # Spike binary classifier (pooled cross-site training)
+        # Hybrid alert: the pooled spike classifier or the forecast. With too little data
+        # for the classifier, the forecast alone can raise it.
+        regression_fires = rf_prediction >= config.SPIKE_REGRESSION_ALERT_THRESHOLD
         spike_prob = None
-        spike_alert = None
-        try:
-            X_pooled, y_pooled, pooled_transformer, pooled_columns = (
-                self._build_pooled_spike_data(feature_frame, anchor_date)
+        spike_alert = True if regression_fires else None
+        X_pooled, y_pooled, pooled_transformer, pooled_columns = (
+            self._build_pooled_spike_data(feature_frame, anchor_date)
+        )
+        if X_pooled is not None:
+            spike_result = self.classification_adapter.train_spike_binary_classifier(
+                X_pooled, y_pooled, spike_threshold=config.SPIKE_THRESHOLD
             )
-            if X_pooled is not None:
-                spike_result = (
-                    self.classification_adapter.train_spike_binary_classifier(
-                        X_pooled,
-                        y_pooled,
-                        spike_threshold=config.SPIKE_THRESHOLD,
-                        site=site,
-                    )
+            if spike_result is not None:
+                # Encode the test row with the pooled transformer the classifier
+                # was trained on (not the site's own, whose scaling differs);
+                # missing features get the pooled median.
+                X_test_spike = pooled_transformer.transform(
+                    test_row.reindex(columns=pooled_columns)
                 )
-                if spike_result is not None:
-                    # Encode the test row with the pooled transformer the classifier
-                    # was trained on (not the site's own, whose scaling differs);
-                    # missing features get the pooled median.
-                    X_test_spike = pooled_transformer.transform(
-                        test_row.reindex(columns=pooled_columns)
-                    )
-                    spike_prob = (
-                        self.classification_adapter.predict_spike_probability(
-                            spike_result, X_test_spike,
-                        )
-                    )
-                    classifier_fires = spike_prob >= config.SPIKE_ALERT_PROB_THRESHOLD
-                    regression_fires = rf_prediction >= config.SPIKE_REGRESSION_ALERT_THRESHOLD
-                    spike_alert = classifier_fires or regression_fires
-        except Exception as exc:
-            logger.debug("Spike classifier failed in validation: %s", exc)
-
-        # Regression-only fallback when classifier is unavailable
-        if spike_alert is None:
-            if rf_prediction >= config.SPIKE_REGRESSION_ALERT_THRESHOLD:
-                spike_alert = True
+                spike_prob = self.classification_adapter.predict_spike_probability(
+                    spike_result, X_test_spike
+                )
+                spike_alert = spike_prob >= config.SPIKE_ALERT_PROB_THRESHOLD or regression_fires
 
         result = {
             "test_date": test_date,
             "anchor_date": anchor_date,
-            "processed_test_date": test_row["date"].iloc[0],
             "site": site,
             "actual_da_raw": actual_da,
             "predicted_da": xgb_prediction,
@@ -693,38 +537,8 @@ class RawForecastEngine:
             "naive_prediction": naive_prediction,
             "predicted_da_linear": linear_prediction,
             "training_samples": len(train_data),
-            "days_ahead": (test_date - anchor_date).days,
-            "date_diff_to_processed": int(
-                abs((test_row["date"].iloc[0] - test_date).days)
-            ),
             "feature_importance": feature_importance,
             "spike_probability": spike_prob,
             "spike_alert": spike_alert,
         }
         return result
-
-    # ------------------------------------------------------------------
-    # Metrics display (backward compat)
-    # ------------------------------------------------------------------
-
-    def _display_evaluation_metrics(self):
-        """Display evaluation metrics to log."""
-        if self.results_df is None or self.results_df.empty:
-            return
-
-        logger.info("Processed %d retrospective forecasts", len(self.results_df))
-
-        valid = self.results_df.dropna(subset=["actual_da", "predicted_da"])
-        if not valid.empty:
-            r2 = r2_score(valid["actual_da"], valid["predicted_da"])
-            mae = mean_absolute_error(valid["actual_da"], valid["predicted_da"])
-            f1_val = detection_scores(
-                exceeds(valid["actual_da"], config.SPIKE_THRESHOLD),
-                exceeds(valid["predicted_da"], config.SPIKE_REGRESSION_ALERT_THRESHOLD),
-            )["f1"]
-            logger.info(
-                "Regression — R2: %.4f  MAE: %.4f  Spike F1: %.4f",
-                r2,
-                mae,
-                f1_val,
-            )

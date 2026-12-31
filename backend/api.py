@@ -5,6 +5,7 @@ FastAPI backend providing forecasting, visualization, and analysis endpoints
 
 import logging
 import os
+import threading
 from pathlib import Path
 from datetime import datetime, date
 from typing import Dict, List, Literal
@@ -16,7 +17,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-
 from forecasting import ForecastEngine
 import config
 from backend import band, live
@@ -26,9 +26,8 @@ from forecasting.raw_data_forecaster import load_raw_da_measurements
 from forecasting.tuned_config import get_eval_windows
 from backend.visualizations import generate_time_series_comparison, generate_waterfall_plot
 from backend import precomputed, track_record
-from backend.records import clean_for_json  # noqa: F401 (re-exported)
+from backend.records import clean_for_json
 
-# Configure logging
 logger = logging.getLogger(__name__)
 
 project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,8 +58,12 @@ app.add_middleware(
 )
 
 
-# Lazy singletons, so the server starts fast
+# Built on first use, so the server starts fast
 forecast_engine = None
+# One forecast is computed at a time: training several at once would exhaust the small server
+_engine_lock = threading.Lock()
+ENGINE_WAIT_SECONDS = 120  # one forecast takes many seconds on Render's 0.1 CPU
+
 # Precomputed store (Delta), loaded at startup when DATECT_PRECOMPUTED_DIR is set
 precomputed.load_from_env()
 
@@ -80,20 +83,21 @@ def get_forecast_engine() -> ForecastEngine:
     return forecast_engine
 
 def _single_forecast(site: str, forecast_date, task: str, model_type: str):
-    """(generate_single_forecast output, model_version): from the precomputed store
-    when it holds this request for the same code, config and data, from the daily update
-    for a week after the committed dataset
-    (DATECT_PRECOMPUTED_DIR), computed on demand otherwise (model_version None)."""
+    """(generate_single_forecast output, model_version): from the daily update for a week
+    after the committed dataset, from the precomputed store when it holds this request for
+    the same code, config and data, else computed on demand (model_version None)."""
     later = live.forecast(site, forecast_date) if model_type == "ensemble" else None
     if later is not None:
         return later, "daily update"
     hit = precomputed.forecast(site, forecast_date, task, model_type)
     if hit is not None:
         return hit.result, hit.model_version
-    result = get_forecast_engine().generate_single_forecast(
-        config.FINAL_OUTPUT_PATH, forecast_date, site, task, model_type
-    )
-    return result, None
+    if not _engine_lock.acquire(timeout=ENGINE_WAIT_SECONDS):
+        raise HTTPException(status_code=503, detail="Busy computing other forecasts, try again in a minute.")
+    try:
+        return get_forecast_engine().generate_single_forecast(forecast_date, site, task, model_type), None
+    finally:
+        _engine_lock.release()
 
 @lru_cache(maxsize=1)
 def get_site_mapping() -> dict:
@@ -112,7 +116,6 @@ def resolve_site(site: str) -> str:
 ForecastModel = Literal["ensemble", "xgboost", "rf", "naive", "linear"]
 
 
-# Pydantic models
 class ForecastRequest(BaseModel):
     date: date
     site: str
@@ -123,9 +126,9 @@ class SiteInfo(BaseModel):
     sites: List[str]
     date_range: Dict[str, date]
 
+# async, and reads only memory: it must answer while forecasts hold every worker thread
 @app.get("/health")
-def health_check():
-    """Health check endpoint."""
+async def health_check():
     return {"status": "healthy", "timestamp": datetime.now().isoformat(),
             "precomputed": precomputed.status()}
 
@@ -133,18 +136,14 @@ def health_check():
 def get_sites():
     """Get available sites and date range from the dataset."""
     try:
-        # Load data to get site information
         data = get_data_copy()
         data['date'] = pd.to_datetime(data['date'])
-        
         sites = sorted(data['site'].unique().tolist())
         date_range = {
             "min": data['date'].min().date(),
             "max": _latest_forecast_week().date()
         }
-        
         return SiteInfo(sites=sites, date_range=date_range)
-        
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to load site information: {str(e)}")
 
@@ -154,7 +153,7 @@ def _load_metrics_summary() -> dict:
 
     The dashboard shows these instead of hardcoding numbers that drift from the
     latest evaluation: the deterministic chronological holdout, overall and per
-    site, and the reliability counts of every window.
+    site, with its reliability counts.
     """
     import json
 
@@ -166,18 +165,14 @@ def _load_metrics_summary() -> dict:
         (results / "chronological" / f"chronological_regression_ensemble_{tag}.json").read_text()
     )
 
-    reliability = {}
-    for name in ("holdout", "validation", "recent"):
-        sites = sorted(track_record.window_rows(name)["site"].unique())
-        reliability[name] = {
-            "summary": track_record.window_summary(name),
-            "per_site": {site: track_record.window_summary(name, site) for site in sites},
-        }
-
+    sites = sorted(track_record.window_rows("holdout")["site"].unique())
     return {
         "overall": chrono["overall"],
         "per_site": chrono["per_site"],
-        "reliability": reliability,
+        "reliability": {"holdout": {
+            "summary": track_record.window_summary("holdout"),
+            "per_site": {site: track_record.window_summary("holdout", site) for site in sites},
+        }},
         "source": {
             "chronological": f"results/chronological/chronological_regression_ensemble_{tag}.json",
             "band": track_record.BAND_PREDICTIONS_PATH,
@@ -293,12 +288,9 @@ def _alert_levels() -> list:
 @app.get("/api/visualizations/comparison/{site}")
 def get_time_series_comparison_single(site: str):
     """Generate time series comparison for a single site."""
+    site = _known_site(site)
     try:
-        data = get_data_copy()
-        actual_site = resolve_site(site)
-        
-        plot_data = generate_time_series_comparison(data, actual_site)
-        return {"success": True, "plot": plot_data}  # plot_data is already in correct format
+        return {"success": True, "plot": generate_time_series_comparison(get_data_copy(), site)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate time series comparison: {str(e)}")
 
@@ -306,9 +298,7 @@ def get_time_series_comparison_single(site: str):
 def get_waterfall_plot():
     """Generate waterfall plot for all sites."""
     try:
-        data = get_data_copy()
-        plot_data = generate_waterfall_plot(data)
-        return {"success": True, "plot": plot_data}
+        return {"success": True, "plot": generate_waterfall_plot(get_data_copy())}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate waterfall plot: {str(e)}")
 
@@ -362,6 +352,11 @@ def _forecast_payload(site: str, forecast_date: pd.Timestamp, model_type: str) -
     if known and (anchor - pd.Timestamp(known[0]["date"])).days > config.MAX_RESULT_AGE_DAYS:
         return _no_forecast(site, forecast_date, f"No recent result, so no forecast: the last one before "
                             f"{anchor.date().isoformat()} is more than {config.MAX_RESULT_AGE_DAYS} days old")
+    if anchor >= pd.Timestamp(config.DATASET_END) and (
+            model_type != "ensemble" or live.forecast(site, forecast_date) is None):
+        # The engine here does not know the results since then
+        return _no_forecast(site, forecast_date, f"No forecast: for anchors from {config.DATASET_END} on, only the "
+                            "daily update's weekly (Monday) ensemble forecasts exist")
     result, version = _single_forecast(site, forecast_date, "regression", model_type)
     source = {"source": "precomputed" if version is not None else "computed", "model_version": version}
     if result is None or "predicted_da" not in result:
@@ -407,7 +402,7 @@ def _forecast_payload(site: str, forecast_date: pd.Timestamp, model_type: str) -
 def generate_enhanced_forecast(request: ForecastRequest):
     """The dashboard's forecast: regression only (categories come from the band)."""
     try:
-        site = resolve_site(request.site)
+        site = _known_site(request.site)
         return clean_for_json(_forecast_payload(site, _request_date(request.date), request.model))
     except HTTPException:
         raise
@@ -427,6 +422,8 @@ def get_all_sites_forecast(
     for site in _sites_north_to_south():
         try:
             payload = _forecast_payload(site, day, model)
+        except HTTPException:
+            raise
         except Exception as e:
             logger.warning("Forecast for %s on %s failed: %s", site, day.date(), e)
             payload = _no_forecast(site, day, f"Forecast failed: {e}")
@@ -444,63 +441,7 @@ def get_all_sites_forecast(
     return clean_for_json({"date": day.date().isoformat(), "sites": sites})
 
 
-# Serve built frontend if present (single-origin deploy)
-try:
-    frontend_dist = os.path.join(project_root, "frontend", "dist")
-    if os.path.isdir(frontend_dist):
-        logging.info("Frontend dist found, mounting static files")
-        app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="static")
-    else:
-        logging.warning(f"Frontend dist not found at: {frontend_dist}")
-except Exception as e:
-    logging.error(f"Error setting up static files: {e}")
-    pass
-
-def run_server(host: str = "0.0.0.0", port: int = None, use_granian: bool = None):
-    """
-    Run the API server with the best available ASGI server.
-    
-    Priority: Granian (fastest) > Uvicorn (standard)
-    
-    Args:
-        host: Host to bind to
-        port: Port to bind to (default: PORT env var or 8000)
-        use_granian: Force Granian (True) or Uvicorn (False), auto-detect if None
-    """
-    if port is None:
-        port = int(os.getenv("PORT", "8000"))
-    
-    # Auto-detect best server
-    if use_granian is None:
-        use_granian = os.getenv("DATECT_USE_GRANIAN", "1").lower() in ("1", "true", "yes")
-    
-    if use_granian:
-        try:
-            from granian import Granian
-            from granian.constants import Interfaces
-            
-            logging.info(f"Starting Granian server (Rust-based, 20-40% faster) on {host}:{port}")
-            
-            granian = Granian(
-                "backend.api:app",
-                address=host,
-                port=port,
-                interface=Interfaces.ASGI,
-                workers=int(os.getenv("WORKERS", "1")),
-            )
-            granian.serve()
-            return
-            
-        except ImportError:
-            logging.warning("Granian not available, falling back to Uvicorn")
-        except Exception as e:
-            logging.warning(f"Granian failed to start: {e}, falling back to Uvicorn")
-    
-    # Fallback to Uvicorn
-    import uvicorn
-    logging.info(f"Starting Uvicorn server on {host}:{port}")
-    uvicorn.run(app, host=host, port=port)
-
-
-if __name__ == "__main__":
-    run_server()
+# Serve the built frontend if present (single-origin deploy)
+frontend_dist = os.path.join(project_root, "frontend", "dist")
+if os.path.isdir(frontend_dist):
+    app.mount("/", StaticFiles(directory=frontend_dist, html=True), name="static")

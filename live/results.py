@@ -15,8 +15,6 @@ Oregon's sheet differs from the older Oregon files in two ways:
 """
 from __future__ import annotations
 
-import contextlib
-import io
 import json
 import re
 import subprocess
@@ -166,7 +164,7 @@ def collect(wdfw_dir: Path, oregon_dir: Path) -> pd.DataFrame:
     return x[["source", "site", "place", "species", "date", "raw", "value"]]
 
 
-def write_extended_csvs(samples: pd.DataFrame, folder: Path, oregon_nd: str = "zero") -> dict[str, str]:
+def write_extended_csvs(samples: pd.DataFrame, folder: Path) -> dict[str, str]:
     """Copy the committed files byte for byte and append the live rows in each file's own columns.
     Returns a mapping to use as ``config.ORIGINAL_DA_FILES``."""
     folder.mkdir(parents=True, exist_ok=True)
@@ -180,7 +178,7 @@ def write_extended_csvs(samples: pd.DataFrame, folder: Path, oregon_nd: str = "z
         for r in live[live["site"] == site].sort_values("date", kind="stable").itertuples():
             raw = r.raw.rstrip(".")
             if r.source == "ODA":
-                raw = "0" if oregon_nd == "zero" and raw.startswith("<") else raw
+                raw = "0" if raw.startswith("<") else raw
                 added.append(f"{r.date:%B},{r.date.day},{r.date.year},{raw}")
             else:
                 added.append(f"{r.date.month}/{r.date.day}/{r.date.year},{raw}")
@@ -199,13 +197,7 @@ def weekly_da(files: dict[str, str], weeks: pd.DataFrame) -> pd.Series:
 
     no_pn = pd.DataFrame({"Year-Week": pd.Series(dtype=str), "Site": pd.Series(dtype=str),
                           "PN_Levels": pd.Series(dtype=float)})
-    parquets = build.convert_files_to_parquet(files)
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):  # the build prints its progress
-            da = build.compile_da_pn(weeks, build.process_da(parquets), no_pn)
-    finally:
-        for path in parquets.values():
-            Path(path).unlink(missing_ok=True)
+    da = build.compile_da_pn(weeks, build.process_da(files), no_pn)
     da = da.set_index(["Date", "Site"])["DA_Levels"]
     return da.reindex(pd.MultiIndex.from_frame(weeks[["Date", "Site"]]))
 

@@ -32,6 +32,7 @@ import config
 from backend.band import forecast_band
 from backend.records import clean_for_json, encode
 from forecasting.metrics import alert_parts, exceeds
+from forecasting.raw_data_forecaster import load_raw_da_measurements
 from forecasting.raw_forecast_engine import RawForecastEngine
 from live import results
 
@@ -105,6 +106,18 @@ def merge_samples(saved: pd.DataFrame | None, fetched: pd.DataFrame, today: pd.T
     return out[[*SAMPLE_COLUMNS, "first_seen"]].sort_values(SAMPLE_ORDER, kind="stable")
 
 
+def warn_old_results(samples: pd.DataFrame) -> None:
+    """Committed rows never change, so say in the job's log when a page now shows an older
+    result differently, or one the files lack."""
+    old = samples[samples["site"].notna() & samples["value"].notna()
+                  & (samples["date"] >= "2023-12-01") & (samples["date"] < results.LIVE_START)]
+    page = old.groupby(["site", "date"])["value"].max()
+    committed = load_raw_da_measurements().set_index(["site", "date"])["da_raw"].reindex(page.index)
+    changed = [f"{site} {date:%Y-%m-%d}" for site, date in page.index[page != committed]]
+    if changed:
+        print(f"::warning::results before {config.DATASET_END} differ from the committed files: {', '.join(changed)}")
+
+
 def live_engine(samples: pd.DataFrame, today: pd.Timestamp, folder: Path) -> RawForecastEngine:
     """The served engine reading the committed history plus these results."""
     files = results.write_extended_csvs(samples, folder / "da-input")
@@ -128,6 +141,8 @@ def past_weeks(engine: RawForecastEngine, samples: pd.DataFrame, today: pd.Times
     """The weeks from the end of the committed dataset to this one, as the precomputed store and
     the evaluation hold the earlier ones. Recomputed daily, so late results are taken in; the
     forecasts that were really issued, and their score, are in forecasts.csv."""
+    # shortcut: refits every week since DATASET_END daily; move DATASET_END (add_state_results.py)
+    # about once a year, before this nears the job's 20-minute limit
     day = lambda d: pd.Timestamp(d).date().isoformat()  # noqa: E731
     new = samples[samples["site"].notna() & samples["value"].notna() & (samples["date"] >= results.LIVE_START)]
     daily = new.groupby(["site", "date"])["value"].max().reset_index()
@@ -135,7 +150,7 @@ def past_weeks(engine: RawForecastEngine, samples: pd.DataFrame, today: pd.Times
     pairs = [(week, site) for week in weeks for site in config.SITES if recent_enough(engine, site, week - HORIZON)]
     points = [{"date": r.date, "site": r.site, "da_raw": r.value} for r in daily.itertuples()]
     run = Parallel(n_jobs=JOBS)
-    made = run(delayed(engine.generate_single_forecast)(None, *pair, "regression", "ensemble") for pair in pairs)
+    made = run(delayed(engine.generate_single_forecast)(*pair, "regression", "ensemble") for pair in pairs)
     forecasts = [{"site": site, "date": day(week), "result": encode(result)}
                  for (week, site), result in zip(pairs, made)]
     history = []
@@ -228,6 +243,7 @@ def update(state: Path, pages: Path, today: pd.Timestamp, commit: str) -> dict:
     saved = (pd.read_csv(samples_path, parse_dates=["date", "first_seen"], dtype={"raw": str},
                         float_precision="round_trip") if samples_path.exists() else None)
     samples = merge_samples(saved, plausible(results.collect(pages, pages), today), today)
+    warn_old_results(samples)
     earlier = (pd.read_csv(forecasts_path, parse_dates=["issued", "target", "last_date"],
                            float_precision="round_trip")
                if forecasts_path.exists() else pd.DataFrame(columns=FORECAST_COLUMNS))

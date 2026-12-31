@@ -11,7 +11,7 @@
   "provenance": {
     "xgb_base_params": "PROJECT DEFAULTS (verified via global XGB sweep \u2014 all 8 configs within \u00b10.02 R\u00b2)",
     "rf_base_params": "PROJECT DEFAULTS (per stability study)",
-    "spike_classifier_params": "PROJECT DEFAULTS (verification sweep pending, Hyak job 35518566)",
+    "spike_classifier_params": "PROJECT DEFAULTS",
     "spike_alert_prob_threshold": "PROJECT DEFAULT (post-hoc 20-cell sweep showed flat plateau)",
     "spike_regression_alert_threshold": "PROJECT DEFAULT (post-hoc sweep showed flat plateau)",
     "alert_warning_prob_cutoff": "Chosen on validation 2019-2021 by the onset experiments (docs/FORECAST_EXPERIMENTS.md section 6.2, branch claude/onset-experiments): 14 of 34 validation onsets, 10 of 27 on the 2022-2023 holdout. Replaced the dashboard design's 0.40 placeholder, which performed about the same.",

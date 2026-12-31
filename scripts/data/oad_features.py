@@ -8,13 +8,11 @@ valid-pixel-fraction signal (cloud-confound mitigation).
 
 Leakage policy
 --------------
-DATect rows are weekly (Monday). Engine fetches the row with date <= anchor_date
-(= test_date - 7) at predict time. MODIS 8-day composites are CENTERED, so the
-score timestamped D contains data from roughly [D-4, D+4]. To guarantee no
-composite-window overlap with the forecast horizon (anchor_date, test_date],
-we lag the OAD score by an extra LEAK_SHIFT_DAYS = 5 days: every feature anchors
-on (row_date - 5) or earlier. Worst-case composite-end = (R-5)+4 = R-1 < R
-<= anchor_date < test_date. Safe.
+A row R is dated on its Monday and the engine uses it only once its whole week has
+passed: R + 6 days <= anchor = test_date - 7. MODIS 8-day composites are CENTERED, so
+the score timestamped D contains data from roughly [D-4, D+4]. Every feature uses scores
+dated R - LEAK_SHIFT_DAYS (5 days) or earlier, so the newest composite ends by
+(R-5)+4 = R-1, before the row's own week and so before the anchor.
 """
 from __future__ import annotations
 

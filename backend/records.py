@@ -16,15 +16,8 @@ import pandas as pd
 
 
 def clean_for_json(obj):
-    """
-    Clean values for JSON serialization - handles inf/nan, numpy types, and nested structures.
-    
-    Args:
-        obj: Value to clean (can be dict, list, numpy array, scalar, etc.)
-    
-    Returns:
-        JSON-serializable value
-    """
+    """``obj`` as JSON-safe Python values: NaN and infinity become None, numpy types
+    become Python ones, at any depth."""
     if obj is None:
         return None
     if isinstance(obj, dict):
@@ -32,16 +25,13 @@ def clean_for_json(obj):
     if isinstance(obj, (list, tuple)):
         return [clean_for_json(item) for item in obj]
     if isinstance(obj, np.ndarray):
-        return obj.tolist()
-    if isinstance(obj, pd.DataFrame):
-        return obj.head(10).to_dict('records') if not obj.empty else []
-    if isinstance(obj, (np.floating, np.integer)):
-        return obj.item()
+        return clean_for_json(obj.tolist())
+    if isinstance(obj, np.generic):
+        obj = obj.item()
     if isinstance(obj, float):
         if math.isinf(obj) or math.isnan(obj):
             return None
         return obj
-    # Check for pandas NA values
     try:
         if pd.isna(obj):
             return None

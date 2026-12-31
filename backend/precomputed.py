@@ -9,8 +9,6 @@ The API's precomputed store: a Delta table built on Spark, read with deltalake.
 The API loads it once with ``deltalake`` (delta-rs: Rust, no JVM) into an in-memory
 dict and answers from it. A missing table or key, or a row built from other code,
 config, data or library versions (``config_hash``), falls back to computing on demand.
-Other tables in the directory are ignored (stores built before the Data explorer was
-cut also hold retrospective, spectral and correlation tables).
 Unset ``DATECT_PRECOMPUTED_DIR`` = always compute.
 
 ``python -m backend.precomputed sample <dir> --site S --date D`` writes a small
@@ -31,7 +29,7 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 
-from backend.records import _dec, _enc, decode, encode, same  # noqa: F401 (re-exported)
+from backend.records import decode, encode
 
 logger = logging.getLogger(__name__)
 
@@ -40,23 +38,16 @@ STORE_ENV = "DATECT_PRECOMPUTED_DIR"
 # The forecasts the API reads: the dashboard's forecast is one regression run
 # (categories come from the error band), so classification is not precomputed.
 FORECAST_TASKS = ("regression",)
-COLUMNS = {
-    "forecasts": ["site", "forecast_date", "task", "model_type", "result_json", "model_version", "config_hash"],
-}
+COLUMNS = ["site", "forecast_date", "task", "model_type", "result_json", "model_version", "config_hash"]
 
 
 # ── What a stored row depends on ─────────────────────────────────────────────
 
-# DATECT_* variables the engine reads that never change a stored row
-NOT_ROW_INPUTS = {"DATECT_TEMPORAL_HOLDOUT_CUTOFF"}
-
-
 def config_hash(repo_root: str = REPO_ROOT) -> str:
     """sha256 over everything a stored row depends on: the engine, config, chart and
     row-format source (backend/records.py), the tuned hyperparameters, the input data,
-    the DATECT_* variables the engine reads,
-    the model library versions, the CPU architecture and the Python version. A row
-    carrying another hash is not served.
+    the DATECT_* variables the engine reads, the model library versions, the CPU
+    architecture and the Python version. A row carrying another hash is not served.
 
     It is conservative: setting a variable to its default value also changes it."""
     import scipy
@@ -77,7 +68,7 @@ def config_hash(repo_root: str = REPO_ROOT) -> str:
         h.update(os.path.relpath(path, repo_root).encode() + b"\0" + content + b"\0")
         if path in sources:
             env_names |= {n.decode() for n in re.findall(rb"DATECT_[A-Z_]+", content)}
-    for name in sorted(env_names - NOT_ROW_INPUTS):
+    for name in sorted(env_names):
         value = os.environ.get(name)
         h.update(f"{name}={value if value is not None else '<unset>'}\0".encode())
     for module in (np, pd, sklearn, xgboost, scipy):
@@ -95,50 +86,46 @@ class Hit(NamedTuple):
 
 
 class Store:
-    """The tables of one store directory (COLUMNS), indexed in memory."""
+    """The forecasts table of one store directory, indexed in memory."""
 
     def __init__(self, root: str, expected_hash: str | None = None):
         self.root = root
         self.expected_hash = expected_hash or config_hash()
-        self.tables: dict[str, dict] = {}
-        self._index: dict[str, dict] = {name: {} for name in COLUMNS}
-        for name, columns in COLUMNS.items():
-            path = os.path.join(root, name)
-            if not os.path.isdir(path):
-                continue  # its requests are computed
-            try:
-                self._load(name, columns, path)
-            except Exception as exc:  # one unreadable table must not disable the others
-                self._index[name] = {}
-                self.tables[name] = {"error": f"{type(exc).__name__}: {exc}"}
-                logger.warning("Precomputed table %s unreadable (%s); computing on demand", path, exc)
+        self.tables: dict[str, dict] = {}  # what /health reports: {"forecasts": ...}, empty without the table
+        self._index: dict[tuple, tuple] = {}
+        path = os.path.join(root, "forecasts")
+        if not os.path.isdir(path):
+            return
+        try:
+            self._load(path)
+        except Exception as exc:  # an unreadable table is a miss for every request
+            self._index = {}
+            self.tables["forecasts"] = {"error": f"{type(exc).__name__}: {exc}"}
+            logger.warning("Precomputed table %s unreadable (%s); computing on demand", path, exc)
 
-    def _load(self, name: str, columns: list[str], path: str) -> None:
+    def _load(self, path: str) -> None:
         from deltalake import DeltaTable
 
         dt = DeltaTable(path)
-        rows = dt.to_pyarrow_table(columns=columns).to_pydict()
-        stale: dict[str, int] = {}
-        for values in zip(*(rows[c] for c in columns)):
-            row = dict(zip(columns, values))
-            if row["result_json"] is None:
-                continue  # the engine raised; on demand it raises again
-            key = (row["site"], row["forecast_date"].isoformat(), row["task"], row["model_type"])
-            payload = (row["result_json"], row["model_version"])
-            if row["config_hash"] != self.expected_hash:
-                stale[row["config_hash"]] = stale.get(row["config_hash"], 0) + 1
-                continue
-            self._index[name][key] = payload
-        self.tables[name] = {"version": dt.version(), "entries": len(self._index[name]),
-                             "stale_rows": sum(stale.values()), "stale_config_hashes": stale}
+        rows = dt.to_pyarrow_table(columns=COLUMNS).to_pydict()
+        failed, stale = 0, {}
+        for site, day, task, model, result_json, version, row_hash in zip(*(rows[c] for c in COLUMNS)):
+            if result_json is None:  # the engine raised; on demand it raises again
+                failed += 1
+            elif row_hash != self.expected_hash:
+                stale[row_hash] = stale.get(row_hash, 0) + 1
+            else:
+                self._index[(site, day.isoformat(), task, model)] = (result_json, version)
+        self.tables["forecasts"] = {"version": dt.version(), "entries": len(self._index), "failed_rows": failed,
+                                    "stale_rows": sum(stale.values()), "stale_config_hashes": stale}
 
     @property
     def stale_rows(self) -> int:
-        return sum(t.get("stale_rows", 0) for t in self.tables.values())
+        return self.tables.get("forecasts", {}).get("stale_rows", 0)
 
     def forecast(self, site: str, forecast_date, task: str, model_type: str) -> Hit | None:
         key = (site, pd.Timestamp(forecast_date).date().isoformat(), task, model_type)
-        entry = self._index["forecasts"].get(key)
+        entry = self._index.get(key)
         if entry is None:
             return None
         try:
@@ -170,12 +157,9 @@ def load_from_env() -> Store | None:
                 _load_error = f"{type(exc).__name__}: {exc}"
                 logger.warning("Precomputed store unavailable (%s); computing on demand", _load_error)
                 return None
-            empty = not any(t.get("entries") for t in _store.tables.values())
-            log = logger.warning if _store.stale_rows or empty else logger.info
-            log("Precomputed store %s: %s; this API's config hash %s", root,
-                {n: t.get("error") or (t["entries"], f"{t['stale_rows']} stale")
-                 for n, t in _store.tables.items()} or "no tables",
-                _store.expected_hash[:12])
+            log = logger.warning if _store.stale_rows or not _store._index else logger.info
+            log("Precomputed store %s: %s; %d stale rows; this API's config hash %s", root,
+                _store.tables or "no forecasts table", _store.stale_rows, _store.expected_hash[:12])
         return _store
 
 
@@ -189,25 +173,26 @@ def status() -> dict | None:
             "expected_config_hash": store.expected_hash, "tables": store.tables}
 
 
-def check_store(root: str, require: tuple[str, ...] = tuple(COLUMNS)) -> list[str]:
+def check_store(root: str) -> list[str]:
     """Why ``root`` is not a complete store current for this environment (empty: it
     is). The image build runs this, so a deploy never ships a store whose requests
     would all be recomputed."""
     if not os.path.isdir(root):
         return [f"{root}: no such directory"]
     store = Store(root)
+    t = store.tables.get("forecasts")
+    if t is None:
+        return ["forecasts: missing"]
+    if "error" in t:
+        return [f"forecasts: unreadable ({t['error']})"]
     problems = []
-    for name in require:
-        t = store.tables.get(name)
-        if t is None:
-            problems.append(f"{name}: missing")
-        elif "error" in t:
-            problems.append(f"{name}: unreadable ({t['error']})")
-        elif t["stale_rows"]:
-            problems.append(f"{name}: {t['stale_rows']} stale rows (built from other code, config, data or "
-                            f"library versions; this environment's config hash is {store.expected_hash[:12]})")
-        elif not t["entries"]:
-            problems.append(f"{name}: empty")
+    if t["failed_rows"]:
+        problems.append(f"forecasts: {t['failed_rows']} rows hold an error instead of a forecast")
+    if t["stale_rows"]:
+        problems.append(f"forecasts: {t['stale_rows']} stale rows (built from other code, config, data or "
+                        f"library versions; this environment's config hash is {store.expected_hash[:12]})")
+    if not t["entries"]:
+        problems.append("forecasts: empty")
     return problems
 
 
@@ -225,7 +210,6 @@ def write_sample(root: str, pairs: list[tuple[str, str]], model_type: str = "ens
 
     from deltalake import write_deltalake
 
-    import config
     from forecasting import ForecastEngine
 
     engine = ForecastEngine()
@@ -233,7 +217,7 @@ def write_sample(root: str, pairs: list[tuple[str, str]], model_type: str = "ens
     rows = []
     for site, day in pairs:
         for task in FORECAST_TASKS:
-            result = engine.generate_single_forecast(config.FINAL_OUTPUT_PATH, pd.Timestamp(day), site, task, model_type)
+            result = engine.generate_single_forecast(pd.Timestamp(day), site, task, model_type)
             rows.append({"site": site, "forecast_date": datetime.date.fromisoformat(day), "task": task,
                          "model_type": model_type, "result_json": encode(result),
                          "model_version": "sample", "config_hash": chash})

@@ -1,7 +1,9 @@
 # Development, test, and figure-script dependencies (on top of requirements.txt).
-# Install: pip install -r requirements.txt -r requirements-dev.txt
+# Install: pip install -r requirements.txt -r requirements-dev.txt -c constraints.txt
 
 pytest>=7.4.0
 httpx>=0.26.0         # Required by fastapi.testclient in tests/test_api_robustness.py
 ruff>=0.1.0
-matplotlib>=3.8.0     # Paper and evaluation figure scripts
+matplotlib>=3.8.0     # Paper figure scripts
+xarray>=2024.1.0      # tests/test_modis_lake.py
+netcdf4>=1.6.0        # tests/test_modis_lake.py

@@ -18,7 +18,7 @@ from forecasting.raw_model_factory import (
 def test_models_ignore_the_sampling_seed(monkeypatch):
     monkeypatch.setattr(config, "RANDOM_SEED", 123)
     assert build_xgb_regressor({}).random_state == config.MODEL_SEED
-    assert build_rf_regressor({}).random_state == config.MODEL_SEED
+    assert build_rf_regressor().random_state == config.MODEL_SEED
     # The spike classifier is the one classifier left
     spike = ClassificationAdapter().train_spike_binary_classifier(
         pd.DataFrame({"x": np.arange(20.0)}), pd.Series([0.0] * 10 + [30.0] * 10),

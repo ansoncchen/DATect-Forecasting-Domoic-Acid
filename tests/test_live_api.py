@@ -103,6 +103,17 @@ def test_past_weeks_run_on_into_the_daily_update(weeks):
         assert not late["success"] and "past the newest data" in late["error"]
 
 
+@pytest.mark.parametrize("days, model", [(8, "ensemble"), (7, "linear")])
+def test_no_forecast_that_would_ignore_the_newest_results(weeks, days, model):
+    """After the committed dataset the engine here knows less than the daily update."""
+    weeks["latest_week"] = "2027-01-04"
+    date = (pd.Timestamp(config.DATASET_END) + pd.Timedelta(days=days)).date().isoformat()
+    with TestClient(app) as client:
+        f = client.post("/api/forecast/enhanced", json={"date": date, "site": "Newport", "model": model}).json()
+    assert not f["success"] and "only the daily update's weekly" in f["error"]
+    assert f["last_measurement"]["value"] == 7.5
+
+
 def test_new_results_show_without_a_restart(weeks):
     from backend import api
     before = api._recent_measurements("Newport", config.DATASET_END, 1)

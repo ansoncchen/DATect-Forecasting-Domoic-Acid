@@ -5,12 +5,10 @@ One implementation shared by scripts/data/dataset_creation.py (the weekly traini
 raw_data_forecaster (raw evaluation targets) and the API (latest reading):
 
 - Below-detection DA readings such as ``"<1"`` become half the detection limit
-  (LOD/2, the standard substitution for non-detects: ``"<1"`` -> 0.5). They used
-  to be dropped, which also let the weekly table decay-fill those weeks from an
-  older, higher reading instead of recording a near-zero measurement.
+  (LOD/2, the standard substitution for non-detects: ``"<1"`` -> 0.5). Dropping
+  them would let the weekly table decay-fill those weeks from an older, higher reading.
 - PN cell counts written with thousands separators (``"12,345"``) are parsed.
-  They used to be dropped, which lost most bloom-peak counts at the
-  Washington sites.
+  Most bloom-peak counts at the Washington sites are written this way.
 - Dates are parsed after stripping surrounding whitespace.
 - Anything else that is not a number becomes NaN / NaT.
 """

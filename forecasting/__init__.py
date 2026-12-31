@@ -1,10 +1,6 @@
 """
-Core Forecasting Components
-===========================
-
-This module contains the core logic for domoic acid forecasting:
-
-- ForecastEngine: Raw-data forecasting engine (XGBoost + RF ensemble; naïve persistence as a separate baseline)
+Domoic acid forecasting. ``ForecastEngine`` is the engine: one random forest serves
+every beach, with XGBoost, Ridge and the last measured value as comparisons.
 
 The public names are resolved lazily so that ``config.py`` can import
 ``forecasting.tuned_config`` without loading the engine (which itself imports

@@ -86,7 +86,6 @@ def test_history_with_since_after_until_is_empty(client):
     assert body["rows"] == []
 
 
-
 def test_history_rejects_malformed_dates(client):
     assert client.get("/api/sites/Newport/history", params={"since": "garbage"}).status_code == 422
     assert client.get("/api/sites/Newport/history", params={"until": "2022-13-45"}).status_code == 422

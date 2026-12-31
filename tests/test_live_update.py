@@ -165,3 +165,21 @@ def test_past_weeks_match_the_engine_and_stop_without_a_recent_result(tmp_path):
     assert "Quinault" not in {f["site"] for f in out["forecasts"]}
     assert [(h["actual_da"], h["naive_prediction"]) for h in out["history"]][1] == (31.0, 4.0)
     assert out["results"][-1] == {"site": "Copalis", "date": str((end + pd.Timedelta(days=16)).date()), "value": 31.0}
+
+    issued = update.issue(engine, today, "x").set_index("site").loc["Copalis"]
+    core = engine._point_forecast({"date": today + update.HORIZON, "site": "Copalis", "da_raw": float("nan")},
+                                  engine._feature_frame_cache)
+    assert core["predicted_da"] != core["predicted_da_rf"]  # XGBoost's value is not the published one
+    assert issued["forecast"] == core["predicted_da_rf"]
+    assert issued["last_value"] == 31.0 and issued["last_date"] == end + pd.Timedelta(days=16)
+
+
+def test_an_old_result_that_differs_from_the_committed_files_is_reported(monkeypatch, capsys):
+    monkeypatch.setattr(update, "load_raw_da_measurements", lambda: pd.DataFrame(
+        {"site": ["Newport"] * 2, "date": [D("2024-01-08"), D("2024-01-15")], "da_raw": [3.0, 4.0]}))
+    update.warn_old_results(rows(("2024-01-08", "3"), ("2024-01-15", "9"), ("2024-01-22", "5"), ("2030-01-05", "8")))
+    out = capsys.readouterr().out
+    assert "::warning::" in out and "Newport 2024-01-15, Newport 2024-01-22" in out
+    assert "2024-01-08" not in out and "2030" not in out
+    update.warn_old_results(rows(("2024-01-08", "3")))
+    assert capsys.readouterr().out == ""

@@ -3,7 +3,6 @@ Feature Engineering Utilities
 =============================
 
 Shared helpers for temporal feature creation and data preprocessing.
-Extracted to avoid duplication across RawForecastEngine and related code.
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ from sklearn.preprocessing import MinMaxScaler
 
 def add_temporal_features(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Add deterministic temporal features matching the main pipeline.
+    Add deterministic calendar features.
 
     These features are safe to compute for any date because they only
     depend on the calendar (day-of-year, month, etc.) — not on
@@ -49,8 +48,7 @@ def create_transformer(
     removed from the feature matrix before the transformer is built.
 
     Returns:
-        (transformer, X)  where X = df.drop(drop_cols).select(numeric)
-
+        (transformer, X)  where X = df.drop(drop_cols)
     """
     X = df.drop(columns=drop_cols, errors="ignore")
     numeric_cols = X.select_dtypes(include=[np.number]).columns.tolist()

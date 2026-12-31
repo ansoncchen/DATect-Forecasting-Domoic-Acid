@@ -15,7 +15,7 @@ class _Engine:
     def __init__(self, predicted=5.3, spike_probability=0.02, result=True):
         self.calls, self.predicted, self.prob, self.result = [], predicted, spike_probability, result
 
-    def generate_single_forecast(self, data_path, forecast_date, site, task, model_type):
+    def generate_single_forecast(self, forecast_date, site, task, model_type):
         day = pd.Timestamp(forecast_date)
         self.calls.append((site, day.date().isoformat(), task, model_type))
         if not self.result:
@@ -143,7 +143,6 @@ def test_all_sites_rejects_a_malformed_date(client):
     assert client.get("/api/forecast/all", params={"date": "next tuesday"}).status_code == 422
 
 
-
 class _FailsAt(_Engine):
     """Raises for one site, as an engine error would."""
 
@@ -151,10 +150,10 @@ class _FailsAt(_Engine):
         super().__init__(**kw)
         self.site = site
 
-    def generate_single_forecast(self, data_path, forecast_date, site, task, model_type):
+    def generate_single_forecast(self, forecast_date, site, task, model_type):
         if site == self.site:
             raise RuntimeError("engine failed")
-        return super().generate_single_forecast(data_path, forecast_date, site, task, model_type)
+        return super().generate_single_forecast(forecast_date, site, task, model_type)
 
 
 def test_band_only_for_the_ensemble(client):
@@ -213,6 +212,20 @@ def test_all_sites_survives_one_failing_site(client):
     assert newport["predicted_da"] is None and newport["error"]
     assert newport["last_measurement"] is not None and newport["anchor_date"] == "2023-11-27"
     assert all(s["predicted_da"] == 4.0 and s["error"] is None for s in sites.values())
+
+
+def test_a_busy_engine_answers_503_and_health_still_answers(client, monkeypatch):
+    from backend import api
+
+    engine = client.use(_Engine())
+    monkeypatch.setattr(api, "ENGINE_WAIT_SECONDS", 0.01)
+    with api._engine_lock:  # another request is computing
+        r = client.post("/api/forecast/enhanced", json={"date": "2019-06-03", "site": "Kalaloch"})
+        assert r.status_code == 503 and engine.calls == []
+        assert client.get("/api/forecast/all", params={"date": "2019-06-03"}).status_code == 503
+        assert client.get("/health").status_code == 200
+    client.post("/api/forecast/enhanced", json={"date": "2019-06-03", "site": "Kalaloch"})
+    assert len(engine.calls) == 1 and not api._engine_lock.locked()
 
 
 def test_no_forecast_keeps_the_measurements_and_the_shape(client):

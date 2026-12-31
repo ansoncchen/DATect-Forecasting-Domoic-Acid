@@ -1,13 +1,6 @@
 """
-eval_paper_metrics.py — DATect Paper Metrics Computation
-=========================================================
-
-Computes all regression and classification metrics needed for the DATect
-paper tables:
-  - Table 1: Overall model comparison (R², MAE, RMSE with bootstrap CIs)
-  - Table 2: Per-site ensemble metrics (R², MAE, RMSE, accuracy)
-  - Table 3: 4-category classification (precision, recall, F1 per category)
-  - Appendix: Weight robustness comparison
+Regression and classification tables on one sampled retrospective (seed 123, 40% of the points):
+overall model comparison, per-site metrics of the served forest, and its 4 risk categories.
 
 Usage (from repository root):
     python3 scripts/eval/eval_paper_metrics.py [--seed 123] [--force-rerun] \
@@ -20,7 +13,6 @@ import argparse
 import json
 import math
 import os
-import sys
 import warnings
 
 import numpy as np
@@ -101,139 +93,40 @@ def bootstrap_delta_r2(
 # Load or run retrospective data
 # ---------------------------------------------------------------------------
 
-# Map model identifiers used in this script to the actual run key that the
-# engine uses and the prediction column to read from the saved parquet.
-#
-#   run_key: value passed as model_type to run_retrospective_evaluation
-#   pred_col: column in the saved parquet that holds predictions for this model
-#
-# Note: The engine runs XGB, RF, naïve (external baseline), and ensemble blend
-#       in a single pass when model_type='xgboost' (column 'predicted_da' == XGB).
-#       'ensemble' is in that same run (column 'ensemble_prediction').
-#       'rf' is in that run as 'predicted_da_rf'.
-#       'naive' is in that run as 'naive_prediction'.
-#       'linear' requires a separate run with model_type='linear'.
+DEFAULT_SEED, DEFAULT_FRACTION = 123, 0.40
 
-MODEL_RUN_MAP = {
-    "ensemble": {"run_key": "xgb", "pred_col": "ensemble_prediction"},
-    "xgboost":  {"run_key": "xgb", "pred_col": "predicted_da"},
-    "rf":       {"run_key": "xgb", "pred_col": "predicted_da_rf"},
-    "naive":    {"run_key": "xgb", "pred_col": "naive_prediction"},
-    "linear":   {"run_key": "linear",  "pred_col": "predicted_da"},
+# One run holds every model's forecast ("xgb" leaves XGBoost's in predicted_da)
+MODEL_COLUMNS = {
+    "ensemble": "ensemble_prediction",
+    "xgboost": "predicted_da",
+    "rf": "predicted_da_rf",
+    "naive": "naive_prediction",
+    "linear": "predicted_da_linear",
 }
 
 
-def get_retro_path(retro_dir: str, run_key: str) -> str:
-    return os.path.join(retro_dir, f"retro_regression_{run_key}.parquet")
-
-
-def load_or_run_retro(
-    run_key: str,
-    retro_dir: str,
-    seed: int,
-    sample_fraction: float,
-    force_rerun: bool,
-    min_test_date: str | None = None,
-) -> pd.DataFrame | None:
-    """Load a cached retrospective parquet or run a fresh evaluation.
-
-    Args:
-        min_test_date: When set (e.g. "2019-01-01" for temporal holdout), only
-            test points at or after this date are included. If loading from a
-            cached parquet, the filter is applied post-load. If running fresh,
-            config.MIN_TEST_DATE is patched so the engine only evaluates those dates.
-    """
-    cache_path = get_retro_path(retro_dir, run_key)
-    os.makedirs(retro_dir, exist_ok=True)
-
+def load_or_run_retro(seed: int, sample_fraction: float, force_rerun: bool = False) -> pd.DataFrame:
+    """The sampled test points with every model's forecast, from the cached run if there is one."""
+    # compare_golden.py knows the default fraction's folder by its seed alone
+    fraction = "" if sample_fraction == DEFAULT_FRACTION else f"_frac{sample_fraction}"
+    cache_path = os.path.join("results", f"retro_seed{seed}{fraction}", "retro_regression_xgb.parquet")
     if os.path.exists(cache_path) and not force_rerun:
-        print(f"  Loading cached {run_key} results from {cache_path}")
-        df = pd.read_parquet(cache_path)
-        if min_test_date is not None:
-            cutoff = pd.Timestamp(min_test_date)
-            date_col = "date" if "date" in df.columns else "test_date"
-            if date_col in df.columns:
-                df[date_col] = pd.to_datetime(df[date_col])
-                n_before = len(df)
-                df = df[df[date_col] >= cutoff].copy()
-                print(f"  Temporal holdout: filtered {n_before} → {len(df)} rows "
-                      f"(dates >= {min_test_date})")
-        return df
+        print(f"Loading cached results from {cache_path}")
+        return pd.read_parquet(cache_path)
 
-    mode_str = f"temporal holdout >= {min_test_date}" if min_test_date else "standard"
-    print(f"  Running retrospective evaluation for run_key='{run_key}' "
-          f"(seed={seed}, fraction={sample_fraction}, {mode_str})...")
-    print("  (This may take 15-60 minutes on Hyak)")
+    print(f"Running the retrospective (seed={seed}, fraction={sample_fraction}); 15-60 minutes on Hyak")
+    import config
+    from forecasting.raw_forecast_engine import RawForecastEngine
 
-    try:
-        # Patch config before importing the engine so seed/fraction take effect
-        import config as cfg
-        original_seed = cfg.RANDOM_SEED
-        original_frac = cfg.TEST_SAMPLE_FRACTION
-        original_min_date = cfg.MIN_TEST_DATE
-
-        cfg.RANDOM_SEED = seed
-        cfg.TEST_SAMPLE_FRACTION = sample_fraction
-        if min_test_date is not None:
-            cfg.MIN_TEST_DATE = min_test_date
-
-        try:
-            from forecasting.raw_forecast_engine import RawForecastEngine
-            engine = RawForecastEngine()
-            engine.random_seed = seed  # ensure instance also uses new seed
-            results_df = engine.run_retrospective_evaluation(
-                task="regression",
-                model_type=run_key,
-            )
-        finally:
-            cfg.RANDOM_SEED = original_seed
-            cfg.TEST_SAMPLE_FRACTION = original_frac
-            cfg.MIN_TEST_DATE = original_min_date
-
-        if results_df is not None and not results_df.empty:
-            results_df.to_parquet(cache_path, index=False)
-            print(f"  Saved {len(results_df)} results to {cache_path}")
-        return results_df
-
-    except Exception as exc:
-        print(f"  WARNING: Could not run retrospective for '{run_key}': {exc}")
-        return None
-
-
-def get_model_predictions(
-    model_name: str,
-    retro_dir: str,
-    seed: int,
-    sample_fraction: float,
-    force_rerun: bool,
-    min_test_date: str | None = None,
-) -> pd.DataFrame | None:
-    """
-    Return a DataFrame with columns [site, date, anchor_date, actual_da,
-    predicted_da] for the given model, loading or running the parent run.
-    """
-    cfg = MODEL_RUN_MAP[model_name]
-    run_key = cfg["run_key"]
-    pred_col = cfg["pred_col"]
-
-    df = load_or_run_retro(run_key, retro_dir, seed, sample_fraction, force_rerun,
-                           min_test_date=min_test_date)
-    if df is None or df.empty:
-        return None
-
-    # Normalise date column name (engine renames test_date -> date)
-    if "date" not in df.columns and "test_date" in df.columns:
-        df = df.rename(columns={"test_date": "date"})
-
-    if pred_col not in df.columns:
-        print(f"  WARNING: column '{pred_col}' not found in parquet for run '{run_key}'. "
-              f"Available: {list(df.columns)}")
-        return None
-
-    out = df[["site", "date", "anchor_date", "actual_da", pred_col]].copy()
-    out = out.rename(columns={pred_col: "predicted_da"})
-    out = out.dropna(subset=["actual_da", "predicted_da"])
-    return out
+    config.RANDOM_SEED = seed
+    config.TEST_SAMPLE_FRACTION = sample_fraction
+    results = RawForecastEngine().run_retrospective_evaluation(task="regression", model_type="xgb")
+    if results is None or results.empty:
+        raise RuntimeError("No retrospective results returned")
+    os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+    results.to_parquet(cache_path, index=False)
+    print(f"Saved {len(results)} results to {cache_path}")
+    return results
 
 
 # ---------------------------------------------------------------------------
@@ -417,93 +310,42 @@ def main():
 
     ensure_repo_root()
     parser = argparse.ArgumentParser(
-        description="Compute all paper metrics for DATect (Tables 1–3 + Appendix)"
+        description="Compute all paper metrics for DATect (Tables 1–3)"
     )
-    parser.add_argument("--seed", type=int, default=123,
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED,
                         help="Random seed for independent test set (default: 123)")
-    parser.add_argument("--sample-fraction", type=float, default=0.40,
+    parser.add_argument("--sample-fraction", type=float, default=DEFAULT_FRACTION,
                         help="Fraction of valid points to sample per site (default: 0.40)")
     parser.add_argument("--force-rerun", action="store_true",
-                        help="Force re-run retrospective evaluations even if parquets exist")
+                        help="Force re-run the retrospective even if its parquet exists")
     parser.add_argument("--output-dir", default="results/paper_metrics",
                         help="Output directory for CSV/JSON results")
-    parser.add_argument("--temporal-holdout", action="store_true",
-                        help="Restrict test points to the temporal holdout (dates on or after "
-                             "config.TEMPORAL_HOLDOUT_CUTOFF, 2022-01-01). "
-                             "Output goes to results/paper_metrics_temporal/.")
     args = parser.parse_args()
 
     seed = args.seed
     sample_fraction = args.sample_fraction
-    force_rerun = args.force_rerun
-    temporal_holdout = args.temporal_holdout
-
-    # Temporal holdout: override output dir and retro dir to avoid overwriting standard results
-    if temporal_holdout:
-        holdout_cutoff = __import__("config").TEMPORAL_HOLDOUT_CUTOFF
-        output_dir = args.output_dir.replace("paper_metrics", "paper_metrics_temporal") \
-            if args.output_dir == "results/paper_metrics" else args.output_dir + "_temporal"
-        seed_suffix = f"_seed{seed}" if seed != 42 else ""
-        retro_dir = os.path.join("results", f"retro{seed_suffix}_temporal")
-    else:
-        holdout_cutoff = None
-        output_dir = args.output_dir
-        seed_suffix = f"_seed{seed}" if seed != 42 else ""
-        retro_dir = os.path.join("results", f"retro{seed_suffix}")
-
+    output_dir = args.output_dir
     os.makedirs(output_dir, exist_ok=True)
-    os.makedirs(retro_dir, exist_ok=True)
 
-    rng = np.random.default_rng(42)  # fixed RNG for reproducible bootstrap
+    rng = np.random.default_rng(42)  # shared by every bootstrap below, so their order matters
 
-    mode_label = f"temporal holdout >= {holdout_cutoff}" if temporal_holdout else "standard"
-    print(f"\nDATect Paper Metrics — seed={seed}, fraction={sample_fraction}, mode={mode_label}")
-    print(f"Retrospective cache dir: {retro_dir}")
-    print(f"Output dir:              {output_dir}")
-    print()
-
-    # -----------------------------------------------------------------------
-    # Step 1: Load or run retrospective data for all models
-    # -----------------------------------------------------------------------
-    print("=" * 60)
-    print("STEP 1: Loading / running retrospective evaluations")
-    print("=" * 60)
-
-    MODEL_NAMES = ["ensemble", "xgboost", "rf", "naive", "linear"]
-    model_data: dict[str, pd.DataFrame | None] = {}
-
-    for model_name in MODEL_NAMES:
-        print(f"\nModel: {model_name}")
-        df = get_model_predictions(
-            model_name, retro_dir, seed, sample_fraction, force_rerun,
-            min_test_date=holdout_cutoff,
-        )
-        if df is not None:
-            print(f"  {len(df)} test points loaded for '{model_name}'")
-        else:
-            print(f"  WARNING: no data available for '{model_name}'")
-        model_data[model_name] = df
-
-    ensemble_df = model_data.get("ensemble")
-    if ensemble_df is None or ensemble_df.empty:
-        print("\nERROR: Ensemble data is required but not available. "
-              "Run on Hyak first or check parquet files.")
-        sys.exit(1)
+    print(f"\nDATect Paper Metrics — seed={seed}, fraction={sample_fraction}")
+    retro = load_or_run_retro(seed, sample_fraction, args.force_rerun)
+    model_data = {
+        model: retro[["site", "date", "actual_da", column]].rename(columns={column: "predicted_da"}).dropna()
+        for model, column in MODEL_COLUMNS.items()
+    }
+    ensemble_df = model_data["ensemble"]
 
     # -----------------------------------------------------------------------
-    # Step 2: Table 1 — Overall regression metrics with bootstrap CIs
+    # Table 1 — Overall regression metrics with bootstrap CIs
     # -----------------------------------------------------------------------
     print("\n" + "=" * 60)
-    print("STEP 2: Computing Table 1 (overall regression metrics)")
+    print("Computing Table 1 (overall regression metrics)")
     print("=" * 60)
 
     table1_rows = []
-    for model_name in MODEL_NAMES:
-        df = model_data.get(model_name)
-        if df is None or df.empty:
-            print(f"  Skipping {model_name} (no data)")
-            continue
-
+    for model_name, df in model_data.items():
         actual    = df["actual_da"].values.astype(float)
         predicted = df["predicted_da"].values.astype(float)
 
@@ -520,15 +362,8 @@ def main():
     # Paired bootstrap delta R² vs ensemble
     print("\n  Computing paired bootstrap delta R² (B=10000)...")
     delta_r2_dict: dict[str, tuple | None] = {}
-    ens_actual    = ensemble_df["actual_da"].values.astype(float)
-    ens_predicted = ensemble_df["predicted_da"].values.astype(float)
-
-    for model_name in MODEL_NAMES:
+    for model_name, df in model_data.items():
         if model_name == "ensemble":
-            continue
-        df = model_data.get(model_name)
-        if df is None or df.empty:
-            delta_r2_dict[model_name] = None
             continue
 
         # Align on shared (site, date) pairs for fair paired comparison
@@ -551,10 +386,10 @@ def main():
         print(f"    vs {model_name:<10s}  ΔR²={delta:+.4f}  95%CI [{lo:+.4f}, {hi:+.4f}]")
 
     # -----------------------------------------------------------------------
-    # Step 3: Table 2 — Per-site ensemble metrics
+    # Table 2 — Per-site ensemble metrics
     # -----------------------------------------------------------------------
     print("\n" + "=" * 60)
-    print("STEP 3: Computing Table 2 (per-site ensemble metrics)")
+    print("Computing Table 2 (per-site ensemble metrics)")
     print("=" * 60)
 
     import config as cfg
@@ -597,10 +432,10 @@ def main():
     table2_df = pd.DataFrame(table2_rows)
 
     # -----------------------------------------------------------------------
-    # Step 4: Table 3 — 4-category classification metrics (ensemble)
+    # Table 3 — 4-category classification metrics (ensemble)
     # -----------------------------------------------------------------------
     print("\n" + "=" * 60)
-    print("STEP 4: Computing Table 3 (4-category classification)")
+    print("Computing Table 3 (4-category classification)")
     print("=" * 60)
 
     ens_actual    = ensemble_df["actual_da"].values.astype(float)
@@ -612,52 +447,6 @@ def main():
               f"P={row.get('precision', 'n/a')!r}  "
               f"R={row.get('recall', 'n/a')!r}  "
               f"F1={row.get('f1', 'n/a')!r}")
-
-    # -----------------------------------------------------------------------
-    # Step 5: Appendix — Weight robustness comparison
-    # -----------------------------------------------------------------------
-    print("\n" + "=" * 60)
-    print("STEP 5: Weight robustness comparison (Appendix)")
-    print("=" * 60)
-
-    # The served forest, under the label earlier runs used (compare_golden.py compares it)
-    weight_rows = []
-    manual_metrics = compute_regression_metrics(
-        ens_actual, ens_predicted, rng=rng, bootstrap_b=2000
-    )
-    manual_metrics["strategy"] = "manual (per_site_models.py)"
-    weight_rows.append(manual_metrics)
-    print(f"  manual  R²={manual_metrics['r2']:.4f}  MAE={manual_metrics['mae']:.3f}  "
-          f"RMSE={manual_metrics['rmse']:.3f}")
-
-    # Check for alternative weight strategies in results/
-    alt_candidates = []
-    for fname in sorted(os.listdir("results")) if os.path.isdir("results") else []:
-        if fname.startswith("retro") and fname != f"retro{seed_suffix}":
-            alt_dir = os.path.join("results", fname)
-            alt_path = os.path.join(alt_dir, "retro_regression_xgb.parquet")
-            if os.path.exists(alt_path):
-                alt_candidates.append((fname, alt_path))
-
-    for fname, alt_path in alt_candidates:
-        try:
-            alt_df = pd.read_parquet(alt_path)
-            if "ensemble_prediction" in alt_df.columns and "actual_da" in alt_df.columns:
-                alt_actual    = alt_df["actual_da"].dropna().values.astype(float)
-                alt_predicted = alt_df["ensemble_prediction"].dropna().values.astype(float)
-                min_len = min(len(alt_actual), len(alt_predicted))
-                if min_len > 10:
-                    alt_metrics = compute_regression_metrics(
-                        alt_actual[:min_len], alt_predicted[:min_len], rng=rng, bootstrap_b=2000
-                    )
-                    alt_metrics["strategy"] = fname
-                    weight_rows.append(alt_metrics)
-                    print(f"  {fname:<30s}  R²={alt_metrics['r2']:.4f}  "
-                          f"MAE={alt_metrics['mae']:.3f}  RMSE={alt_metrics['rmse']:.3f}")
-        except Exception as exc:
-            print(f"  WARNING: Could not load {alt_path}: {exc}")
-
-    appendix_df = pd.DataFrame(weight_rows)
 
     # -----------------------------------------------------------------------
     # Print formatted paper tables
@@ -721,13 +510,12 @@ def main():
             "bootstrap_rng_seed": 42,
             "da_category_thresholds": {"Low": "<5", "Moderate": "5 to <20",
                                         "High": "20 to <40", "Extreme": ">=40"},
-            "evaluation_mode": f"temporal_holdout_{holdout_cutoff}" if temporal_holdout else "standard",
+            "evaluation_mode": "standard",
         },
         "table1_model_comparison": _df_to_records(table1_df),
         "table1_delta_r2_vs_ensemble": delta_r2_serializable,
         "table2_per_site": _df_to_records(table2_df),
         "table3_classification": _df_to_records(table3_df),
-        "appendix_weight_robustness": _df_to_records(appendix_df),
     }
 
     json_path = os.path.join(output_dir, "paper_metrics.json")

@@ -367,7 +367,8 @@ class RawForecastEngine:
 
         # Filter to valid test dates
         candidate_raw = raw_data[raw_data["date"] >= min_test_ts].copy()
-        site_total_counts = raw_data.groupby("site")["date"].size().to_dict()
+        before = raw_data[raw_data["date"] < pd.Timestamp(config.HISTORY_TOTAL_BEFORE)]
+        site_total_counts = before.groupby("site")["date"].size().to_dict()
 
         # Apply history requirement filter
         valid_rows = []

@@ -162,6 +162,9 @@ TEST_SAMPLE_FRACTION = 0.20
 
 # History requirement: anchor must have >= this fraction of site's total history
 HISTORY_REQUIREMENT_FRACTION = 0.33
+# ... of its measurements before this date: fixed, so adding new results never changes
+# which older measurements are scored
+HISTORY_TOTAL_BEFORE = "2023-12-01"
 
 # Columns of the dataset the models do not use, from tuned_hyperparameters.json (reasons in
 # its provenance block): inputs whose removal changed nothing, and inputs that cannot be kept

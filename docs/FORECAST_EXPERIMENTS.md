@@ -267,7 +267,7 @@ Washington and Oregon separately, onset AUC, and the last value as a reference.
 
 **Already seen.** Pooled models without these inputs scored about the same on 2015–2021 (§3b),
 so a pass is expected. It would show the inputs are not needed, not that F is better.
-Scored by `scripts/eval/toxin_only_compare.py`.
+Scored by `scripts/eval/toxin_only_compare.py` (at commit `3aaa2c64`).
 
 **Result (2026-12-21): F passes all four checks.** Paired ΔR² +0.003 [−0.023, +0.034] over 28
 quarters.
@@ -315,6 +315,12 @@ served model was scored on these years.**
   sampling. Quinault has no newer public results, Cannon Beach one, Kalaloch seven.
 - **The holdout gains rows.** Results from December 2023, missing before, fall inside
   `[2022-01-01, 2024-01-01)`. Forecasts for measurements up to November 2023 must not change.
+
+**Note, 2026-12-30, before any 2024–2026 result of this run was seen.** A measurement is scored
+once its beach has a third of its measurements behind it. That total counted every measurement, so
+the 520 new results would have dropped 145 of the 3,510 older points from the all-years run. The
+total is now counted on measurements before 2023-12-01 (`config.HISTORY_TOTAL_BEFORE`), so all 3,510
+stay. The points above and their criteria are unchanged.
 
 ## 4. Shortlist and one-time holdout check
 

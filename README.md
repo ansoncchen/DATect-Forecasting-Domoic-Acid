@@ -38,9 +38,9 @@ measurement in the window (N = 409, no sampling):
 
 The pooled R² leans on Coos Bay (0.73 there, 0.20 for the other sites together).
 All five Washington sites score R² 0.56–0.65 on the holdout. Newport (0.10) and
-Gold Beach (below zero) in southern Oregon score lowest: their toxin levels have
-almost no week-to-week persistence (lag-1 R² ≈ 0.05), so a one-week-ahead forecast
-has little to work with.
+Gold Beach (below zero) in southern Oregon score lowest: up to November 2023 their
+toxin levels had almost no week-to-week persistence (lag-1 R² ≈ 0.05), so a one-week-ahead
+forecast had little to work with. With the results since, Gold Beach's is 0.25.
 
 All reported metrics, with their sources and history, are in [docs/CORRECTED_NUMBERS.md](docs/CORRECTED_NUMBERS.md).
 
@@ -50,13 +50,13 @@ All reported metrics, with their sources and history, are in [docs/CORRECTED_NUM
 
 | Software | Version |
 |----------|---------|
-| Python | 3.10+ |
+| Python | 3.10 to 3.13 (the pinned libraries have no ready builds for newer ones; the live site uses 3.10) |
 | Node.js | 18+ |
 | Git | any |
 
 ```bash
 # macOS
-brew install python node git
+brew install python@3.13 node git     # then python3.13 in place of python3 below
 
 # Ubuntu / Debian (NodeSource provides a current Node.js)
 sudo apt update && sudo apt install -y python3 python3-venv python3-pip git
@@ -73,7 +73,7 @@ git clone https://github.com/ansoncchen/DATect-Forecasting-Domoic-Acid.git
 cd DATect-Forecasting-Domoic-Acid
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt -c constraints.txt
 python run_datect.py
 ```
 
@@ -83,7 +83,7 @@ The dataset (`data/processed/final_output.parquet`) ships with the repo, so no d
 - API: http://localhost:8000 (health check: `curl http://localhost:8000/health`)
 - API docs: http://localhost:8000/docs
 
-It uses the fastest tools it finds: `uv` or `pip` for Python, `bun` or `npm` for the frontend, `granian` or `uvicorn` for the API. It stops anything already listening on ports 8000 and 3000 (via `lsof`, so not on Windows).
+It stops anything already listening on ports 8000 and 3000 (via `lsof`, so not on Windows).
 
 ### Precomputed forecasts (optional)
 
@@ -98,13 +98,12 @@ normally computed instead.
 | Command | What it does |
 |---------|--------------|
 | `python run_datect.py` | Start API + dashboard locally |
-| `pip install -r requirements-dev.txt && pytest tests/` | Run the test suite |
-| `cd frontend && npm run dev` / `npm run build` / `npm run lint` | Frontend development |
+| `pip install -r requirements-dev.txt -c constraints.txt && pytest tests/` | Run the test suite |
+| `cd frontend && npm run dev` / `npm run build` / `npm run lint` / `npm test` | Frontend development |
 | `python -m live.update --state <dir>` | One daily update by hand (needs `pdftotext`); GitHub runs it every day |
 | `sbatch datect_spark/store.sbatch` | Build the precomputed store on Spark (Hyak only) |
 | `python scripts/data/rebuild_final_output.py --recompute measurements` | Rebuild `da`/`pn` columns of the dataset offline after a change to the raw CSVs or their parsing |
 | `python scripts/data/export_oad_features.py <checkpoint>` then `rebuild_final_output.py --recompute oad` | Switch or refresh the OAD input and features |
-| `python scripts/data/dataset_creation.py` | Full dataset rebuild from source (re-downloads every satellite and climate series from NOAA ERDDAP; slow and often fails). Use the offline rebuild above for anything else |
 | `bash scripts/eval/golden_baseline.sh <git-ref>` | Re-run every evaluation behind a reported number (Hyak) |
 | `gh workflow run publish-image.yml -f store_tag=store-<commit>` | Build, check and publish the production image that Render runs (`render.yaml`) |
 
@@ -115,7 +114,7 @@ normally computed instead.
 | `ALLOWED_ORIGINS` | unset | Comma-separated CORS origins; unset allows only localhost dev servers, so set it in production |
 | `DATECT_PRECOMPUTED_DIR` | unset (`run_datect.py` sets `./store` if it exists) | Directory of the precomputed store's Delta table (forecasts; built on Spark). Rows whose config hash matches are served; everything else is computed on demand |
 
-Four more `DATECT_*` switches for experiments are listed in [CLAUDE.md](CLAUDE.md).
+The other server variables are in [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md), the `DATECT_*` switches for experiments in [CLAUDE.md](CLAUDE.md).
 
 ## Repository Layout
 
@@ -132,13 +131,10 @@ DATect-Forecasting-Domoic-Acid/
 │   ├── measurements.py             # Raw DA / PN / date parsing (shared by data, eval and API)
 │   ├── metrics.py                  # Spike detection and bootstrap metrics
 │   ├── conformal.py                # Error band and category chances
-│   ├── oad_features.py             # OAD ocean-anomaly features (16 per row, leak-safe)
 │   ├── classification_adapter.py   # Risk categories and the spike classifier
 │   ├── raw_model_factory.py        # Model builders (XGBoost, RF, Ridge)
-│   ├── feature_utils.py            # Temporal features + transformers
-│   └── logging_config.py
-├── backend/                        # FastAPI server (api.py, precomputed.py, band.py, track_record.py,
-│                                   #  records.py, visualizations.py)
+│   └── feature_utils.py            # Temporal features + transformers
+├── backend/                        # FastAPI server
 ├── live/                           # The daily update: results.py (reads the public result pages), update.py
 ├── frontend/                       # React + Vite dashboard
 ├── data/
@@ -146,10 +142,10 @@ DATect-Forecasting-Domoic-Acid/
 │   └── processed/                  # final_output.parquet, oad_scores.parquet, oad_cloud_fractions.parquet
 ├── scripts/
 │   ├── eval/                       # Evaluation, golden baseline
-│   └── data/                       # Offline dataset rebuild, full build from downloads, OAD feature export
+│   └── data/                       # Offline dataset rebuild, new state results, OAD features
 ├── results/                        # Committed outputs behind reported numbers
 │                                   # (chronological, multi_seed, paper_metrics, conformal_band,
-│                                   #  spark_lake, serving, store, ablation, ...)
+│                                   #  spark_lake, serving, ablation, ...)
 ├── datect_spark/                   # Spark + Delta Lake + MLflow on Hyak (MODIS lake, serving)
 ├── oad/                            # Ocean Anomaly Detection subproject (MODIS autoencoder)
 ├── papers/                         # out-of-date drafts (see papers/README.md)
@@ -165,7 +161,7 @@ DATect-Forecasting-Domoic-Acid/
 
 1. This week: each beach's last public lab result, the forecast for a week ahead with its range and alert level, and how the live forecasts have done so far.
 2. Past weeks: pick a site and a forecast date. The page shows the predicted DA with its error range, the spike alert level, the latest measurement before the forecast, and what happened. It runs from 2003 to this week; no forecast is shown when the last lab result is more than 45 days old.
-3. Track record: how the forecasts performed on the 2022–2023 holdout and the 2019–2021 validation windows.
+3. Track record: how the forecasts performed in 2022–2023 (the holdout), 2019–2021 (validation) and 2024–2026 (added after the model was chosen).
 4. Data explorer and About: the toxin at every site and the algae beside it over time, and the method and its limits.
 
 **Risk categories** (left-closed bins; a value on a boundary belongs to the higher category):
@@ -206,13 +202,12 @@ The model uses the toxin results only. The other columns stay in the dataset and
 
 1. **Chronological training**: each forecast trains only on weeks that end by the anchor (`date + 6 days <= anchor_date`; anchor = target date − 7 days) and that have a last known value
 2. **Forward-only gap-filling**: training targets between real measurements decay from past observations only
-3. **Satellite buffer**: 7-day processing delay
-4. **Climate buffer**: 2-month reporting delay for PDO and ONI
-5. **OAD buffer**: OAD features end 5 days before each weekly row, so the centered 8-day MODIS composites never reach the forecast window
-6. **Observation-order lags**: past-only shifts over real measurements
-7. **Persistence features**: recomputed from real observations only, not gap-filled values
-8. **Fresh model per test point**: no shared state between forecasts
-9. **Leak check**: a forecast whose training weeks end after the anchor is dropped, not served
+3. **Observation-order lags**: past-only shifts over real measurements
+4. **Persistence features**: recomputed from real observations only, not gap-filled values
+5. **Fresh model per test point**: no shared state between forecasts
+6. **Leak check**: training weeks that end after the anchor raise an error, so no forecast is made
+
+The ocean columns the model no longer uses carry their own reporting delays ([docs/PIPELINE_DEEP_DIVE.md](docs/PIPELINE_DEEP_DIVE.md#temporal-safeguards)).
 
 ## Documentation
 
@@ -228,14 +223,12 @@ The model uses the toxin results only. The other columns stay in the dataset and
 | [oad/README.md](oad/README.md), [oad/RESULTS.md](oad/RESULTS.md) | The satellite anomaly subproject: workflow; results and known problems |
 | [CLAUDE.md](CLAUDE.md) | Conventions and gotchas for working in this repository |
 
-These pages were shortened in December 2026. The long versions, and the retired per-site
-model, are at commit `aa761b33`.
+Longer versions of these pages, and the retired per-site model, are at commit `aa761b33`.
 
 ## Troubleshooting
 
 | Issue | Solution |
 |-------|----------|
-| `ModuleNotFoundError: requests` when starting | Activate the virtual environment and `pip install -r requirements.txt` |
 | `python: command not found` | Use `python3` |
 | Port 8000 or 3000 in use | The launcher frees them on macOS/Linux; otherwise `lsof -ti:8000,3000 \| xargs kill` |
 | Node.js missing or older than 18 | Install a current version from [nodejs.org](https://nodejs.org/) or `brew upgrade node` |

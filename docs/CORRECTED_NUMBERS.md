@@ -94,7 +94,8 @@ Bins are left-closed. The rows sum to the onsets and quiet weeks above (27 of 31
 
 8 of the 9 evaluable sites have positive R². All five Washington sites score
 0.56–0.65; the two southern Oregon sites score lowest (Newport 0.10, Gold Beach
-below zero), consistent with their near-zero persistence ceilings (below).
+below zero), where a last-value forecast had almost nothing to work with either: their
+persistence ceilings were 0.05 on data to November 2023 (Gold Beach's is higher since, below).
 
 ### Error band on the forecast line
 
@@ -118,12 +119,12 @@ onsets at 42.8% quiet alarms (hybrid alert: 20 at 39.0%), onset AUC 0.684 vs
 
 Source: `results/conformal_band/band_eval.json`, from the all-years run
 `results/chronological/chronological_regression_ensemble_20030101_20240101.parquet`
-(its 2019–2023 rows equal the headline
-predictions exactly).
+(its 2019–2023 rows equal the headline predictions exactly). The dashboard's band reads the run to
+`config.DATASET_END`, `..._20030101_20261130.parquet`.
 
 ## Confirmation: 5-seed bootstrap
 
-`multi_seed_baseline.py`, seeds 42–46, a random 20% of all real measurements
+`multi_seed_baseline.py` in the golden job, seeds 42–46, a random 20% of all real measurements
 (N = 1,054 per seed), same configuration. Source: `results/multi_seed/baseline_seed{42..46}_predictions.parquet`.
 
 | Subset | R² mean ± std (min–max) | MAE | Spike recall | F2 |
@@ -210,14 +211,12 @@ The forecast's mean on transition rows is 19.0 µg/g against a mean actual 50.2:
 regression shrinks toward the mean and rarely crosses 20 at onset,
 which is why the separate classifier exists. Sources:
 `results/spike_metrics_seed123/{spike_metrics_by_model,per_site_metrics,threshold_sweep}.csv`.
-The log `results/final_verification/spike_detection_eval.txt` is older (`c2c5e08e`, the
-retired per-site configuration: hybrid recall 0.921, transition recall 0.785).
 
 ## Exploratory analyses (full data, not out-of-sample)
 
 **Environmental lead signals before a spike** (`scripts/eval/spike_env_lead_analysis.py`):
 224 raw-observation transitions (previous measurement < 20, this one ≥ 20) at 10
-sites. Largest Wilcoxon effect sizes |r| over the 1–4 week leads: Pseudo-nitzschia
+sites, to the end of 2023. Largest Wilcoxon effect sizes |r| over the 1–4 week leads: Pseudo-nitzschia
 0.56 (lower than the site baseline before a spike), SST anomaly 0.45, PDO 0.43,
 discharge 0.35 (lower), SST 0.30, BEUTI 0.24. ONI shows no lead signal
 (p ≥ 0.43 at every lead). Nominal p-values, no multiple-comparison correction.
@@ -226,8 +225,10 @@ Sources: `results/env_lead/{spike_events,statistical_tests}.csv`,
 
 **Persistence ceiling** (`scripts/eval/autocorrelation_diagnostic.py`): squared
 lag-1 autocorrelation of consecutive measurements at most 28 days apart, the R² a
-last-value forecast could reach. Washington sites 0.73–0.81 (mean 0.76); Clatsop
-Beach 0.71; Coos Bay 0.25; Cannon Beach 0.23; Newport and Gold Beach 0.05.
+last-value forecast could reach, on data to November 2026. Washington sites 0.73–0.81 (mean 0.77);
+Oregon mean 0.30: Clatsop Beach 0.71, Coos Bay 0.27, Gold Beach 0.25, Cannon Beach 0.23, Newport
+0.05. The results since December 2023 raised Gold Beach from 0.05; no other site moved by more
+than 0.02.
 Source: `results/final_verification/autocorrelation_diagnostic.txt`.
 
 ## Spike-classifier importance and per-site spread
@@ -265,7 +266,7 @@ other Oregon sites −0.32 to 0.12.
 | 7 | Leakage fixes (`e14db2eb`, `2688fb8d`) | 0.497 [0.365, 0.601] | 409 | Training persistence features no longer contain the target; only weeks that end by the anchor |
 | 8 | No clip; forecast-row lags (`0f4466d2`, `c099f20b`) | 0.516 [0.308, 0.654] | 409 | Forecasts no longer capped below real highs; forecast rows built like training rows |
 | 9 | One random forest at every beach (`1c9206c6`) | 0.473 [0.200, 0.644] | 409 | Per-beach model picks, feature lists and hyperparameters replaced by one shared configuration; a tie with step 8 |
-| 10 | Training rows need a last known value (`edf64987`) | 0.482 [0.218, 0.647] | 409 | Each beach's first measured week, with no earlier measurement to build its features from, left out of training; removes the forest's early-year over-forecast |
+| 10 | Training rows need a last known value (`edf64987`) | 0.482 [0.218, 0.647] | 409 | Each beach's first measured week in the weekly table, with no earlier one there to build its features from, left out of training; removes the forest's early-year over-forecast |
 | **11** | **Past toxin results and the calendar only (`6dba3e83`)** | **0.471 [0.249, 0.611]** | **409** | The 25 inputs that stopped in December 2023 left out, so the model can forecast the present; a tie with step 10 |
 
 **What each step was.** (0.485 was the number in the README, the paper draft and the
@@ -353,8 +354,8 @@ the old classifier and were not re-chosen. The old model's outputs are at `8c046
 ## Training rows need a last known value (`edf64987`)
 
 After step 9 the forest over-forecast quiet weeks before 2016. Each beach's first
-measured week has no earlier measurement, so its last-value, lag and rolling features are
-empty and the imputer fills them with the column median (0.5–2 µg/g). At eight beaches
+measured week has no earlier measurement in the weekly table, which starts in 2003 (the 2002
+results are not used in training rows), so its last-value, lag and rolling features are empty and the imputer fills them with the column median (0.5–2 µg/g). At eight beaches
 that week measured 54–140 µg/g, so the forest learned from a row that looks like a quiet
 week with a huge target. A forecast is never made without a last known value, so these
 rows were never examples of the task.
@@ -431,8 +432,7 @@ Every failed experiment is listed in
 ## Reproducing
 
 ```bash
-# Hyak: chronological (both windows and all years), error band, multi-seed 42-46,
-# paper metrics (seed 123), spike eval, in a disposable worktree
+# Hyak: every evaluation, in a disposable worktree
 bash scripts/eval/golden_baseline.sh 6dba3e83 toxin-6dba3e83
 # Spike-classifier importance
 python scripts/eval/spike_classifier_importance.py

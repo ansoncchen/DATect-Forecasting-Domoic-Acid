@@ -142,17 +142,17 @@ def oregon_text(folder: Path) -> str:
 # --- Collect, extend ------------------------------------------------------------------------
 
 def values(rows: pd.DataFrame) -> pd.Series:
-    """DA in ug/g from the printed results; NaN where no DA test was reported ("-", "TBD")."""
+    """DA in ug/g from the printed results; NaN where no DA test was reported ("-", "TBD", or "*": not collected)."""
     raw = rows["raw"].str.replace(r"\.$", "", regex=True)  # "12." is printed for 12
     out = parse_da_values(raw)
-    odd = out.isna() & ~rows["raw"].isin(["-", "--", "TBD", ""]) & rows["raw"].notna()
+    odd = out.isna() & ~rows["raw"].isin(["-", "--", "TBD", "*", ""]) & rows["raw"].notna()
     if odd.any():
         raise ValueError(f"unknown DA values: {sorted(rows.loc[odd, 'raw'].unique())}")
     return out.mask((rows["source"] == "ODA") & raw.str.startswith("<", na=False), 0.0)
 
 
 def collect(wdfw_dir: Path, oregon_dir: Path) -> pd.DataFrame:
-    """Every sample on the pages. ``value`` is NaN where no DA test was reported ("-", "TBD")."""
+    """Every sample on the pages. ``value`` is NaN where no DA test was reported ("-", "TBD", or "*": not collected)."""
     parts = []
     for page, site in WDFW_PAGES.items():
         d = parse_wdfw((wdfw_dir / f"{page}.html").read_text(errors="replace"))

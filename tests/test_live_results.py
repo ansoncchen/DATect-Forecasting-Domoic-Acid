@@ -78,3 +78,17 @@ def test_a_changed_committed_result_stops_the_update(extended):
         f.writelines(lines)
     with pytest.raises(AssertionError, match="rebuilt da column differs"):
         results.extend_weekly_table(rows, files, today)
+
+
+def test_a_sample_that_was_not_collected_has_no_value_and_unknown_marks_stop_the_update(tmp_path, monkeypatch):
+    page = ('<script data-drupal-selector="drupal-settings-json">{"wdfwDataDomoic": '
+            '{"labelsAll": ["x", "2026-12-21"], "dataAll": ["DA", "3"]}}</script>')
+    for name in results.WDFW_PAGES:
+        (tmp_path / f"{name}.html").write_text(page)
+    sheet = "12/24/26 Gold Beach      L     Mussels     <33.1      <5.5\n         Gold Beach      L     Razor Clams     *      {}\n"
+    monkeypatch.setattr(results, "oregon_text", lambda folder: sheet.format("*"))
+    oregon = results.collect(tmp_path, tmp_path).query("source == 'ODA'")
+    assert oregon["value"].iloc[0] == 0 and pd.isna(oregon["value"].iloc[1])
+    monkeypatch.setattr(results, "oregon_text", lambda folder: sheet.format("?"))
+    with pytest.raises(ValueError, match="unknown DA values"):
+        results.collect(tmp_path, tmp_path)

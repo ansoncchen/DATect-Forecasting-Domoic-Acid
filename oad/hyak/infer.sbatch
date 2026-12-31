@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=oad-infer
-#SBATCH --partition=gpu-2080ti       # stf has 2 free GPUs here; for big runs use --export=ALL,PARTITION=ckpt
+#SBATCH --partition=gpu-2080ti       # stf has 2 free GPUs here; for big runs use sbatch --partition=ckpt
 #SBATCH --account=stf
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1

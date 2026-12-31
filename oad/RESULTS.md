@@ -46,6 +46,14 @@ Read these before quoting any R² on this page or in the paper drafts, which pre
 6. **The score is not z-scored.** It is the mean per-pixel reconstruction error in the
    region (`src/regions.py::aggregate_to_regions`); the exported `mae070` scores have
    regional means of 12–28.
+7. **Leads count frames, not days.** 2003–2008 has about 45 frames a year, roughly 8 days
+   apart, so there a "7-day" lead is about 56 days. In SW Washington 17% of the training pairs
+   and 9% of the test pairs at lead 7 are not 7 days apart. The script also drops the last usable
+   target. Before a re-run, pair frames by date and use `range(max_lag, n - h + 1)`.
+8. **Climatology baselines B1 and B2 do not wrap around New Year**
+   (`src/baselines.py::_doy_climatology`): January 1 is compared with January 1–17 only, never with
+   late December, which handicaps them slightly. Before a re-run, add
+   `diff = np.minimum(diff, 366 - diff)`.
 
 ## Forecasting the score itself
 
@@ -56,7 +64,7 @@ more are the ones to read.
 
 `AE_3d_l32_t4_mae070` R² decay vs lead time (`scripts/08_multistep_forecast.py`):
 
-| Lead (days) | Overall | Olympic | **SW Washington** | Central OR | Southern OR |
+| Lead (frames) | Overall | Olympic | **SW Washington** | Central OR | Southern OR |
 |---|---:|---:|---:|---:|---:|
 | **1** | +0.89 | +0.90 | **+0.87** | +0.89 | +0.93 |
 | **7** | +0.10 | +0.19 | **+0.15** | +0.18 | +0.26 |

@@ -1,15 +1,14 @@
 """Generate poster-ready schematic figures for the OAD project.
 
-If the Hyak cube exists at `data/cube.zarr`, the study-region figure renders a
-real MODIS Aqua composite frame. Otherwise it falls back to an explicitly
-labeled synthetic MODIS-style preview for local-only use.
+The study-region figure shows a real MODIS Aqua frame, so it needs `data/cube.zarr`
+(Hyak); without the cube only the architecture diagram is drawn.
 """
 from __future__ import annotations
 
 import json
 import subprocess
+import sys
 import textwrap
-import urllib.request
 from pathlib import Path
 
 import matplotlib.patches as patches
@@ -17,28 +16,23 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from config import LAT_MAX, LAT_MIN, LON_MAX, LON_MIN  # noqa: E402
+from src.regions import OVERALL_COAST_REGION, SUBREGIONS  # noqa: E402
+
 OUT = ROOT / "outputs" / "poster_assets"
 OUT.mkdir(parents=True, exist_ok=True)
 CUBE = ROOT / "data" / "cube.zarr"
 TARGET_COMPOSITE_DATE = "2015-07-15"
 MAP_CACHE = OUT / "map_cache"
-MAP_CACHE.mkdir(parents=True, exist_ok=True)
 
-LAT_MIN, LAT_MAX = 41.0, 49.0
-LON_MIN, LON_MAX = -131.0, -120.8
-
-REGIONS = [
-    ("Olympic Coast\n(WA)", 47.0, 49.0, -125.5, -123.5, "#3b82f6"),
-    ("SW Washington /\nLong Beach", 45.5, 47.0, -124.5, -123.0, "#10b981"),
-    ("Central\nOregon", 43.5, 45.5, -125.0, -123.5, "#f59e0b"),
-    ("Southern OR /\nN CA", 41.0, 43.5, -125.5, -123.5, "#ef4444"),
+# Label and color of each box, in the order of SUBREGIONS
+REGION_STYLES = [
+    ("Olympic Coast\n(WA)", "#3b82f6"),
+    ("SW Washington /\nLong Beach", "#10b981"),
+    ("Central\nOregon", "#f59e0b"),
+    ("Southern OR /\nN CA", "#ef4444"),
 ]
-
-STATE_GEOJSON_URLS = {
-    "Washington": "https://raw.githubusercontent.com/glynnbird/usstatesgeojson/master/washington.geojson",
-    "Oregon": "https://raw.githubusercontent.com/glynnbird/usstatesgeojson/master/oregon.geojson",
-    "California": "https://raw.githubusercontent.com/glynnbird/usstatesgeojson/master/california.geojson",
-}
 
 
 def _style_axis(ax):
@@ -46,53 +40,6 @@ def _style_axis(ax):
     ax.tick_params(colors="#334155", labelsize=9)
     for spine in ax.spines.values():
         spine.set_color("#94a3b8")
-
-
-def _synthetic_composite(seed: int = 7) -> np.ndarray:
-    """MODIS-like RGB proxy: chl-a/fluorescence as green, SST as red, Kd490 as blue."""
-    rng = np.random.default_rng(seed)
-    h, w = 420, 360
-    y, x = np.mgrid[0:h, 0:w]
-    coast = 0.58 * w + 0.10 * w * np.sin((y / h) * 3.6 * np.pi) - 0.05 * y
-    offshore = x < coast
-    dist = np.clip((coast - x) / w, 0, 1)
-    alongshore = (np.sin(y / 33.0) + 0.45 * np.cos(y / 71.0) + 1.5) / 3.0
-    eddies = (
-        0.35 * np.sin((x + 1.8 * y) / 30.0)
-        + 0.25 * np.cos((2.1 * x - y) / 45.0)
-        + rng.normal(0, 0.035, (h, w))
-    )
-
-    chla = np.clip(0.18 + 0.75 * dist * alongshore + eddies, 0, 1)
-    sst = np.clip(0.72 - 0.35 * dist + 0.12 * np.sin(y / 60.0) - 0.10 * eddies, 0, 1)
-    k490 = np.clip(0.20 + 0.55 * dist + 0.10 * np.cos(x / 40.0), 0, 1)
-
-    rgb = np.dstack([sst, 0.78 * chla + 0.10, 0.55 * k490 + 0.20])
-    land = ~offshore
-    rgb[land] = np.array([0.72, 0.68, 0.56])
-
-    # Cloud/missing-data streaks, shown in white to match masked-pixel handling.
-    clouds = (
-        (np.sin((x + y) / 34.0) > 0.93)
-        | (((x - 40) ** 2 / 9000 + (y - 110) ** 2 / 1800) < 1)
-        | (((x - 260) ** 2 / 14000 + (y - 310) ** 2 / 2600) < 1)
-    )
-    rgb[clouds & offshore] = np.array([0.96, 0.97, 0.98])
-    return rgb
-
-
-def _load_state_geojson(name: str) -> dict | None:
-    """Load cached state GeoJSON, downloading once if needed."""
-    path = MAP_CACHE / f"{name.lower()}.geojson"
-    if not path.exists():
-        try:
-            with urllib.request.urlopen(STATE_GEOJSON_URLS[name], timeout=20) as resp:
-                path.write_bytes(resp.read())
-        except Exception as exc:
-            print(f"Warning: could not download {name} GeoJSON: {exc}")
-            return None
-    with path.open() as f:
-        return json.load(f)
 
 
 def _iter_polygon_rings(geometry: dict):
@@ -109,13 +56,10 @@ def _iter_polygon_rings(geometry: dict):
                 yield poly[0]
 
 
-def _plot_real_pacific_coast(ax) -> bool:
-    """Draw WA/OR/CA polygons from real GeoJSON geometry."""
-    ok = False
+def _plot_coast(ax) -> None:
+    """Draw the WA/OR/CA outlines tracked in map_cache."""
     for state in ("Washington", "Oregon", "California"):
-        gj = _load_state_geojson(state)
-        if not gj:
-            continue
+        gj = json.loads((MAP_CACHE / f"{state.lower()}.geojson").read_text())
         features = gj.get("features", [gj] if gj.get("type") == "Feature" else [])
         for feat in features:
             geom = feat.get("geometry", {})
@@ -130,8 +74,6 @@ def _plot_real_pacific_coast(ax) -> bool:
                     continue
                 ax.fill(arr[:, 0], arr[:, 1], facecolor="#d7c7a3", edgecolor="#6b5a46",
                         linewidth=0.8, zorder=2)
-                ok = True
-    return ok
 
 
 def _normalize_band(arr: np.ndarray, valid: np.ndarray, lo: float = 2, hi: float = 98) -> np.ndarray:
@@ -142,19 +84,14 @@ def _normalize_band(arr: np.ndarray, valid: np.ndarray, lo: float = 2, hi: float
     return np.clip((arr - p_lo) / (p_hi - p_lo + 1e-8), 0, 1)
 
 
-def _real_composite_from_cube(target_date: str = TARGET_COMPOSITE_DATE) -> tuple[np.ndarray, str] | None:
-    """Render an RGB proxy from the standardized OAD cube if it is available."""
-    if not CUBE.exists():
-        return None
-
+def _composite_from_cube(target_date: str = TARGET_COMPOSITE_DATE) -> tuple[np.ndarray, str]:
+    """An RGB proxy from the standardized OAD cube."""
     import pandas as pd
     import xarray as xr
 
     ds = xr.open_zarr(CUBE, consolidated=True)
     try:
-        channels = list(ds.attrs.get("channels", []))
-        if not {"chla", "k490", "nflh", "sst"}.issubset(channels):
-            return None
+        channels = list(ds.attrs["channels"])
         target = np.datetime64(target_date)
         times = pd.to_datetime(ds["time"].values)
         idx = int(np.argmin(np.abs(times.values.astype("datetime64[ns]") - target.astype("datetime64[ns]"))))
@@ -196,22 +133,21 @@ def make_study_region() -> None:
     ax.set_ylabel("Latitude")
     ax.grid(color="white", linewidth=1.0, alpha=0.85)
 
-    if not _plot_real_pacific_coast(ax):
-        # Last-resort fallback if the public GeoJSON cannot be fetched.
-        ax.axvspan(-124.5, LON_MAX, color="#d7c7a3", zorder=1)
+    _plot_coast(ax)
     ax.text(-122.6, 48.0, "WA", color="#5b4636", fontsize=11, weight="bold", zorder=4)
     ax.text(-122.6, 44.5, "OR", color="#5b4636", fontsize=11, weight="bold", zorder=4)
     ax.text(-122.4, 41.5, "CA", color="#5b4636", fontsize=11, weight="bold", zorder=4)
     ax.text(-129.9, 48.35, "Pacific Ocean", color="#2563eb", fontsize=11, weight="bold")
 
+    box = OVERALL_COAST_REGION
     overall = patches.Rectangle(
-        (-125.5, 41.0), 2.5, 8.0, facecolor="#0f172a", alpha=0.05,
+        (box.lon_min, box.lat_min), box.lon_max - box.lon_min, box.lat_max - box.lat_min, facecolor="#0f172a", alpha=0.05,
         edgecolor="#0f172a", linewidth=1.6, linestyle="--"
     )
     ax.add_patch(overall)
     ax.text(-125.42, 48.72, "Overall coastal envelope", fontsize=9, color="#0f172a")
 
-    for name, lat0, lat1, lon0, lon1, color in REGIONS:
+    for (_, lat0, lat1, lon0, lon1), (name, color) in zip(SUBREGIONS, REGION_STYLES):
         rect = patches.Rectangle((lon0, lat0), lon1 - lon0, lat1 - lat0,
                                  facecolor=color, alpha=0.24, edgecolor=color, linewidth=2.2)
         ax.add_patch(rect)
@@ -226,16 +162,11 @@ def make_study_region() -> None:
         bbox=dict(boxstyle="round,pad=0.35", fc="white", ec="#cbd5e1", alpha=0.88),
     )
 
-    real = _real_composite_from_cube()
-    if real is None:
-        comp, date_label = _synthetic_composite(), "synthetic fallback"
-        caption = "Synthetic fallback shown because `data/cube.zarr` is not available locally."
-    else:
-        comp, date_label = real
-        caption = (
-            f"False-color 4-channel composite nearest {TARGET_COMPOSITE_DATE}: {date_label}. "
-            "White/light gray pixels are masked clouds, land, or gaps."
-        )
+    comp, date_label = _composite_from_cube()
+    caption = (
+        f"False-color 4-channel composite nearest {TARGET_COMPOSITE_DATE}: {date_label}. "
+        "White/light gray pixels are masked clouds, land, or gaps."
+    )
 
     comp_ax.imshow(comp, origin="lower")
     comp_ax.set_axis_off()
@@ -342,10 +273,10 @@ def make_architecture() -> None:
 
 
 def main() -> None:
-    if CUBE.exists() or not (OUT / "study_region_sample_composite.png").exists():
+    if CUBE.exists():
         make_study_region()
     else:
-        print("Skipping study-region render because data/cube.zarr is not local.")
+        print("No data/cube.zarr: the study-region figure is not drawn.")
     make_architecture()
     print(f"Wrote poster assets to {OUT}")
 

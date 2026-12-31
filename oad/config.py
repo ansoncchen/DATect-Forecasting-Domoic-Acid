@@ -73,7 +73,6 @@ TRAIN_COASTAL_PATCH_MIN_OVERLAP = 0.5
 # Temporal (Phase A / B)
 # ---------------------------------------------------------------------------
 TEMPORAL_WINDOW = 4          # T frames stacked per training sample (anchor + T-1 lookback)
-TEMPORAL_STRIDE = 1          # 1 = use every anchor frame; >1 to subsample anchors
 # 3D ConvAE convolves time + space; with TEMPORAL_WINDOW=4 and 2 stride-2 time downs,
 # the temporal axis collapses to 1 in the bottleneck, matching 2D flat dim.
 

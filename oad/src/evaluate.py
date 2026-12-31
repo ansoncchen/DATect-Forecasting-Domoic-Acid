@@ -135,8 +135,6 @@ def compute_forecastability(
             baseline = best_b3t
         elif method.startswith("AE_2d") and best_b3:
             baseline = best_b3
-        elif method.startswith("AE") and best_b3:  # legacy AE_l32 fallback
-            baseline = best_b3
 
         if baseline and baseline != method:
             y_ae, y_ae_pred = method_residuals[method]
@@ -225,13 +223,3 @@ def plot_yearly_drift(df: pd.DataFrame, region: str) -> plt.Figure:
     ax.legend(fontsize=7, ncol=2)
     fig.tight_layout()
     return fig
-
-
-# ---------------------------------------------------------------------------
-# E3 — Spatial coherence (Moran's I, numpy only)
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# Sanity: cloud-coverage confound + aggregation comparison
-# ---------------------------------------------------------------------------
-

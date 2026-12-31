@@ -30,23 +30,10 @@ from src.model3d import ConvAE3D, make_ae3d_reconstructor
 from src.infer import reconstruct_frame
 from src.infer3d import reconstruct_temporal_frame
 from src.regions import build_region_masks, aggregate_to_regions
+from src.train import _select_device
 from src.baselines import (
     ChlaZScore, MultivarZScore, PCAReconstruction, TemporalPCAReconstruction,
 )
-
-
-def _select_device(force_cpu: bool = False) -> torch.device:
-    import os
-    env_dev = os.environ.get("DATECT_DEVICE", "").lower()
-    if env_dev in ("cpu", "cuda", "mps"):
-        return torch.device(env_dev)
-    if force_cpu:
-        return torch.device("cpu")
-    if torch.cuda.is_available():
-        return torch.device("cuda")
-    if torch.backends.mps.is_available():
-        return torch.device("mps")
-    return torch.device("cpu")
 
 
 def _select_device_for_3d() -> torch.device:
@@ -134,10 +121,9 @@ def run_ae3d_inference(ckpt: dict, cube: xr.Dataset, aggregation: str, ckpt_name
         ts = times[anchor]
         t_start = anchor - T + 1
         window = np.transpose(data[t_start:t_start + T], (1, 0, 2, 3))  # (C, T, H, W)
-        window_mask = mask[t_start:t_start + T]
         anchor_mask = mask[anchor]
         err = reconstruct_temporal_frame(
-            window, anchor_mask, window_mask, reconstructor,
+            window, anchor_mask, reconstructor,
             patch_size=config.PATCH_SIZE, stride=config.PATCH_STRIDE,
             min_valid_fraction=config.MIN_VALID_FRACTION,
         )

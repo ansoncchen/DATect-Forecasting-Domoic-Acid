@@ -30,10 +30,10 @@ def test_chronological_metrics_match_the_docs():
     docs and README together with this test.
     """
     ov = json.loads(HOLDOUT.with_suffix(".json").read_text())["overall"]
-    assert ov["n"] == 409
+    assert ov["n"] == 420
     assert ov["n_spikes"] == 84
-    assert ov["r2"][0] == pytest.approx(0.4712, abs=5e-4)
-    assert ov["mae"][0] == pytest.approx(7.380, abs=5e-3)
+    assert ov["r2"][0] == pytest.approx(0.4728, abs=5e-4)
+    assert ov["mae"][0] == pytest.approx(7.265, abs=5e-3)
     assert ov["spike_recall"] == pytest.approx(0.8571, abs=5e-4)
     assert ov["spike_f2"] == pytest.approx(0.7392, abs=5e-4)
 

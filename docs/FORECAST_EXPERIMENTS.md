@@ -322,6 +322,21 @@ the 520 new results would have dropped 145 of the 3,510 older points from the al
 total is now counted on measurements before 2023-12-01 (`config.HISTORY_TOTAL_BEFORE`), so all 3,510
 stay. The points above and their criteria are unchanged.
 
+**Result (`da845546`, 2026-12-31).** 428 measurements, 55 of them at 20 or more.
+
+| | Served model | Last value | Ridge |
+|---|---|---|---|
+| R² | 0.216 [−0.434, 0.452] | 0.231 | 0.332 |
+| MAE µg/g | 11.18 [7.97, 14.82] | 10.04 | 10.36 |
+| R² / MAE without Gold Beach (N = 359) | 0.564 / 4.16 | 0.578 / 3.89 | 0.631 / 3.87 |
+
+- **The forecast does not beat repeating the last value**: MAE +1.14 [−1.32, +3.71]. Ridge scores
+  higher on these rows; no choice is made from that, as declared.
+- **The alert does add something.** It caught 18 of 20 onsets and alarmed on 89 of 354 quiet
+  weeks. Alerting on the highest last values as often catches 10. Classifier onset AUC 0.884.
+- **The holdout's older 409 forecasts did not change**; 11 results from December 2023 joined it.
+- The rerun matches the first run of these years (`062ad07a`) on all 428 forecasts.
+
 ## 4. Shortlist and one-time holdout check
 
 Five changes were fixed from validation and 2015–2018, committed, then run once on the

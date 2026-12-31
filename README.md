@@ -27,17 +27,22 @@ How it works, in short:
 ## Performance
 
 One-week-ahead forecasts on the 2022–2023 holdout, scored against every real DA
-measurement in the window (N = 409, no sampling):
+measurement in the window (N = 420, no sampling), and on the years since, added after the model
+was chosen (N = 428):
 
-| Metric | Value |
-|---|---|
-| R² [95% CI] | 0.471 [0.249, 0.611] (naive persistence 0.225) |
-| MAE | 7.38 µg/g (naive persistence 7.89) |
-| Spike recall (actual ≥ 20 µg/g, alert at predicted ≥ 12) | 0.857 (F2 0.739) |
-| Spike onsets caught by the hybrid alert (last known value < 20, measurement ≥ 20) | 20 of 27, alarming on 39% of quiet weeks |
+| Metric | Holdout 2022–2023 | 2024 to November 2026 |
+|---|---|---|
+| R² [95% CI] | 0.473 [0.253, 0.610] (naive persistence 0.227) | 0.216 [−0.434, 0.452] (0.231) |
+| MAE | 7.26 µg/g (naive persistence 7.79) | 11.18 µg/g (10.04) |
+| Spike recall (actual ≥ 20 µg/g, alert at predicted ≥ 12) | 0.857 (F2 0.739) | 0.782 (F2 0.714) |
+| Spike onsets caught by the hybrid alert (last known value < 20, measurement ≥ 20) | 20 of 27, alarming on 38% of quiet weeks | 18 of 20, alarming on 25% |
 
-The pooled R² leans on Coos Bay (0.73 there, 0.20 for the other sites together).
-All five Washington sites score R² 0.56–0.65 on the holdout. Newport (0.10) and
+**On 2024–2026 the forecast is no more accurate than repeating the last result.** Gold Beach, with
+results up to 480 µg/g, makes most of the error. The alert is where the models help: a rule on the
+last result, alarming as often, catches 10 of those 20 onsets.
+
+On the holdout the pooled R² leans on Coos Bay (0.73 there, 0.21 for the other sites together).
+All five Washington sites score R² 0.57–0.65. Newport (0.10) and
 Gold Beach (below zero) in southern Oregon score lowest: up to November 2023 their
 toxin levels had almost no week-to-week persistence (lag-1 R² ≈ 0.05), so a one-week-ahead
 forecast had little to work with. With the results since, Gold Beach's is 0.25.

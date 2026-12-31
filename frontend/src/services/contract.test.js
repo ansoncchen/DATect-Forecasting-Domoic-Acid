@@ -31,7 +31,7 @@ describe('contract adapters', () => {
   it('maps drivers, most important first', () => {
     const f = toForecast(forecastFixture)
     expect(f.drivers[0].importance).toBeGreaterThanOrEqual(f.drivers[1].importance)
-    expect(f.bandPExceed).toBe(0.046)
+    expect(f.bandPExceed).toBe(0.016)
   })
 
   it('leaves band fields null when the API sends no band', () => {
@@ -74,23 +74,23 @@ describe('contract adapters', () => {
     expect(c.levels.find(l => l.name === 'Warning')).toEqual({ name: 'Warning', cutoff: 0.35 })
     expect(c.windows.holdout.label).toBe('2022–2023'); expect(c.windows.validation.label).toBe('2019–2021')
     expect(c.windows.recent).toEqual({ name: 'recent', start: '2024-01-01', end: '2026-11-30', label: '2024–2026' })
-    expect(c.latestWeek).toBe('2023-12-25')
+    expect(c.latestWeek).toBe('2026-11-23')
     expect(c.categories.map(k => k.lo)).toEqual([0, 5, 20, 40]); expect(c.categories.at(-1).hi).toBe(Infinity)
     expect(c.categories.map(k => k.label)).toEqual(['Low', 'Moderate', 'High', 'Extreme'])
     expect(c.sites[0]).toBe('Kalaloch'); expect(c.sites.at(-1)).toBe('Gold Beach')
-    expect(c.dateRange).toEqual({ min: '2003-01-06', max: '2023-12-25' })
+    expect(c.dateRange).toEqual({ min: '2003-01-06', max: '2026-11-23' })
     expect(c.bandLevel).toBe(0.8)
   })
 
   it('maps the holdout reliability summary', () => {
     const r = toSummary(summaryFixture).reliability.holdout
-    expect(r.overall.onsets).toEqual({ n: 27, caught: 19, quiet: 292, quietAlarmed: 87 })
-    expect(r.overall.alarms).toEqual({ n: 106, followed: 19, falseNearMiss: 48 })
-    expect(r.overall.levels.Watch).toEqual({ weeks: 68, followed: 9 })
-    expect(r.overall.levels.Warning).toEqual({ weeks: 38, followed: 10 })
+    expect(r.overall.onsets).toEqual({ n: 27, caught: 20, quiet: 303, quietAlarmed: 116 })
+    expect(r.overall.alarms).toEqual({ n: 136, followed: 20, falseNearMiss: 53 })
+    expect(r.overall.levels.Watch).toEqual({ weeks: 71, followed: 7 })
+    expect(r.overall.levels.Warning).toEqual({ weeks: 65, followed: 13 })
     expect(r.overall.band.onsetsInside).toBe(summaryFixture.reliability.holdout.summary.band.onsets_inside)
-    expect(r.perSite.Newport.band).toMatchObject({ inside: 23, nBanded: 48 })
-    expect(r.perSite.Newport.onsets).toEqual({ n: 6, caught: 5, quiet: 24, quietAlarmed: 8 })
+    expect(r.perSite.Newport.band).toMatchObject({ inside: 24, nBanded: 49 })
+    expect(r.perSite.Newport.onsets).toEqual({ n: 6, caught: 5, quiet: 25, quietAlarmed: 13 })
     expect(r.perSite['Cannon Beach'].n).toBe(2); expect(r.perSite['Cannon Beach'].r2).toBeNull()
   })
 
@@ -117,21 +117,21 @@ describe('contract adapters', () => {
   it('maps history rows', () => {
     const rows = toHistory(historyFixture)
     expect(rows[0]).toEqual({
-      date: '2019-01-09', actual: 0, predicted: 3.843024730682373, lo: 0, hi: 9.772483541898847,
-      probability: 0.0027291427832096815, level: 'Quiet',
+      date: '2019-01-09', actual: 0, predicted: 1.4643881592840915, lo: 0.30772237334590713, hi: 5.368568848627103,
+      probability: 0.015960747376084328, level: 'Quiet',
     })
   })
 
   it('maps the track record', () => {
     const t = toTrackRecord(trackRecordFixture)
     expect(t.window).toMatchObject({ name: 'holdout', start: '2022-01-01', label: '2022–2023' })
-    expect(t.overall.n).toBe(409)
-    expect(t.overall.models.naive.r2).toBeCloseTo(0.225, 3)
+    expect(t.overall.n).toBe(420)
+    expect(t.overall.models.naive.r2).toBeCloseTo(0.227, 3)
     expect(t.perSite['Cannon Beach'].r2).toBeNull()
     expect(t.rows).toHaveLength(trackRecordFixture.rows.length)
     expect(t.rows[0]).toEqual({
-      date: '2022-01-03', site: 'Long Beach', actual: 1, ensemble: 2.4827544689178467, naive: 1,
-      linear: 1.843466671663645, lo: 0, hi: 6.31806657409035, probability: 0.012943493202328682, fired: false,
+      date: '2022-01-03', site: 'Long Beach', actual: 1, ensemble: 1.8471822634776618, naive: 1,
+      linear: 2.677629114456127, lo: 0.27409263389393757, hi: 7.650035855763593, probability: 0.0376371406018734, fired: false,
     })
   })
 })

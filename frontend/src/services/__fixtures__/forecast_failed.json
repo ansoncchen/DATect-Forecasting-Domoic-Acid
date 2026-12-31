@@ -3,7 +3,7 @@
  "forecast_date": "2003-01-06",
  "site": "Newport",
  "anchor_date": "2002-12-30",
- "error": "No forecast: too little training data before 2002-12-30",
+ "error": "No recent result, so no forecast: the last one before 2002-12-30 is more than 45 days old",
  "band": null,
  "band_reason": null,
  "band_p_exceed": null,

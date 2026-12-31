@@ -244,11 +244,12 @@ because the score rises with it (r ~ 0.4-0.5): it partly tracks clear sky.
 ## Results
 
 All current numbers, their protocol and history are in `docs/CORRECTED_NUMBERS.md`.
-Headline (2022–2023 holdout, every real measurement, commit `6dba3e83`, one random forest
-at every beach, 19 inputs): R² 0.471 [0.249, 0.611], MAE 7.38 ug/g, spike recall 0.857, F2
-0.739, N = 409; the hybrid alert catches 20 of 27 onsets (last known value < 20, measurement
-≥ 20) and alarms on 39% of quiet weeks. With the 44 inputs used until December 2026
-(`edf64987`): R² 0.482, 19 onsets, 30.5% of quiet weeks. Same accuracy, worse alert.
+Headline (2022–2023 holdout, every real measurement, commit `da845546`, one random forest
+at every beach, 19 inputs): R² 0.473 [0.253, 0.610], MAE 7.26 ug/g, spike recall 0.857, F2
+0.739, N = 420; the hybrid alert catches 20 of 27 onsets (last known value < 20, measurement
+≥ 20) and alarms on 38% of quiet weeks. New years (2024 to November 2026, N = 428): R² 0.216,
+MAE 11.18, no better than the last value (0.231, 10.04), but the alert catches 18 of 20 onsets
+at 25%. Never quote the forecast as beating persistence without this.
 The over-forecast after large events (2016-2018, holdout) remains.
 `tests/test_chronological_eval_smoke.py` pins it, and `tests/test_track_record.py` pins the
 track-record counts served to the dashboard; change them together.

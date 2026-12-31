@@ -4,22 +4,22 @@
   {
    "site": "Kalaloch",
    "anchor_date": "2023-12-18",
-   "predicted_da": 0.5963730668487746,
+   "predicted_da": 0.4616569904630655,
    "band": {
     "lo": 0.0,
-    "hi": 2.483339915720132,
+    "hi": 4.049987363048149,
     "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.006,
+    "n_calibration": 250,
+    "p_exceed": 0.024,
     "category_probabilities": [
-     0.96,
-     0.034,
-     0.006,
-     0.0
+     0.916,
+     0.06,
+     0.012,
+     0.012
     ]
    },
    "alert": {
-    "classifier_probability": 0.009874329902231693,
+    "classifier_probability": 0.006383323110640049,
     "by_classifier": false,
     "by_regression": false,
     "alert": false,
@@ -27,7 +27,7 @@
     "level_reason": null
    },
    "last_measurement": {
-    "date": "2023-11-28",
+    "date": "2023-12-12",
     "value": 0.5
    },
    "source": "computed",
@@ -36,22 +36,22 @@
   {
    "site": "Quinault",
    "anchor_date": "2023-12-18",
-   "predicted_da": 3.2870686054229736,
+   "predicted_da": 4.474916059418083,
    "band": {
-    "lo": 0.0,
-    "hi": 8.354528402423323,
+    "lo": 0.8235907928177363,
+    "hi": 17.91569437577245,
     "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.034,
+    "n_calibration": 250,
+    "p_exceed": 0.088,
     "category_probabilities": [
-     0.77,
-     0.196,
-     0.026,
-     0.008
+     0.672,
+     0.24,
+     0.032,
+     0.056
     ]
    },
    "alert": {
-    "classifier_probability": 0.008281927555799484,
+    "classifier_probability": 0.01015061978250742,
     "by_classifier": false,
     "by_regression": false,
     "alert": false,
@@ -68,22 +68,22 @@
   {
    "site": "Copalis",
    "anchor_date": "2023-12-18",
-   "predicted_da": 5.424407958984375,
+   "predicted_da": 5.181317259949882,
    "band": {
-    "lo": 0.25467489547604216,
-    "hi": 13.01827501548565,
+    "lo": 0.0,
+    "hi": 10.254221352890914,
     "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.05,
+    "n_calibration": 250,
+    "p_exceed": 0.012,
     "category_probabilities": [
-     0.484,
-     0.466,
-     0.036,
-     0.014
+     0.488,
+     0.5,
+     0.012,
+     0.0
     ]
    },
    "alert": {
-    "classifier_probability": 0.0068040830083191395,
+    "classifier_probability": 0.013064315542578697,
     "by_classifier": false,
     "by_regression": false,
     "alert": false,
@@ -91,8 +91,8 @@
     "level_reason": null
    },
    "last_measurement": {
-    "date": "2023-11-30",
-    "value": 6.0
+    "date": "2023-12-17",
+    "value": 4.0
    },
    "source": "computed",
    "error": null
@@ -100,22 +100,22 @@
   {
    "site": "Twin Harbors",
    "anchor_date": "2023-12-18",
-   "predicted_da": 1.7100754561998737,
+   "predicted_da": 5.071360961804772,
    "band": {
     "lo": 0.0,
-    "hi": 4.91347612111069,
+    "hi": 10.054025752757688,
     "level": 0.8,
-    "n_calibration": 500,
+    "n_calibration": 250,
     "p_exceed": 0.012,
     "category_probabilities": [
-     0.912,
-     0.076,
-     0.006,
-     0.006
+     0.504,
+     0.484,
+     0.012,
+     0.0
     ]
    },
    "alert": {
-    "classifier_probability": 0.006177309434860945,
+    "classifier_probability": 0.012185836210846901,
     "by_classifier": false,
     "by_regression": false,
     "alert": false,
@@ -123,8 +123,8 @@
     "level_reason": null
    },
    "last_measurement": {
-    "date": "2023-11-30",
-    "value": 1.0
+    "date": "2023-12-16",
+    "value": 5.0
    },
    "source": "computed",
    "error": null
@@ -132,22 +132,22 @@
   {
    "site": "Long Beach",
    "anchor_date": "2023-12-18",
-   "predicted_da": 2.2430009841918945,
+   "predicted_da": 4.568077593985965,
    "band": {
-    "lo": 0.0,
-    "hi": 6.07633761151736,
+    "lo": 0.8546211346237108,
+    "hi": 18.237565085083617,
     "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.014,
+    "n_calibration": 250,
+    "p_exceed": 0.088,
     "category_probabilities": [
-     0.882,
-     0.104,
-     0.008,
-     0.006
+     0.66,
+     0.252,
+     0.032,
+     0.056
     ]
    },
    "alert": {
-    "classifier_probability": 0.00503807095810771,
+    "classifier_probability": 0.05121505260467529,
     "by_classifier": false,
     "by_regression": false,
     "alert": false,
@@ -155,8 +155,8 @@
     "level_reason": null
    },
    "last_measurement": {
-    "date": "2023-11-30",
-    "value": 3.0
+    "date": "2023-12-15",
+    "value": 6.0
    },
    "source": "computed",
    "error": null
@@ -164,22 +164,22 @@
   {
    "site": "Clatsop Beach",
    "anchor_date": "2023-12-18",
-   "predicted_da": 11.172019958496094,
+   "predicted_da": 8.310975383471755,
    "band": {
-    "lo": 1.377172802016873,
-    "hi": 25.559758402882192,
+    "lo": 0.33153435862346775,
+    "hi": 15.952337757495902,
     "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.136,
+    "n_calibration": 250,
+    "p_exceed": 0.06,
     "category_probabilities": [
-     0.194,
-     0.67,
-     0.088,
-     0.048
+     0.216,
+     0.724,
+     0.048,
+     0.012
     ]
    },
    "alert": {
-    "classifier_probability": 0.054220717400312424,
+    "classifier_probability": 0.03170374035835266,
     "by_classifier": false,
     "by_regression": false,
     "alert": false,
@@ -187,8 +187,8 @@
     "level_reason": null
    },
    "last_measurement": {
-    "date": "2023-11-26",
-    "value": 15.0
+    "date": "2023-12-15",
+    "value": 10.0
    },
    "source": "computed",
    "error": null
@@ -196,54 +196,35 @@
   {
    "site": "Cannon Beach",
    "anchor_date": "2023-12-18",
-   "predicted_da": 0.03066479165027383,
-   "band": {
-    "lo": 0.0,
-    "hi": 1.248945364362546,
-    "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.0,
-    "category_probabilities": [
-     0.982,
-     0.018,
-     0.0,
-     0.0
-    ]
-   },
-   "alert": {
-    "classifier_probability": 0.022802084684371948,
-    "by_classifier": false,
-    "by_regression": false,
-    "alert": false,
-    "level": "Quiet",
-    "level_reason": null
-   },
+   "predicted_da": null,
+   "band": null,
+   "alert": null,
    "last_measurement": {
     "date": "2023-11-01",
     "value": 0.0
    },
    "source": "computed",
-   "error": null
+   "error": "No recent result, so no forecast: the last one before 2023-12-18 is more than 45 days old"
   },
   {
    "site": "Newport",
    "anchor_date": "2023-12-18",
-   "predicted_da": 5.040693283081055,
+   "predicted_da": 5.502569583841298,
    "band": {
-    "lo": 0.17973613474426997,
-    "hi": 12.180996640788369,
+    "lo": 0.0,
+    "hi": 10.83912010685552,
     "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.046,
+    "n_calibration": 250,
+    "p_exceed": 0.016,
     "category_probabilities": [
-     0.55,
-     0.404,
-     0.032,
-     0.014
+     0.452,
+     0.532,
+     0.016,
+     0.0
     ]
    },
    "alert": {
-    "classifier_probability": 0.04719996824860573,
+    "classifier_probability": 0.02639656513929367,
     "by_classifier": false,
     "by_regression": false,
     "alert": false,
@@ -251,8 +232,8 @@
     "level_reason": null
    },
    "last_measurement": {
-    "date": "2023-11-28",
-    "value": 6.3
+    "date": "2023-12-15",
+    "value": 0.0
    },
    "source": "computed",
    "error": null
@@ -260,22 +241,22 @@
   {
    "site": "Coos Bay",
    "anchor_date": "2023-12-18",
-   "predicted_da": 0.8841436717398027,
+   "predicted_da": 4.0302313340052995,
    "band": {
-    "lo": 0.0,
-    "hi": 3.1112650889796507,
+    "lo": 0.6754747373077226,
+    "hi": 16.379320070085544,
     "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.008,
+    "n_calibration": 250,
+    "p_exceed": 0.084,
     "category_probabilities": [
-     0.95,
-     0.042,
-     0.008,
-     0.0
+     0.688,
+     0.228,
+     0.032,
+     0.052
     ]
    },
    "alert": {
-    "classifier_probability": 0.021699614822864532,
+    "classifier_probability": 0.014205949380993843,
     "by_classifier": false,
     "by_regression": false,
     "alert": false,
@@ -292,30 +273,30 @@
   {
    "site": "Gold Beach",
    "anchor_date": "2023-12-18",
-   "predicted_da": 5.667512893676758,
+   "predicted_da": 0.8849093892285032,
    "band": {
-    "lo": 0.3021528359294212,
-    "hi": 13.54873818873006,
+    "lo": 0.0,
+    "hi": 5.512313530604138,
     "level": 0.8,
-    "n_calibration": 500,
-    "p_exceed": 0.054,
+    "n_calibration": 250,
+    "p_exceed": 0.036,
     "category_probabilities": [
-     0.452,
-     0.494,
-     0.036,
-     0.018
+     0.892,
+     0.072,
+     0.024,
+     0.012
     ]
    },
    "alert": {
-    "classifier_probability": 0.6143579483032227,
+    "classifier_probability": 0.34310755133628845,
     "by_classifier": true,
     "by_regression": false,
     "alert": true,
-    "level": "Warning",
+    "level": "Watch",
     "level_reason": null
    },
    "last_measurement": {
-    "date": "2023-11-28",
+    "date": "2023-12-15",
     "value": 0.0
    },
    "source": "computed",

@@ -6,9 +6,9 @@ the headline got here. The README, CLAUDE.md and the dashboard
 here first. The paper draft's tables are older: they report `a2de8dac` and describe the
 retired per-site configuration.
 
-Every number below comes from commit `6dba3e83` (one random forest with shared settings
+Every number below comes from commit `da845546` (one random forest with shared settings
 at every beach, fed only past toxin results and the time of year) unless its section
-names another commit. Hyak golden job 44715784 (`scripts/eval/golden_baseline.sbatch`)
+names another commit. Hyak golden job 44993793 (`scripts/eval/golden_baseline.sbatch`)
 produced all of them, the all-years run behind the error band included. Every model is seeded with `MODEL_SEED = 42`.
 
 This page was shortened after commit `aa761b33`. The full history, with every
@@ -23,17 +23,27 @@ bootstrap. Spike = actual DA ≥ 20 µg/g; the regression alert fires at a predi
 
 | Window | N | Spikes | R² [95% CI] | MAE µg/g [95% CI] | RMSE | Spike recall | Precision | F2 |
 |---|---:|---:|---|---|---:|---:|---:|---:|
-| **Holdout 2022–2023** | **409** | 84 | **0.471 [0.249, 0.611]** | **7.38 [6.05, 8.91]** | 16.27 | **0.857** | 0.477 | **0.739** |
+| **Holdout 2022–2023** | **420** | 84 | **0.473 [0.253, 0.610]** | **7.26 [5.94, 8.70]** | 16.07 | **0.857** | 0.477 | **0.739** |
 | Validation 2019–2021 | 635 | 114 | 0.396 [0.188, 0.594] | 6.62 [5.56, 7.80] | 15.86 | 0.825 | 0.540 | 0.746 |
+| New years, 2024 to November 2026 | 428 | 55 | 0.216 [−0.434, 0.452] | 11.18 [7.97, 14.82] | 38.09 | 0.782 | 0.531 | 0.714 |
 
-Naive persistence on the same rows: R² 0.225, MAE 7.89 (holdout) and 0.213, 6.83 (validation).
+Naive persistence on the same rows: R² 0.227, MAE 7.79 (holdout); 0.213, 6.83 (validation);
+**0.231, 10.04 (new years)**.
+
+**On the new years the forecast does not beat repeating the last value.** Its MAE is 1.14 µg/g
+higher [−1.32, +3.71] (paired row bootstrap). Gold Beach, with results up to 480 µg/g, makes most of
+the error; without it the forecast scores R² 0.564 and MAE 4.16, the last value 0.578 and 3.89.
+On the holdout the forecast's MAE is 0.53 lower [−1.38, +0.31], also within noise. What holds up on the
+new years is the alert (next section). The window was declared before it was scored
+([`FORECAST_EXPERIMENTS.md`](FORECAST_EXPERIMENTS.md) §3e).
 
 **Read the pooled R² with two caveats.** It is carried by a few large values: on
-the holdout, Coos Bay alone scores 0.727 and the other sites together 0.200
+the holdout, Coos Bay alone scores 0.726 and the other sites together 0.206
 (validation: 0.264 and 0.398). On a log scale (R² of `log1p` values), which weighs
-every row, the holdout scores 0.393 [0.243, 0.532] and validation 0.371 [0.249, 0.486].
+every row, the holdout scores 0.393 [0.238, 0.527], validation 0.371 [0.249, 0.486] and the new
+years 0.171 [−0.062, 0.364].
 
-Source: `results/chronological/chronological_regression_ensemble_{20220101_20240101,20190101_20220101}.{json,parquet}`.
+Source: `results/chronological/chronological_regression_ensemble_{20220101_20240101,20190101_20220101,20240101_20261130}.{json,parquet}`.
 `tests/test_chronological_eval_smoke.py` pins the holdout row.
 
 ### Spike onsets
@@ -48,54 +58,68 @@ against quiet weeks (`forecasting.metrics.onset_scores`; the chronological JSON'
 
 | Window | Onsets / quiet weeks | Hybrid alert: onsets caught, quiet weeks alarmed | Classifier AUC | Forecast ≥ 12: caught, alarmed | Forecast AUC | Last-value AUC |
 |---|---|---|---:|---|---:|---:|
-| Holdout 2022–2023 | 27 / 292 | **20 (0.74)**, 39.0% | **0.705** | 15, 16.1% | 0.727 | 0.550 |
+| Holdout 2022–2023 | 27 / 303 | **20 (0.74)**, 38.3% | **0.710** | 15, 15.5% | 0.729 | 0.551 |
 | Validation 2019–2021 | 34 / 486 | **24 (0.71)**, 22.6% | **0.822** | 18, 9.5% | 0.750 | 0.651 |
+| New years, 2024 to November 2026 | 20 / 354 | **18 (0.90)**, 25.1% | **0.884** | 8, 5.4% | 0.765 | 0.546 |
 
-The hybrid alert's recall, precision and F2 over all spikes are 0.917 / 0.344 /
-0.688 on the holdout and 0.912 / 0.418 / 0.738 on validation. For scale: alerting
-on the highest last known values, with as many below-20 alerts as the hybrid
-raises, catches 15 of the 27 holdout onsets and 21 of the 34 validation onsets.
-The hybrid alert's lead over that rule (5 and 3 onsets) is what the models add for
+The hybrid alert's recall, precision and F2 over all spikes are 0.917 / 0.341 /
+0.685 on the holdout, 0.912 / 0.418 / 0.738 on validation and 0.964 / 0.329 / 0.696 on the new
+years. For scale: alerting on the highest last known values, with as many below-20 alerts as the
+hybrid raises, catches 15 of the 27 holdout onsets, 21 of the 34 validation onsets and 10 of the 20
+new ones. The hybrid alert's lead over that rule (5, 3 and 8 onsets) is what the models add for
 early warning; the forecast alone (≥ 12) catches about half the onsets (15 of 27,
-18 of 34).
+18 of 34, 8 of 20).
 
 **The classifier's score is not a calibrated chance.** It ranks weeks, but its
 value does not say how often a jump follows: on the holdout, scores of 0.35–0.60
-were followed by a jump 16% of the time and scores of 0.60 or more 27%. The
+were followed by a jump 15% of the time and scores of 0.60 or more 27%. The
 dashboard therefore prints it as a score to two decimals, never as a percentage,
 beside what weeks at that level were followed by. Weeks whose last known value
 was below 20, followed by a jump to ≥ 20:
 
-| Score | Holdout 2022–2023 | Validation 2019–2021 |
-|---|---:|---:|
-| Below 0.10 | 9 of 191 | 12 of 392 |
-| 0.10–0.35 | 5 of 64 | 6 of 70 |
-| 0.35–0.60 | 6 of 38 | 6 of 32 |
-| 0.60+ | 7 of 26 | 10 of 26 |
+| Score | Holdout 2022–2023 | Validation 2019–2021 | New years, 2024–2026 |
+|---|---:|---:|---:|
+| Below 0.10 | 9 of 200 | 12 of 392 | 2 of 270 |
+| 0.10–0.35 | 5 of 65 | 6 of 70 | 6 of 64 |
+| 0.35–0.60 | 6 of 39 | 6 of 32 | 3 of 17 |
+| 0.60+ | 7 of 26 | 10 of 26 | 9 of 23 |
 
-Bins are left-closed. The rows sum to the onsets and quiet weeks above (27 of 319,
-34 of 520). Source: `results/conformal_band/band_predictions.parquet`
+Bins are left-closed. The rows sum to the onsets and quiet weeks above (27 of 330,
+34 of 520, 20 of 374). Source: `results/conformal_band/band_predictions.parquet`
 (`spike_probability`, `naive_prediction` < 20, `actual_da` ≥ 20).
 
 ### Per-site holdout (2022–2023)
 
 | Site | State | N | Spikes | R² [95% CI] | MAE | log R² |
 |---|---|---:|---:|---|---:|---:|
-| Coos Bay | OR | 35 | 14 | 0.727 [0.592, 0.910] | 12.26 | 0.817 |
+| Coos Bay | OR | 36 | 14 | 0.726 [0.590, 0.914] | 12.31 | 0.807 |
 | Quinault | WA | 55 | 9 | 0.653 [0.363, 0.833] | 3.00 | 0.647 |
-| Kalaloch | WA | 35 | 1 | 0.635 [0.235, 0.797] | 2.10 | 0.605 |
-| Copalis | WA | 60 | 6 | 0.634 [0.383, 0.796] | 3.04 | 0.750 |
-| Twin Harbors | WA | 42 | 8 | 0.593 [0.273, 0.791] | 3.89 | 0.483 |
-| Long Beach | WA | 44 | 8 | 0.565 [0.194, 0.885] | 3.65 | 0.630 |
-| Clatsop Beach | OR | 48 | 16 | 0.477 [0.247, 0.663] | 6.33 | 0.609 |
-| Newport | OR | 48 | 16 | 0.095 [−0.531, 0.422] | 21.57 | −0.062 |
-| Gold Beach | OR | 40 | 6 | −0.291 [−3.803, 0.271] | 12.64 | −0.556 |
+| Kalaloch | WA | 36 | 1 | 0.645 [0.281, 0.801] | 2.04 | 0.628 |
+| Copalis | WA | 62 | 6 | 0.641 [0.403, 0.801] | 2.98 | 0.750 |
+| Twin Harbors | WA | 44 | 8 | 0.608 [0.314, 0.796] | 3.79 | 0.497 |
+| Long Beach | WA | 46 | 8 | 0.573 [0.222, 0.887] | 3.58 | 0.630 |
+| Clatsop Beach | OR | 49 | 16 | 0.478 [0.250, 0.660] | 6.20 | 0.609 |
+| Newport | OR | 49 | 16 | 0.100 [−0.502, 0.432] | 21.31 | −0.078 |
+| Gold Beach | OR | 41 | 6 | −0.284 [−3.935, 0.277] | 12.34 | −0.541 |
 | Cannon Beach | OR | 2 | — | too few measurements in the window | — | — |
 
 8 of the 9 evaluable sites have positive R². All five Washington sites score
-0.56–0.65; the two southern Oregon sites score lowest (Newport 0.10, Gold Beach
+0.57–0.65; the two southern Oregon sites score lowest (Newport 0.10, Gold Beach
 below zero), where a last-value forecast had almost nothing to work with either: their
 persistence ceilings were 0.05 on data to November 2023 (Gold Beach's is higher since, below).
+
+**New years, 2024 to November 2026** (Cannon Beach has 1 measurement, Quinault none)
+
+| Site | N | Spikes | R² [95% CI] | MAE | Last value's MAE |
+|---|---:|---:|---|---:|---:|
+| Clatsop Beach | 61 | 4 | 0.732 [0.122, 0.907] | 4.73 | 3.49 |
+| Long Beach | 51 | 4 | 0.718 [0.088, 0.865] | 2.16 | 2.14 |
+| Twin Harbors | 56 | 4 | 0.675 [0.047, 0.935] | 1.75 | 2.00 |
+| Copalis | 82 | 0 | 0.471 [0.242, 0.643] | 1.02 | 1.02 |
+| Coos Bay | 37 | 11 | 0.443 [0.075, 0.718] | 8.53 | 7.02 |
+| Gold Beach | 69 | 25 | 0.069 [−0.862, 0.356] | 47.67 | 42.01 |
+| Newport | 65 | 7 | −0.073 [−0.625, 0.231] | 9.07 | 9.44 |
+| Kalaloch | 6 | 0 | −2.826 [−25.228, −0.085] | 1.61 | 0.92 |
 
 ### Error band on the forecast line
 
@@ -107,40 +131,44 @@ and full results: `docs/ERROR_BAND.md`.
 
 | Window | 50% band | 80% band | 90% band | Median 80% width |
 |---|---:|---:|---:|---:|
-| Holdout 2022–2023 | 0.506 | **0.809** | 0.914 | 16.9 µg/g |
+| Holdout 2022–2023 | 0.510 | **0.812** | 0.917 | 16.8 µg/g |
 | Validation 2019–2021 | 0.515 | 0.798 | 0.907 | 11.5 µg/g |
+| New years, 2024 to November 2026 | 0.477 | 0.762 | 0.874 | 10.2 µg/g |
 
-Calibrated overall and roughly by forecast size (holdout 0.78 below 5, 0.84 from
-5 to 20, 0.79 from 20 up), not by site: holdout 80% coverage is 0.50 at Gold
-Beach and at Newport, 0.74–0.96 elsewhere. The declared one-model test kept
+Calibrated overall and roughly by forecast size (holdout 0.79 below 5, 0.84 from
+5 to 20, 0.79 from 20 up), not by site: holdout 80% coverage is 0.51 at Gold
+Beach and 0.49 at Newport, 0.75–0.96 elsewhere. On the new years it is a little too narrow
+(0.76), most for forecasts of 5 to 20 (0.67). The declared one-model test kept
 the spike classifier: on the holdout the band's P(DA ≥ 20) catches 17 of 27
-onsets at 42.8% quiet alarms (hybrid alert: 20 at 39.0%), onset AUC 0.684 vs
-0.705, difference −0.021 [−0.116, +0.070].
+onsets at 42.9% quiet alarms (hybrid alert: 20 at 38.3%), onset AUC 0.687 vs
+0.710, difference −0.024 [−0.120, +0.068].
 
 Source: `results/conformal_band/band_eval.json`, from the all-years run
-`results/chronological/chronological_regression_ensemble_20030101_20240101.parquet`
-(its 2019–2023 rows equal the headline predictions exactly). The dashboard's band reads the run to
-`config.DATASET_END`, `..._20030101_20261130.parquet`.
+`results/chronological/chronological_regression_ensemble_20030101_20261130.parquet` (3,949
+forecasts; its rows in each window equal the headline predictions exactly), which the dashboard's
+band also reads.
 
 ## Confirmation: 5-seed bootstrap
 
 `multi_seed_baseline.py` in the golden job, seeds 42–46, a random 20% of all real measurements
-(N = 1,054 per seed), same configuration. Source: `results/multi_seed/baseline_seed{42..46}_predictions.parquet`.
+(N = 1,141 per seed), same configuration. Source: `results/multi_seed/baseline_seed{42..46}_predictions.parquet`.
 
 | Subset | R² mean ± std (min–max) | MAE | Spike recall | F2 |
 |---|---|---:|---:|---:|
-| All years | 0.423 ± 0.044 (0.369–0.479) | 6.03 ± 0.31 | 0.854 ± 0.022 | 0.761 ± 0.019 |
-| Holdout rows only (N 100–133 per seed) | 0.380 ± 0.094 (sample SD; the API's `r2_std` of 0.084 is the population SD of the same five values) | | | |
-| Validation rows only (N 171–183 per seed) | 0.560 ± 0.101 | | | |
+| All years | 0.341 ± 0.054 (0.246–0.376) | 6.53 ± 0.35 | 0.824 ± 0.022 | 0.742 ± 0.011 |
+| Holdout rows only (N 119–132 per seed) | 0.434 ± 0.175 | | | |
+| Validation rows only (N 153–197 per seed) | 0.379 ± 0.154 | | | |
+| New years only (N 114–128 per seed) | 0.076 ± 0.621 | | | |
 
-The retired per-site configuration scored 0.448 ± 0.034 (MAE 6.32) on the same
-samples: higher R², but a higher MAE than the forest's 6.03. The holdout subset's seed-to-seed spread (± 0.094) is why a
+"All years" now ends in November 2026: Gold Beach's results since 2024 lower the pooled R² from the
+0.423 ± 0.044 of the earlier samples, which ended in November 2023 (`6dba3e83`). The retired
+per-site configuration scored 0.448 ± 0.034 on those. The subsets' seed-to-seed spread is why a
 single seed is never reported alone; the deterministic evaluation above has no
 sampling noise.
 
-## Paper sample (seed 123, 40%, N = 2,105)
+## Paper sample (seed 123, 40%, N = 2,279)
 
-`eval_paper_metrics.py --seed 123 --sample-fraction 0.40` (all years, 2003–2023).
+`eval_paper_metrics.py --seed 123 --sample-fraction 0.40` (all years, 2003 to November 2026).
 Source: `results/paper_metrics/` (`table1_model_comparison.csv`,
 `table2_per_site.csv`, `table3_classification.csv`, `paper_metrics.json`).
 
@@ -148,48 +176,47 @@ Source: `results/paper_metrics/` (`table1_model_comparison.csv`,
 
 | Model | R² [95% CI] | MAE [95% CI] | RMSE | ΔR² of the random forest vs model [95% CI] |
 |---|---|---|---:|---|
-| **Random forest (served)** | **0.446 [0.345, 0.536]** | **6.36 [5.68, 7.08]** | 17.76 | — |
-| XGBoost (same features and settings) | 0.417 [0.307, 0.515] | 6.63 [5.91, 7.41] | 18.22 | +0.029 [−0.016, +0.076] |
-| Ridge | 0.411 [0.288, 0.517] | 6.46 [5.75, 7.15] | 18.31 | +0.035 [−0.018, +0.093] |
-| Naive persistence | 0.166 [−0.128, 0.402] | 6.62 [5.78, 7.54] | 21.78 | +0.279 [+0.095, +0.528] |
+| **Random forest (served)** | **0.296 [0.105, 0.420]** | **6.90 [6.07, 7.84]** | 23.06 | — |
+| XGBoost (same features and settings) | 0.314 [0.111, 0.487] | 7.27 [6.41, 8.18] | 22.76 | −0.019 [−0.105, +0.069] |
+| Ridge | 0.311 [0.044, 0.496] | 6.88 [6.07, 7.82] | 22.81 | −0.015 [−0.111, +0.112] |
+| Naive persistence | 0.078 [−0.503, 0.422] | 7.22 [6.21, 8.31] | 26.39 | +0.218 [−0.052, +0.648] |
 
-The random forest is statistically tied with both XGBoost and Ridge, a plain linear model
-(both paired CIs include zero), and has the lowest MAE of the four. With the 44 inputs used
-until December 2026 it beat XGBoost clearly (+0.148 [+0.053, +0.286]).
-The retired per-site configuration scored R² 0.464 [0.367, 0.552], MAE 6.61 on the
-same 2,105 points.
+The random forest, XGBoost and Ridge, a plain linear model, are statistically tied (both paired
+CIs include zero). With the new years in the sample, so is naive persistence; on the sample that ended
+in November 2023 (`6dba3e83`, N = 2,105) the forest scored 0.446 and beat it by +0.279
+[+0.095, +0.528].
 
 **Table 2: per site**
 
 | Site | N | R² [95% CI] | MAE | 4-category accuracy |
 |---|---:|---|---:|---:|
-| Kalaloch | 222 | 0.828 [0.588, 0.910] | 2.57 | 0.851 |
-| Clatsop Beach | 309 | 0.688 [0.508, 0.821] | 4.86 | 0.790 |
-| Copalis | 275 | 0.683 [0.538, 0.828] | 2.22 | 0.873 |
-| Quinault | 196 | 0.645 [0.513, 0.775] | 3.02 | 0.776 |
-| Long Beach | 209 | 0.575 [0.387, 0.727] | 3.59 | 0.809 |
-| Twin Harbors | 216 | 0.553 [0.381, 0.839] | 4.43 | 0.815 |
-| Coos Bay | 110 | 0.495 [0.322, 0.620] | 22.65 | 0.609 |
-| Gold Beach | 242 | 0.155 [−0.147, 0.364] | 12.98 | 0.723 |
-| Cannon Beach | 118 | 0.106 [−2.301, 0.237] | 3.32 | 0.831 |
-| Newport | 208 | −0.004 [−0.779, 0.371] | 11.47 | 0.519 |
+| Quinault | 196 | 0.772 [0.662, 0.856] | 2.88 | 0.796 |
+| Copalis | 309 | 0.734 [0.579, 0.861] | 2.23 | 0.887 |
+| Long Beach | 230 | 0.732 [0.616, 0.830] | 3.32 | 0.787 |
+| Clatsop Beach | 334 | 0.687 [0.516, 0.824] | 4.78 | 0.787 |
+| Kalaloch | 224 | 0.572 [0.323, 0.844] | 3.26 | 0.835 |
+| Twin Harbors | 239 | 0.527 [0.369, 0.818] | 4.47 | 0.824 |
+| Coos Bay | 125 | 0.317 [−0.142, 0.549] | 17.70 | 0.576 |
+| Gold Beach | 270 | 0.188 [−0.371, 0.399] | 18.15 | 0.711 |
+| Cannon Beach | 118 | 0.075 [−3.519, 0.224] | 3.38 | 0.839 |
+| Newport | 234 | −0.273 [−1.510, 0.074] | 11.95 | 0.547 |
 
 **Table 3: four categories** (left-closed bins [0,5) [5,20) [20,40) [40,∞))
 
 | Category | N | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|
-| Low | 1,370 | 0.886 | 0.885 | 0.886 |
-| Moderate | 457 | 0.599 | 0.608 | 0.604 |
-| High | 160 | 0.382 | 0.406 | 0.394 |
-| Extreme | 118 | 0.608 | 0.525 | 0.564 |
-| Macro average | 2,105 | 0.619 | 0.606 | 0.612 |
+| Low | 1,476 | 0.887 | 0.875 | 0.881 |
+| Moderate | 497 | 0.589 | 0.614 | 0.601 |
+| High | 178 | 0.434 | 0.483 | 0.457 |
+| Extreme | 128 | 0.617 | 0.516 | 0.562 |
+| Macro average | 2,279 | 0.632 | 0.622 | 0.625 |
 
-Overall accuracy 0.769.
+Overall accuracy 0.767.
 
 ## Spike detection and transitions (seed 123, 40%)
 
-`spike_detection_eval.py --seed 123 --sample-fraction 0.40` on the same 2,105
-predictions: 278 spikes, of which 93 are **transitions** (the site's previous
+`spike_detection_eval.py --seed 123 --sample-fraction 0.40` on the same 2,279
+predictions: 306 spikes, of which 93 are **transitions** (the site's previous
 measurement was below 20; unlike an onset above, that measurement may fall
 inside the 7-day forecast gap). Here the regression rows alert at a predicted
 ≥ 20 unless noted; the classifier alerts at probability ≥ 0.10; the hybrid alert
@@ -197,17 +224,17 @@ is classifier ≥ 0.10 OR forecast ≥ 12, exactly as the engine's `spike_alert`
 
 | Alert | Spike recall | Precision | F2 | Transition recall |
 |---|---:|---:|---:|---:|
-| Naive persistence (≥ 20) | 0.687 | 0.668 | 0.683 | 0.129 |
-| Forecast (≥ 20) | 0.644 | 0.658 | 0.647 | 0.237 |
-| Forecast (≥ 12) | 0.827 | 0.524 | 0.741 | — |
-| Spike classifier (p ≥ 0.10) | 0.903 | 0.426 | 0.738 | 0.731 |
-| **Hybrid alert** | **0.914** | **0.416** | **0.737** | **0.763** |
+| Naive persistence (≥ 20) | 0.706 | 0.671 | 0.699 | 0.075 |
+| Forecast (≥ 20) | 0.663 | 0.666 | 0.664 | 0.226 |
+| Forecast (≥ 12) | 0.856 | 0.542 | 0.767 | — |
+| Spike classifier (p ≥ 0.10) | 0.918 | 0.412 | 0.737 | 0.753 |
+| **Hybrid alert** | **0.938** | **0.406** | **0.743** | **0.806** |
 
-On the deterministic 2022–2023 holdout (409 rows, 84 spikes, 29 transitions) the
-hybrid alert catches 22 of the 29 transitions (0.759; scored with the snippet in
-[`QUICKSTART_FOR_REVIEWERS.md`](QUICKSTART_FOR_REVIEWERS.md)).
+On the deterministic 2022–2023 holdout (420 rows, 84 spikes, 29 transitions) the
+hybrid alert catches 22 of the 29 transitions (0.759), and on the new years 18 of 20 (scored with
+the snippet in [`QUICKSTART_FOR_REVIEWERS.md`](QUICKSTART_FOR_REVIEWERS.md)).
 
-The forecast's mean on transition rows is 19.0 µg/g against a mean actual 50.2:
+The forecast's mean on transition rows is 16.5 µg/g against a mean actual 49.1:
 regression shrinks toward the mean and rarely crosses 20 at onset,
 which is why the separate classifier exists. Sources:
 `results/spike_metrics_seed123/{spike_metrics_by_model,per_site_metrics,threshold_sweep}.csv`.
@@ -250,8 +277,8 @@ DA maxima carry 57% of the gain; PDO is the strongest environmental feature.
 
 **Per-site R² by seed** (`seed_stability_table.py` over `results/multi_seed`;
 `results/multi_seed/per_site_r2_by_seed.csv`, the random forest): Washington means
-0.55–0.75 (std 0.06–0.19), Clatsop Beach 0.67 ± 0.04, Coos Bay 0.39 ± 0.16, the
-other Oregon sites −0.32 to 0.12.
+0.61–0.75 (std 0.10–0.20), Clatsop Beach 0.58 ± 0.13, Coos Bay 0.55 ± 0.07, the
+other Oregon sites −0.07 to 0.19.
 
 ## How the headline got here
 
@@ -267,7 +294,8 @@ other Oregon sites −0.32 to 0.12.
 | 8 | No clip; forecast-row lags (`0f4466d2`, `c099f20b`) | 0.516 [0.308, 0.654] | 409 | Forecasts no longer capped below real highs; forecast rows built like training rows |
 | 9 | One random forest at every beach (`1c9206c6`) | 0.473 [0.200, 0.644] | 409 | Per-beach model picks, feature lists and hyperparameters replaced by one shared configuration; a tie with step 8 |
 | 10 | Training rows need a last known value (`edf64987`) | 0.482 [0.218, 0.647] | 409 | Each beach's first measured week in the weekly table, with no earlier one there to build its features from, left out of training; removes the forest's early-year over-forecast |
-| **11** | **Past toxin results and the calendar only (`6dba3e83`)** | **0.471 [0.249, 0.611]** | **409** | The 25 inputs that stopped in December 2023 left out, so the model can forecast the present; a tie with step 10 |
+| 11 | Past toxin results and the calendar only (`6dba3e83`) | 0.471 [0.249, 0.611] | 409 | The 25 inputs that stopped in December 2023 left out, so the model can forecast the present; a tie with step 10 |
+| **12** | **Results to November 2026 added (`da845546`)** | **0.473 [0.253, 0.610]** | **420** | 11 results from December 2023 joined the window; the other 409 forecasts are unchanged |
 
 **What each step was.** (0.485 was the number in the README, the paper draft and the
 dashboard from May to October 2026.)
@@ -317,7 +345,8 @@ was fixed in May 2026. It is still not an untouched test:
   ([`FORECAST_EXPERIMENTS.md`](FORECAST_EXPERIMENTS.md) §3b, §4); the per-site-off check
   (below); the error band's three runs ([`ERROR_BAND.md`](ERROR_BAND.md)); the
   one-algorithm comparison (`FORECAST_EXPERIMENTS.md` §3c); the toxin-only model, adopted
-  before it was scored on these years and then scored once to report it (§3d).
+  before it was scored on these years and then scored once to report it (§3d); the 11 added
+  December 2023 results, scored once with the new years (§3e).
 - **The onset research logged seven uses of its own** (9 to 15 November 2026), the last
   for the training-row fix below. "Read seven times" in earlier versions of this page
   counted only those.

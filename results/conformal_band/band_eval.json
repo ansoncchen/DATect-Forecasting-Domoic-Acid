@@ -8,14 +8,14 @@
       "max_abs_diff_probability": 0.0
     },
     "chronological_regression_ensemble_20220101_20240101.parquet": {
-      "n_ref": 409,
-      "n_matched": 409,
+      "n_ref": 420,
+      "n_matched": 420,
       "max_abs_diff_predicted": 0.0,
       "max_abs_diff_probability": 0.0
     }
   },
   "coverage_target": 0.8,
-  "n_rows_with_band": 3480,
+  "n_rows_with_band": 3919,
   "selection": {
     "candidates": [
       {
@@ -127,18 +127,18 @@
     }
   },
   "holdout": {
-    "n": 409,
-    "coverage": 0.8092909535452323,
-    "interval_score_log1p": 3.5533164579727066,
-    "median_width": 16.869277586897578,
+    "n": 420,
+    "coverage": 0.8119047619047619,
+    "interval_score_log1p": 3.5279758848199316,
+    "median_width": 16.799690659286476,
     "coverage_by_predicted_category": {
       "[0,5)": {
-        "n": 157,
-        "coverage": 0.7834394904458599
+        "n": 163,
+        "coverage": 0.7914110429447853
       },
       "[5,20)": {
-        "n": 184,
-        "coverage": 0.8369565217391305
+        "n": 189,
+        "coverage": 0.8359788359788359
       },
       "[20,inf)": {
         "n": 68,
@@ -147,49 +147,107 @@
     },
     "coverage_by_site": {
       "Cannon Beach": 1.0,
-      "Clatsop Beach": 0.7708333333333334,
-      "Coos Bay": 0.7428571428571429,
-      "Copalis": 0.95,
-      "Gold Beach": 0.5,
-      "Kalaloch": 0.9428571428571428,
-      "Long Beach": 0.9318181818181818,
-      "Newport": 0.5,
+      "Clatsop Beach": 0.7755102040816326,
+      "Coos Bay": 0.75,
+      "Copalis": 0.9516129032258065,
+      "Gold Beach": 0.5121951219512195,
+      "Kalaloch": 0.9444444444444444,
+      "Long Beach": 0.9347826086956522,
+      "Newport": 0.4897959183673469,
       "Quinault": 0.9636363636363636,
-      "Twin Harbors": 0.9047619047619048
+      "Twin Harbors": 0.9090909090909091
     },
     "coverage_at_onsets": {
       "n": 27,
       "coverage": 0.4444444444444444
     },
     "coverage_other_levels": {
-      "0.5": 0.5061124694376528,
-      "0.9": 0.9144254278728606
+      "0.5": 0.5095238095238095,
+      "0.9": 0.9166666666666666
     },
     "onsets": {
       "band": {
         "n_onsets": 27,
-        "n_quiet": 292,
+        "n_quiet": 303,
         "onsets_caught": 17,
         "onset_recall": 0.6296296296296297,
-        "quiet_alarm_rate": 0.4280821917808219,
-        "onset_auc": 0.6839802130898022
+        "quiet_alarm_rate": 0.429042904290429,
+        "onset_auc": 0.6866519985331865
       },
       "hybrid_alert": {
         "n_onsets": 27,
-        "n_quiet": 292,
+        "n_quiet": 303,
         "onsets_caught": 20,
         "onset_recall": 0.7407407407407407,
-        "quiet_alarm_rate": 0.3904109589041096,
-        "onset_auc": 0.7049086757990868
+        "quiet_alarm_rate": 0.38283828382838286,
+        "onset_auc": 0.7103654809925437
       },
-      "regression_line_auc": 0.7267884322678843
+      "regression_line_auc": 0.7286395306197286
     },
     "auc_band_minus_classifier": {
-      "difference": -0.020928462709284612,
+      "difference": -0.023713482459357227,
       "ci95": [
-        -0.11575624405966774,
-        0.07044704595500748
+        -0.11987377049180334,
+        0.06819566276803113
       ]
+    }
+  },
+  "recent": {
+    "n": 428,
+    "coverage": 0.7616822429906542,
+    "interval_score_log1p": 3.739780707063959,
+    "median_width": 10.210808666883963,
+    "coverage_by_predicted_category": {
+      "[0,5)": {
+        "n": 270,
+        "coverage": 0.8074074074074075
+      },
+      "[5,20)": {
+        "n": 97,
+        "coverage": 0.6701030927835051
+      },
+      "[20,inf)": {
+        "n": 61,
+        "coverage": 0.7049180327868853
+      }
+    },
+    "coverage_by_site": {
+      "Cannon Beach": 1.0,
+      "Clatsop Beach": 0.7540983606557377,
+      "Coos Bay": 0.7567567567567568,
+      "Copalis": 0.975609756097561,
+      "Gold Beach": 0.5652173913043478,
+      "Kalaloch": 0.8333333333333334,
+      "Long Beach": 0.9411764705882353,
+      "Newport": 0.4,
+      "Twin Harbors": 0.9464285714285714
+    },
+    "coverage_at_onsets": {
+      "n": 20,
+      "coverage": 0.25
+    },
+    "coverage_other_levels": {
+      "0.5": 0.4766355140186916,
+      "0.9": 0.8738317757009346
+    },
+    "onsets": {
+      "band": {
+        "n_onsets": 20,
+        "n_quiet": 354,
+        "onsets_caught": 11,
+        "onset_recall": 0.55,
+        "quiet_alarm_rate": 0.16101694915254236,
+        "onset_auc": 0.7372175141242938
+      },
+      "hybrid_alert": {
+        "n_onsets": 20,
+        "n_quiet": 354,
+        "onsets_caught": 18,
+        "onset_recall": 0.9,
+        "quiet_alarm_rate": 0.2514124293785311,
+        "onset_auc": 0.8837570621468926
+      },
+      "regression_line_auc": 0.7645480225988701
     }
   },
   "decision": {

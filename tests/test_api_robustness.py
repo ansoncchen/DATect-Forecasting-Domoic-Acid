@@ -125,8 +125,8 @@ def test_summary_reliability_per_site():
     with TestClient(app) as client:
         data = client.get("/api/metrics/summary").json()
     rel = data["reliability"]
-    assert rel["holdout"]["per_site"]["Gold Beach"]["band"]["coverage"] == pytest.approx(0.5)
-    assert rel["holdout"]["per_site"]["Newport"]["band"]["coverage"] == pytest.approx(0.5)
+    assert rel["holdout"]["per_site"]["Gold Beach"]["band"]["coverage"] == pytest.approx(21 / 41)
+    assert rel["holdout"]["per_site"]["Newport"]["band"]["coverage"] == pytest.approx(24 / 49)
     assert rel["holdout"]["summary"]["onsets"]["caught"] == 20
     assert data["source"] and data["per_site"]["Gold Beach"]["spike_recall"] is not None
 

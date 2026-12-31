@@ -19,6 +19,7 @@ project's own is `.venv/bin/python`). Heavy runs belong on Hyak (see [`DEPLOYMEN
 |---|---|
 | Holdout (2022–2023) regression metrics: Abstract, Table 3, Conclusions | `results/chronological/chronological_regression_ensemble_20220101_20240101.{json,parquet}` |
 | Validation-window (2019–2021) metrics | `results/chronological/chronological_regression_ensemble_20190101_20220101.{json,parquet}` |
+| New years (2024 to November 2026) | `results/chronological/chronological_regression_ensemble_20240101_20261130.{json,parquet}` |
 | 5-seed bootstrap confirmation | `results/multi_seed/baseline_seed{42..46}_predictions.parquet` |
 | Tables 1–2 and the 4-category classification table (single-seed paper sample) | `results/paper_metrics/{table1_model_comparison,table2_per_site,table3_classification}.csv`, `paper_metrics.json` |
 | Spike / transition recall, including the hybrid alert (Table 5, Figure 4) | `results/spike_metrics_seed123/{spike_metrics_by_model,per_site_metrics,threshold_sweep}.csv` |
@@ -31,7 +32,7 @@ project's own is `.venv/bin/python`). Heavy runs belong on Hyak (see [`DEPLOYMEN
 | OAD vs ESP mooring correlations | [`../oad/RESULTS.md`](../oad/RESULTS.md), "Check against a mooring" |
 
 The headline, 5-seed, paper-sample, spike and error-band files come from the re-run at
-commit `6dba3e83`.
+commit `da845546`.
 
 ## Read the headline metrics
 

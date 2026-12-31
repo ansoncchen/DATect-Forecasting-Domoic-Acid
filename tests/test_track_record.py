@@ -11,21 +11,21 @@ from forecasting.metrics import alert_parts
 
 def test_holdout_summary_matches_the_reported_numbers():
     s = tr.window_summary("holdout")
-    assert s["n"] == 409
-    assert s["r2"] == pytest.approx([0.4712, 0.2488, 0.6110], abs=5e-4)    # chronological JSON
-    assert s["mae"] == pytest.approx([7.3802, 6.0481, 8.9085], abs=5e-4)
+    assert s["n"] == 420
+    assert s["r2"] == pytest.approx([0.4728, 0.2532, 0.6103], abs=5e-4)    # chronological JSON
+    assert s["mae"] == pytest.approx([7.2649, 5.9372, 8.6982], abs=5e-4)
     assert s["models"]["ensemble"]["r2"] == pytest.approx(s["r2"][0])
-    assert s["models"]["naive"]["r2"] == pytest.approx(0.225, abs=5e-4)   # CORRECTED_NUMBERS
-    assert s["onsets"] == {"n": 27, "caught": 20, "quiet": 292, "quiet_alarmed": 114}
-    assert s["alarms"] == {"n": 134, "followed_by_jump": 20, "false_below_5": 40,
+    assert s["models"]["naive"]["r2"] == pytest.approx(0.227, abs=5e-4)   # CORRECTED_NUMBERS
+    assert s["onsets"] == {"n": 27, "caught": 20, "quiet": 303, "quiet_alarmed": 116}
+    assert s["alarms"] == {"n": 136, "followed_by_jump": 20, "false_below_5": 42,
                            "false_5_to_10": 21, "false_near_miss": 53}
-    assert s["band"]["coverage"] == pytest.approx(0.809, abs=5e-4)
+    assert s["band"]["coverage"] == pytest.approx(0.812, abs=5e-4)
     assert s["band"]["coverage_at_onsets"] == pytest.approx(12 / 27)
-    assert (s["band"]["inside"], s["band"]["n_banded"], s["band"]["onsets_inside"]) == (331, 409, 12)
-    assert s["band"]["median_width"] == pytest.approx(16.87, abs=0.01)
-    assert s["levels"] == {"Quiet": {"weeks": 185, "followed_by_jump": 7},
-                           "Watch": {"weeks": 70, "followed_by_jump": 7},
-                           "Warning": {"weeks": 64, "followed_by_jump": 13}}
+    assert (s["band"]["inside"], s["band"]["n_banded"], s["band"]["onsets_inside"]) == (341, 420, 12)
+    assert s["band"]["median_width"] == pytest.approx(16.80, abs=0.01)
+    assert s["levels"] == {"Quiet": {"weeks": 194, "followed_by_jump": 7},
+                           "Watch": {"weeks": 71, "followed_by_jump": 7},
+                           "Warning": {"weeks": 65, "followed_by_jump": 13}}
 
 
 def test_validation_and_per_site_reliability():
@@ -36,13 +36,24 @@ def test_validation_and_per_site_reliability():
                            "Warning": {"weeks": 58, "followed_by_jump": 16}}
     assert (v["alarms"]["false_below_5"], v["alarms"]["false_5_to_10"], v["alarms"]["false_near_miss"]) == (47, 22, 41)
     g = tr.window_summary("holdout", "Gold Beach")
-    assert g["n"] == 40 and g["band"]["coverage"] == pytest.approx(0.5)
-    assert g["r2"][0] == pytest.approx(-0.291, abs=5e-4)
+    assert g["n"] == 41 and g["band"]["coverage"] == pytest.approx(21 / 41)
+    assert g["r2"][0] == pytest.approx(-0.284, abs=5e-4)
     assert tr.window_summary("holdout", "Cannon Beach")["r2"] is None   # 2 rows, no JSON entry
 
 
+def test_recent_summary_matches_the_reported_numbers():
+    s = tr.window_summary("recent")
+    assert s["n"] == 428
+    assert s["r2"] == pytest.approx([0.2164, -0.4339, 0.4516], abs=5e-4)
+    assert s["mae"] == pytest.approx([11.177, 7.967, 14.817], abs=5e-3)
+    assert s["models"]["naive"]["r2"] == pytest.approx(0.231, abs=5e-4)
+    assert s["models"]["naive"]["mae"] == pytest.approx(10.035, abs=5e-3)
+    assert s["onsets"] == {"n": 20, "caught": 18, "quiet": 354, "quiet_alarmed": 89}
+    assert (s["band"]["inside"], s["band"]["n_banded"], s["band"]["onsets_inside"]) == (326, 428, 5)
+
+
 def test_recomputed_alert_equals_the_engines_spike_alert():
-    for window in ("holdout", "validation"):
+    for window in ("holdout", "validation", "recent"):
         rows = tr.window_rows(window)
         for r in rows.itertuples():
             parts = alert_parts(r.spike_probability, r.predicted_da, r.naive_prediction,
@@ -62,10 +73,11 @@ def client():
 def test_track_record_endpoint_returns_rows_and_summaries(client):
     body = client.get("/api/track-record", params={"window": "holdout"}).json()
     assert body["window"] == {"name": "holdout", "start": "2022-01-01", "end": "2024-01-01"}
-    assert len(body["rows"]) == 409 and body["summary"]["onsets"]["caught"] == 20
-    assert body["per_site"]["Gold Beach"]["band"]["coverage"] == pytest.approx(0.5)
+    assert len(body["rows"]) == 420 and body["summary"]["onsets"]["caught"] == 20
+    assert body["per_site"]["Gold Beach"]["band"]["coverage"] == pytest.approx(21 / 41)
     one = client.get("/api/track-record", params={"window": "holdout", "site": "gold-beach"}).json()
-    assert {r["site"] for r in one["rows"]} == {"Gold Beach"} and one["summary"]["n"] == 40
+    assert {r["site"] for r in one["rows"]} == {"Gold Beach"} and one["summary"]["n"] == 41
+    assert client.get("/api/track-record", params={"window": "recent"}).json()["summary"]["n"] == 428
 
 
 def test_track_record_rejects_unknown_window(client):

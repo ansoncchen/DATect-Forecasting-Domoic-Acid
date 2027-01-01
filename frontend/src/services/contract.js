@@ -9,13 +9,13 @@ import { windowLabel } from '../lib/format'
  *   spikeThreshold: number, regressionAlert: number, classifierCutoff: number,
  *   levels: { name: string, cutoff: number | null }[],
  *   categories: { lo: number, hi: number, label: string }[],
- *   windows: { validation: Window, holdout: Window },
- *   bandLevel: number, newestMeasurement: string, latestWeek: string,
+ *   windows: { validation: Window, holdout: Window, recent: Window },
+ *   bandLevel: number, latestWeek: string,
  *   sites: string[], dateRange: { min: string, max: string }
  * }} Config
  *
  * @typedef {{
- *   probability: number | null, byClassifier: boolean, byRegression: boolean, fired: boolean,
+ *   probability: number | null, byClassifier: boolean, byRegression: boolean,
  *   level: 'Quiet' | 'Watch' | 'Warning' | null, reason: string | null
  * }} Alert
  *
@@ -32,9 +32,9 @@ import { windowLabel } from '../lib/format'
  * }} Forecast
  *
  * @typedef {{
- *   date: string, anchorDate: string, actual: number | null, predicted: number | null,
+ *   date: string, actual: number | null, predicted: number | null,
  *   lo: number | null, hi: number | null, probability: number | null,
- *   fired: boolean, level: string | null
+ *   level: string | null
  * }} HistoryRow
  *
  * @typedef {{ value: number, ci: [number, number] | null }} Stat
@@ -49,11 +49,6 @@ import { windowLabel } from '../lib/format'
  * }} Reliability
  *
  * @typedef {{
- *   n: number, r2: Stat | null, logR2: Stat | null, mae: Stat | null
- * }} Headline
- *
- * @typedef {{
- *   headline: { overall: Headline },
  *   reliability: Object<string, { overall: Reliability, perSite: Object<string, Reliability> }>
  * }} Summary
  *
@@ -102,9 +97,9 @@ export function toConfig(raw, rawSites) {
     windows: {
       validation: toWindow('validation', w.validation_start, w.validation_end),
       holdout: toWindow('holdout', w.holdout_start, w.holdout_end),
+      recent: toWindow('recent', w.recent_start, w.recent_end),
     },
     bandLevel: raw.band_level,
-    newestMeasurement: raw.newest_measurement_date,
     latestWeek: raw.latest_forecast_week,
     sites: raw.sites_north_to_south,
     dateRange: { min: rawSites.date_range.min, max: rawSites.date_range.max },
@@ -118,7 +113,6 @@ function toAlert(raw) {
     probability: orNull(raw.classifier_probability),
     byClassifier: raw.by_classifier,
     byRegression: raw.by_regression,
-    fired: raw.alert,
     level: orNull(raw.level),
     reason: orNull(raw.level_reason),
   }
@@ -138,7 +132,7 @@ function toDrivers(regression) {
 
 /** @returns {Forecast} */
 export function toForecast(raw) {
-  const error = raw.error ?? (raw.success === false ? 'The forecast failed' : null)
+  const error = raw.error ?? null
   const regression = raw.regression
   return {
     site: raw.site,
@@ -148,8 +142,8 @@ export function toForecast(raw) {
     value: error ? null : (regression?.predicted_da ?? null),
     band: toBand(raw.band),
     bandReason: orNull(raw.band_reason),
-    categoryChances: raw.category_probabilities ?? raw.band?.category_probabilities ?? null,
-    bandPExceed: raw.band_p_exceed ?? raw.band?.p_exceed ?? null,
+    categoryChances: raw.category_probabilities ?? null,
+    bandPExceed: raw.band_p_exceed ?? null,
     alert: toAlert(raw.alert),
     lastMeasurement: raw.last_measurement ?? null,
     recentMeasurements: raw.recent_measurements ?? [],
@@ -180,13 +174,11 @@ export function toAllSites(raw) {
 export function toHistory(raw) {
   return raw.rows.map((r) => ({
     date: r.date,
-    anchorDate: r.anchor_date,
     actual: orNull(r.actual_da),
     predicted: orNull(r.predicted_da),
     lo: orNull(r.band_lo),
     hi: orNull(r.band_hi),
     probability: orNull(r.spike_probability),
-    fired: r.alert ?? r.spike_alert ?? false,
     level: orNull(r.level),
   }))
 }
@@ -261,20 +253,9 @@ function toReliability(raw) {
 
 const mapValues = (obj, fn) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, fn(v)]))
 
-/** @returns {Headline} */
-function toHeadline(raw) {
-  return {
-    n: raw.n,
-    r2: toStat(raw.r2),
-    logR2: toStat(raw.r2_log1p),
-    mae: toStat(raw.mae),
-  }
-}
-
 /** @returns {Summary} */
 export function toSummary(raw) {
   return {
-    headline: { overall: toHeadline(raw.overall) },
     reliability: mapValues(raw.reliability, (r) => ({
       overall: toReliability(r.summary),
       perSite: mapValues(r.per_site, toReliability),
@@ -299,7 +280,7 @@ export function toTrackRecord(raw) {
       lo: orNull(r.band_lo),
       hi: orNull(r.band_hi),
       probability: orNull(r.spike_probability),
-      fired: r.alert ?? r.spike_alert ?? false,
+      fired: r.spike_alert,
     })),
   }
 }

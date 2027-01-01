@@ -5,7 +5,7 @@ Error band on the regression forecast, and the declared one-model test.
 Input: one chronological retrospective over every real DA measurement, so each
 forecast can be calibrated by all earlier ones:
 
-    python scripts/eval/chronological_eval.py --window 2003-01-01:2024-01-01
+    python scripts/eval/chronological_eval.py --window 2003-01-01:<config.DATASET_END>
 
 The protocol is fixed in docs/ERROR_BAND.md before the holdout is scored:
 
@@ -29,13 +29,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-try:
-    from _repo import ensure_repo_root
-    ensure_repo_root()
-except ImportError:
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
+from _repo import ensure_repo_root
+
+ensure_repo_root()
 
 import config  # noqa: E402
+from backend.band import ERROR_HISTORY_PATH  # noqa: E402
 from forecasting.conformal import interval_score, past_residual_bands  # noqa: E402
 from forecasting.metrics import onset_scores  # noqa: E402
 from forecasting.tuned_config import get_eval_windows  # noqa: E402
@@ -163,8 +162,7 @@ def parity_with_committed(frame: pd.DataFrame, w: dict) -> dict:
 def main() -> int:
     w = get_eval_windows()
     p = argparse.ArgumentParser()
-    p.add_argument("--predictions",
-                   default="results/chronological/chronological_regression_ensemble_20030101_20240101.parquet")
+    p.add_argument("--predictions", default=ERROR_HISTORY_PATH)
     p.add_argument("--out-dir", default="results/conformal_band")
     args = p.parse_args()
 
@@ -185,6 +183,7 @@ def main() -> int:
         frame[[f"band_lo_{level}", f"band_hi_{level}"]] = extra.to_numpy()
 
     val, hold = frame[val_mask].dropna(subset=["band_lo"]), frame[hold_mask].dropna(subset=["band_lo"])
+    recent = frame[_in(frame, w["recent_start"], w["recent_end"])].dropna(subset=["band_lo"])
     tau = choose_alert_threshold(val)
 
     def levels(sub):
@@ -208,6 +207,9 @@ def main() -> int:
                        "onsets": _onset_block(val, tau)},
         "holdout": {**_band_summary(hold), "coverage_other_levels": levels(hold),
                     "onsets": hold_onsets, "auc_band_minus_classifier": auc_diff},
+        # 2024-2026: reported only, no rule reads it
+        "recent": {**_band_summary(recent), "coverage_other_levels": levels(recent),
+                   "onsets": _onset_block(recent, tau)},
         "decision": {
             "rule": (f"band replaces the classifier if the AUC difference CI lower bound > -{AUC_MARGIN}, "
                      f"it catches >= hybrid onsets - {ONSET_SLACK}, and its quiet alarm rate <= "
@@ -223,7 +225,7 @@ def main() -> int:
     frame.to_parquet(outdir / "band_predictions.parquet", index=False)
 
     print(f"chosen band: {chosen}; alert at P(DA>=20) >= {tau:.3f}")
-    for name, block in (("validation", out["validation"]), ("holdout", out["holdout"])):
+    for name, block in (("validation", out["validation"]), ("holdout", out["holdout"]), ("recent", out["recent"])):
         o = block["onsets"]
         print(f"{name}: 80% coverage {block['coverage']:.3f} (50%: {block['coverage_other_levels']['0.5']:.3f}, "
               f"90%: {block['coverage_other_levels']['0.9']:.3f}), median width {block['median_width']:.1f} ug/g")

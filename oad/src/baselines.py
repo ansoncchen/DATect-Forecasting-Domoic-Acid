@@ -287,10 +287,9 @@ class TemporalPCAReconstruction:
             ts = times[anchor]
             t_start = anchor - T + 1
             window = np.transpose(data[t_start:t_start+T], (1, 0, 2, 3))  # (C, T, H, W)
-            window_mask = mask[t_start:t_start+T]                          # (T, H, W)
             anchor_mask = mask[anchor]                                     # (H, W)
             err = reconstruct_temporal_frame(
-                window, anchor_mask, window_mask, reconstructor,
+                window, anchor_mask, reconstructor,
                 patch_size=config.PATCH_SIZE, stride=config.PATCH_STRIDE,
                 min_valid_fraction=config.MIN_VALID_FRACTION,
             )

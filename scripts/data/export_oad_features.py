@@ -4,7 +4,7 @@
 The OAD subproject (oad/) writes per-checkpoint regional anomaly scores to
 oad/outputs/scores/<checkpoint>.parquet (generated on Hyak, not tracked). DATect
 reads a single tracked copy, data/processed/oad_scores.parquet, which
-dataset_creation.py / rebuild_final_output.py turn into the oad_* features.
+rebuild_final_output.py turns into the oad_* features.
 This script selects the checkpoint, validates the schema and writes that copy.
 
 The companion cloud-fraction input, data/processed/oad_cloud_fractions.parquet,
@@ -25,15 +25,14 @@ from pathlib import Path
 
 import pandas as pd
 
+from oad_features import SITE_TO_REGION
+
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "data" / "processed" / "oad_scores.parquet"
 COLUMNS = ["date", "region", "method", "aggregation", "score", "checkpoint"]
 
 
 def load_scores(scores_dir: Path, checkpoint: str) -> pd.DataFrame:
-    sys.path.insert(0, str(ROOT))
-    from forecasting.oad_features import SITE_TO_REGION
-
     df = pd.read_parquet(scores_dir / f"{checkpoint}.parquet")
     if list(df.columns) != COLUMNS:
         raise ValueError(f"unexpected columns {list(df.columns)}; expected {COLUMNS}")

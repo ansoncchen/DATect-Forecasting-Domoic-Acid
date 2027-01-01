@@ -1,4 +1,4 @@
-import { daysBetween, formatDate } from './format'
+import { daysBetween } from './format'
 
 export const STALE_DAYS = 21
 export const WEAK_COVERAGE = 0.7
@@ -46,16 +46,6 @@ export function isStale(lastDate, anchorDate) {
 }
 
 /**
- * What to say with no latest measurement. A failed forecast may not have got as far as
- * reading the measurements, so it does not claim there are none.
- * @param {{ error: string | null }} forecast
- * @returns {string}
- */
-export function noMeasurementText({ error }) {
-  return error ? 'Measurements unavailable for this forecast' : 'No measurement before this forecast'
-}
-
-/**
  * @param {import('../services/contract').Reliability | undefined} reliability a site's holdout reliability
  * @returns {'weak' | 'ok' | 'too-few'}
  */
@@ -63,17 +53,6 @@ export function siteReliability(reliability) {
   const band = reliability?.band
   if (!band || band.coverage == null || band.nBanded < MIN_ROWS) return 'too-few'
   return band.coverage < WEAK_COVERAGE ? 'weak' : 'ok'
-}
-
-/**
- * A notice when the newest measurement is more than 30 days before today.
- * @param {string} newestIso
- * @param {string} todayIso
- * @returns {string | null}
- */
-export function dataCurrencyNotice(newestIso, todayIso) {
-  if (daysBetween(newestIso, todayIso) <= 30) return null
-  return `This page covers past weeks, up to ${formatDate(newestIso)}.`
 }
 
 /**

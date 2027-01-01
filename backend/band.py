@@ -33,7 +33,8 @@ from forecasting.conformal import (
 )
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ERROR_HISTORY_PATH = "results/chronological/chronological_regression_ensemble_20030101_20240101.parquet"
+ERROR_HISTORY_PATH = ("results/chronological/chronological_regression_ensemble_20030101_"
+                      f"{config.DATASET_END.replace('-', '')}.parquet")
 BAND_EVAL_PATH = "results/conformal_band/band_eval.json"
 MIN_CALIBRATION = 30
 
@@ -54,12 +55,9 @@ def _predicted_category(predicted) -> np.ndarray:
 
 
 @lru_cache(maxsize=1)
-def _histories() -> tuple[ErrorHistory, dict[int, ErrorHistory]] | None:
+def _histories() -> tuple[ErrorHistory, dict[int, ErrorHistory]]:
     """Every past error, and the same errors split by the forecast's predicted category."""
-    path = os.path.join(REPO_ROOT, ERROR_HISTORY_PATH)
-    if not os.path.exists(path):
-        return None
-    frame = pd.read_parquet(path, columns=["date", "actual_da", "predicted_da"])
+    frame = pd.read_parquet(os.path.join(REPO_ROOT, ERROR_HISTORY_PATH), columns=["date", "actual_da", "predicted_da"])
     category = _predicted_category(frame["predicted_da"].to_numpy(dtype=float))
     by_category = {c: ErrorHistory(frame[category == c]) for c in range(len(CATEGORY_EDGES) + 1)}
     return ErrorHistory(frame), by_category
@@ -78,8 +76,8 @@ def _calibration_errors(predicted_da: float, anchor_date, variant: dict) -> np.n
 
 def forecast_band(predicted_da: float, anchor_date) -> dict | None:
     """Band, P(DA >= spike threshold) and category chances for one forecast, or
-    None when there is no history or fewer than 30 errors before the anchor."""
-    if _histories() is None or predicted_da is None or not np.isfinite(predicted_da):
+    None with fewer than 30 errors before the anchor."""
+    if predicted_da is None or not np.isfinite(predicted_da):
         return None
     variant = chosen_variant()
     errors = _calibration_errors(predicted_da, anchor_date, variant)

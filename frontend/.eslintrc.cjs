@@ -16,9 +16,9 @@ module.exports = {
       'warn',
       { allowConstantExport: true },
     ],
-    'react/prop-types': 'off', // Turn off prop-types check since it's a modern React app
-    'react/no-unescaped-entities': 'off', // Allow quotes and apostrophes in text nodes
-    'no-unused-vars': 'off', // Disable unused vars check for compilation flexibility
-    'react-hooks/exhaustive-deps': 'off', // Disable exhaustive deps hook warning
+    'react/prop-types': 'off',
+    'react/no-unescaped-entities': 'off',
+    'no-unused-vars': ['error', { varsIgnorePattern: '^React$' }],
+    'react-hooks/exhaustive-deps': 'off',
   },
 }

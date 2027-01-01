@@ -10,8 +10,8 @@ the draft. The per-site model, its switches and its ablation scripts were remove
 draft's main tables, which predate the leakage fixes.
 
 Run everything from the repository root. Locally, use a virtual environment with
-`requirements.txt` and `requirements-dev.txt` installed (the project's own is
-`.venv/bin/python`). Heavy runs belong on Hyak (see [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)).
+`requirements.txt` and `requirements-dev.txt` installed under `-c constraints.txt` (the
+project's own is `.venv/bin/python`). Heavy runs belong on Hyak (see [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md)).
 
 ## Where each number comes from
 
@@ -19,9 +19,10 @@ Run everything from the repository root. Locally, use a virtual environment with
 |---|---|
 | Holdout (2022–2023) regression metrics: Abstract, Table 3, Conclusions | `results/chronological/chronological_regression_ensemble_20220101_20240101.{json,parquet}` |
 | Validation-window (2019–2021) metrics | `results/chronological/chronological_regression_ensemble_20190101_20220101.{json,parquet}` |
+| New years (2024 to November 2026) | `results/chronological/chronological_regression_ensemble_20240101_20261130.{json,parquet}` |
 | 5-seed bootstrap confirmation | `results/multi_seed/baseline_seed{42..46}_predictions.parquet` |
 | Tables 1–2 and the 4-category classification table (single-seed paper sample) | `results/paper_metrics/{table1_model_comparison,table2_per_site,table3_classification}.csv`, `paper_metrics.json` |
-| Spike / transition recall, including the hybrid alert (Table 5, Figure 4) | `results/spike_metrics_seed123/{spike_metrics_by_model,per_site_metrics,threshold_sweep}.csv`, (the log `results/final_verification/spike_detection_eval.txt` is an older run, `c2c5e08e`) |
+| Spike / transition recall, including the hybrid alert (Table 5, Figure 4) | `results/spike_metrics_seed123/{spike_metrics_by_model,per_site_metrics,threshold_sweep}.csv` |
 | Environmental lead signals before spikes (exploratory, full data) | `results/env_lead/{spike_events,statistical_tests}.csv`, log in `results/final_verification/spike_env_lead_analysis.txt` (`scripts/eval/spike_env_lead_analysis.py`) |
 | Persistence ceiling per site | `results/final_verification/autocorrelation_diagnostic.txt` (`scripts/eval/autocorrelation_diagnostic.py`) |
 | Ablations and design changes of the retired per-site model (appendix tables A1, A2) | `results/ablation/*.json`, from `93518c7d`; the scripts are at `aa761b33` |
@@ -31,7 +32,7 @@ Run everything from the repository root. Locally, use a virtual environment with
 | OAD vs ESP mooring correlations | [`../oad/RESULTS.md`](../oad/RESULTS.md), "Check against a mooring" |
 
 The headline, 5-seed, paper-sample, spike and error-band files come from the re-run at
-commit `6dba3e83`.
+commit `da845546`.
 
 ## Read the headline metrics
 
@@ -129,7 +130,7 @@ A transition is a spike whose previous measurement at the same site was below 20
 
 `scripts/eval/golden_baseline.sh` runs every evaluation behind a reported number
 for one git ref, in a disposable worktree on Hyak scrubbed storage, as one Slurm job:
-chronological validation, holdout and all years, the error band, multi-seed 42–46, paper metrics (seed 123,
+chronological validation, holdout, recent (2024–2026) and all years, the error band, multi-seed 42–46, paper metrics (seed 123,
 40% sample) and spike detection.
 
 ```bash
@@ -149,8 +150,8 @@ headline-metric deltas for each file that differs. The job uses
 Single evaluations, from the repo root:
 
 ```bash
-python scripts/eval/chronological_eval.py --window 2022-01-01:2024-01-01   # default window: holdout
-sbatch scripts/eval/multi_seed_baseline.sbatch                            # array 0-4 = seeds 42-46
+python scripts/eval/chronological_eval.py --window 2022-01-01:2024-01-01   # default: holdout; takes several windows
+python scripts/eval/multi_seed_baseline.py --seed 42 --out-dir <dir>       # one of the seeds 42-46
 python scripts/eval/eval_paper_metrics.py --seed 123 --force-rerun
 python scripts/eval/spike_detection_eval.py --seed 123 --sample-fraction 0.40
 ```
@@ -164,17 +165,17 @@ and changes into it. None of these are imported by the API or `run_datect.py`.
 
 | Script | Purpose | Default output |
 |---|---|---|
-| `chronological_eval.py` | Deterministic evaluation on every real DA measurement in a date window, with row-bootstrap CIs | `results/chronological/` |
-| `multi_seed_baseline.py` (+ `.sbatch`) | One sampled retrospective per seed (array 0–4 = seeds 42–46) | `results/multi_seed/` |
+| `chronological_eval.py` | Deterministic evaluation on every real DA measurement in one or more date windows, with row-bootstrap CIs | `results/chronological/` |
+| `multi_seed_baseline.py --seed N --out-dir DIR` | One sampled retrospective for one seed; an existing file is kept | `golden_multi_seed/` in the golden job, committed as `results/multi_seed/` |
 | `eval_paper_metrics.py` | Paper Tables 1–3: model comparison, per-site metrics, 4-category classification, bootstrap CIs | `results/paper_metrics/` |
-| `spike_detection_eval.py` | Spike and transition detection of each model vs naive persistence | `results/spike_metrics[_seed<N>]/` |
+| `spike_detection_eval.py` | Spike and transition detection of each model vs naive persistence | `results/spike_metrics_seed<N>/` |
 | `conformal_band_eval.py` | The error band's declared protocol ([`ERROR_BAND.md`](ERROR_BAND.md)) | `results/conformal_band/` |
 | `spike_classifier_importance.py` | Gain importance of the pooled spike classifier | `results/spike_classifier/` |
 | `seed_stability_table.py` | Per-site R² for each of the five seeds | `results/multi_seed/per_site_r2_by_seed.csv` |
 | `spike_env_lead_analysis.py` | Environmental signals in the weeks before a spike (exploratory) | `results/env_lead/` |
-| `endpoint_bodies.py` | Save every precomputed endpoint's response, to compare two versions | JSON |
+| `endpoint_bodies.py` | Save the forecast and chart responses, to compare two versions of the API | JSON |
 | `golden_baseline.sh` / `.sbatch` | Re-run every reported evaluation for a git ref (Hyak) | worktree under `/gscratch/scrubbed/$USER/golden/` |
-| `compare_golden.py` | Diff two golden runs | stdout |
+| `compare_golden.py` | Diff two golden runs, the error band included; fails if it finds no files | stdout |
 | `autocorrelation_diagnostic.py` | Per-site lag-1 autocorrelation; ρ² bounds a persistence-only forecast | stdout |
 | `_repo.py`, `_subprocess.py` | Helpers: repo-root setup; run engine code in a fresh interpreter so `DATECT_*` variables take effect | — |
 
@@ -182,8 +183,10 @@ and changes into it. None of these are imported by the API or `run_datect.py`.
 
 | Script | Purpose |
 |---|---|
+| `add_state_results.py --until <Monday> --samples samples.csv` | Move the end of the committed dataset forward with the states' newer results |
 | `rebuild_final_output.py --recompute {measurements,oad,all} [--check]` | Rebuild `data/processed/final_output.parquet` offline: recompute `da`/`pn` and/or the `oad_*` columns, keep every downloaded column unchanged |
 | `export_oad_features.py <checkpoint>` | Validate one OAD checkpoint's regional scores and write `data/processed/oad_scores.parquet` |
+| `dataset_creation.py`, `oad_features.py` | Imported by the others, not run: weekly `da`/`pn` from the raw CSVs; the 16 OAD features |
 
 ## Reporting a discrepancy
 

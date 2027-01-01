@@ -1,5 +1,5 @@
-# DATect runtime dependencies (API, forecasting engine, data pipeline).
-# Install: pip install -r requirements.txt   (or: uv pip install -r requirements.txt)
+# DATect runtime dependencies (API, forecasting engine, daily update).
+# Install: pip install -r requirements.txt -c constraints.txt
 # Tests and figure scripts additionally need requirements-dev.txt.
 
 # Core scientific computing
@@ -17,13 +17,8 @@ fastapi>=0.109.0
 uvicorn[standard]>=0.27.0
 granian>=1.0.0        # Rust-based ASGI server used in production
 pydantic>=2.5.0
-requests>=2.31.0      # run_datect.py health checks, Docker HEALTHCHECK, data downloads
+requests>=2.31.0      # The daily update's files (backend/live.py)
 deltalake>=1.1.0      # The precomputed store's Delta table (read when DATECT_PRECOMPUTED_DIR is set)
 
 scipy>=1.12.0         # Statistics in the analysis scripts; its version is in the store's hash
 tqdm>=4.66.0
-
-# Data pipeline (scripts/data/dataset_creation.py)
-xarray>=2024.1.0
-netcdf4>=1.6.0
-numba>=0.59.0         # Optional JIT for BEUTI interpolation

@@ -1,11 +1,11 @@
-"""Unit tests for forecasting.oad_features."""
+"""Unit tests for scripts/data/oad_features.py."""
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from forecasting.oad_features import (
+from scripts.data.oad_features import (
     LEAK_SHIFT_DAYS,
     OAD_FEATURES_ALL,
     add_oad_features,
@@ -136,11 +136,12 @@ def test_add_oad_features_with_cloud_parquet(synthetic_oad, tmp_path):
     pd.concat(rows, ignore_index=True).to_parquet(tmp_path / "oad.parquet")
 
     cloud_rows = []
-    for region, val in [("SW Washington / Long Beach", 0.7),
-                        ("Overall (WA–OR–N. CA coastal)", 0.5)]:
+    rising = np.arange(len(synthetic_oad)) / 10_000  # each day differs, so the days used show
+    for region, offset in [("SW Washington / Long Beach", 0.2),
+                           ("Overall (WA–OR–N. CA coastal)", 0.5)]:
         cloud_rows.append(pd.DataFrame({
             "date": synthetic_oad["date"], "region": region,
-            "valid_frac": [val] * len(synthetic_oad),
+            "valid_frac": rising + offset,
         }))
     pd.concat(cloud_rows, ignore_index=True).to_parquet(tmp_path / "cloud.parquet")
 
@@ -152,5 +153,9 @@ def test_add_oad_features_with_cloud_parquet(synthetic_oad, tmp_path):
         compiled, str(tmp_path / "oad.parquet"),
         cloud_parquet_path=str(tmp_path / "cloud.parquet"),
     )
-    assert out.loc[0, "oad_valid_frac"] == pytest.approx(0.7)
-    assert out.loc[0, "oad_overall_valid_frac"] == pytest.approx(0.5)
+    # Mean of days R-11 to R-5
+    R = pd.Timestamp("2013-06-10")
+    days = synthetic_oad["date"].between(R - pd.Timedelta(days=11), R - pd.Timedelta(days=5))
+    expected = rising[days].mean()
+    assert out.loc[0, "oad_valid_frac"] == pytest.approx(expected + 0.2)
+    assert out.loc[0, "oad_overall_valid_frac"] == pytest.approx(expected + 0.5)

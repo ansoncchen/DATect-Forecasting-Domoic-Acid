@@ -5,69 +5,69 @@
   "end": "2024-01-01"
  },
  "summary": {
-  "n": 409,
+  "n": 420,
   "band": {
-   "coverage": 0.8019559902200489,
-   "inside": 328,
-   "n_banded": 409,
-   "coverage_at_onsets": 0.37037037037037035,
-   "onsets_inside": 10,
-   "median_width": 15.07707221862492
+   "coverage": 0.8119047619047619,
+   "inside": 341,
+   "n_banded": 420,
+   "coverage_at_onsets": 0.4444444444444444,
+   "onsets_inside": 12,
+   "median_width": 16.799690659286476
   },
   "onsets": {
    "n": 27,
-   "caught": 19,
-   "quiet": 292,
-   "quiet_alarmed": 87
+   "caught": 20,
+   "quiet": 303,
+   "quiet_alarmed": 116
   },
   "alarms": {
-   "n": 106,
-   "followed_by_jump": 19,
-   "false_below_5": 21,
-   "false_5_to_10": 18,
-   "false_near_miss": 48
+   "n": 136,
+   "followed_by_jump": 20,
+   "false_below_5": 42,
+   "false_5_to_10": 21,
+   "false_near_miss": 53
   },
   "levels": {
    "Quiet": {
-    "weeks": 213,
-    "followed_by_jump": 8
+    "weeks": 194,
+    "followed_by_jump": 7
    },
    "Watch": {
-    "weeks": 68,
-    "followed_by_jump": 9
+    "weeks": 71,
+    "followed_by_jump": 7
    },
    "Warning": {
-    "weeks": 38,
-    "followed_by_jump": 10
+    "weeks": 65,
+    "followed_by_jump": 13
    }
   },
   "r2": [
-   0.5162134365928195,
-   0.30807084727778483,
-   0.6537853539737596
+   0.4728326997255762,
+   0.25320025582961597,
+   0.6102832527230139
   ],
   "mae": [
-   7.440738355370298,
-   6.199938881712039,
-   8.867474503916798
+   7.264878391818127,
+   5.937198315238147,
+   8.698170326721765
   ],
   "log_r2": [
-   0.3702705748341232,
-   0.23402208442980404,
-   0.4936054393554021
+   0.3933898121773076,
+   0.2377044982125583,
+   0.5274736327938762
   ],
   "models": {
    "ensemble": {
-    "r2": 0.5162134365928195,
-    "mae": 7.440738355370298
+    "r2": 0.4728326997255762,
+    "mae": 7.264878391818127
    },
    "naive": {
-    "r2": 0.22521839196474225,
-    "mae": 7.8904645476772615
+    "r2": 0.227428984657555,
+    "mae": 7.794047619047619
    },
    "linear": {
-    "r2": 0.39561461971327383,
-    "mae": 7.902796651569445
+    "r2": 0.44897633538860326,
+    "mae": 7.55854314719853
    }
   }
  },
@@ -80,28 +80,28 @@
     "n_banded": 2,
     "coverage_at_onsets": null,
     "onsets_inside": 0,
-    "median_width": 1.1777822130743396
+    "median_width": 2.1612588681905445
    },
    "onsets": {
     "n": 0,
     "caught": 0,
     "quiet": 2,
-    "quiet_alarmed": 0
+    "quiet_alarmed": 1
    },
    "alarms": {
-    "n": 0,
+    "n": 1,
     "followed_by_jump": 0,
-    "false_below_5": 0,
+    "false_below_5": 1,
     "false_5_to_10": 0,
     "false_near_miss": 0
    },
    "levels": {
     "Quiet": {
-     "weeks": 2,
+     "weeks": 1,
      "followed_by_jump": 0
     },
     "Watch": {
-     "weeks": 0,
+     "weeks": 1,
      "followed_by_jump": 0
     },
     "Warning": {
@@ -112,320 +112,307 @@
    "r2": null,
    "mae": null,
    "log_r2": null,
-   "models": {
-    "ensemble": {
-     "r2": 0.0,
-     "mae": 0.06259680911890368
-    },
-    "naive": {
-     "r2": 1.0,
-     "mae": 0.0
-    },
-    "linear": {
-     "r2": 1.0,
-     "mae": 0.0
-    }
-   }
+   "models": null
   },
   "Clatsop Beach": {
-   "n": 48,
+   "n": 49,
    "band": {
-    "coverage": 0.8541666666666666,
-    "inside": 41,
-    "n_banded": 48,
+    "coverage": 0.7755102040816326,
+    "inside": 38,
+    "n_banded": 49,
     "coverage_at_onsets": 0.8,
     "onsets_inside": 4,
-    "median_width": 27.87258443981004
+    "median_width": 20.492091451302432
    },
    "onsets": {
     "n": 5,
-    "caught": 4,
-    "quiet": 28,
-    "quiet_alarmed": 8
+    "caught": 5,
+    "quiet": 29,
+    "quiet_alarmed": 10
    },
    "alarms": {
-    "n": 12,
-    "followed_by_jump": 4,
-    "false_below_5": 0,
-    "false_5_to_10": 4,
-    "false_near_miss": 4
+    "n": 15,
+    "followed_by_jump": 5,
+    "false_below_5": 2,
+    "false_5_to_10": 3,
+    "false_near_miss": 5
    },
    "levels": {
     "Quiet": {
-     "weeks": 21,
-     "followed_by_jump": 1
+     "weeks": 19,
+     "followed_by_jump": 0
     },
     "Watch": {
      "weeks": 9,
-     "followed_by_jump": 3
+     "followed_by_jump": 4
     },
     "Warning": {
-     "weeks": 3,
+     "weeks": 6,
      "followed_by_jump": 1
     }
    },
    "r2": [
-    0.5379277876944909,
-    0.3514571981507649,
-    0.6515507872542039
+    0.47839002964821653,
+    0.25021724088449915,
+    0.659912908867705
    ],
    "mae": [
-    6.1744451651349666,
-    4.6533802604349335,
-    7.794778004977852
+    6.200087902071602,
+    4.586777464459428,
+    8.080631425570514
    ],
    "log_r2": [
-    0.6778981472660387,
-    0.4270436369029166,
-    0.8433796168797306
+    0.6089580090328428,
+    0.35739555840181325,
+    0.7705348540241115
    ],
    "models": {
     "ensemble": {
-     "r2": 0.5379277876944909,
-     "mae": 6.1744451651349666
+     "r2": 0.47839002964821653,
+     "mae": 6.200087902071602
     },
     "naive": {
-     "r2": 0.5029714445355709,
-     "mae": 6.033333333333334
+     "r2": 0.5011531592399536,
+     "mae": 6.012244897959184
     },
     "linear": {
-     "r2": 0.5039753959934585,
-     "mae": 5.825253277742767
+     "r2": 0.5385113497925927,
+     "mae": 5.6292210813554915
     }
    }
   },
   "Coos Bay": {
-   "n": 35,
+   "n": 36,
    "band": {
-    "coverage": 0.8857142857142857,
-    "inside": 31,
-    "n_banded": 35,
+    "coverage": 0.75,
+    "inside": 27,
+    "n_banded": 36,
     "coverage_at_onsets": 0.0,
     "onsets_inside": 0,
-    "median_width": 23.314103253262928
+    "median_width": 19.714339450458915
    },
    "onsets": {
     "n": 1,
-    "caught": 1,
-    "quiet": 20,
-    "quiet_alarmed": 7
+    "caught": 0,
+    "quiet": 21,
+    "quiet_alarmed": 10
    },
    "alarms": {
-    "n": 8,
-    "followed_by_jump": 1,
-    "false_below_5": 2,
+    "n": 10,
+    "followed_by_jump": 0,
+    "false_below_5": 5,
     "false_5_to_10": 1,
     "false_near_miss": 4
    },
    "levels": {
     "Quiet": {
-     "weeks": 13,
-     "followed_by_jump": 0
+     "weeks": 12,
+     "followed_by_jump": 1
     },
     "Watch": {
      "weeks": 7,
-     "followed_by_jump": 1
+     "followed_by_jump": 0
     },
     "Warning": {
-     "weeks": 1,
+     "weeks": 3,
      "followed_by_jump": 0
     }
    },
    "r2": [
-    0.7979300828735426,
-    0.6393804928783312,
-    0.9380298115808363
+    0.7257443200512532,
+    0.5901282008499564,
+    0.9143568162140108
    ],
    "mae": [
-    10.854250392551249,
-    5.460758971056369,
-    17.668001911155443
+    12.310288504933018,
+    6.0279528109029235,
+    20.09286447126853
    ],
    "log_r2": [
-    0.867986888557378,
-    0.7239245039062013,
-    0.9510443551980894
+    0.8072429611966807,
+    0.5999227228449271,
+    0.9216556057364884
    ],
    "models": {
     "ensemble": {
-     "r2": 0.7979300828735426,
-     "mae": 10.854250392551249
+     "r2": 0.7257443200512532,
+     "mae": 12.310288504933018
     },
     "naive": {
-     "r2": 0.7081962462802092,
-     "mae": 13.01142857142857
+     "r2": 0.704588051960108,
+     "mae": 13.177777777777777
     },
     "linear": {
-     "r2": 0.6137049849806266,
-     "mae": 14.03339837095568
+     "r2": 0.6299111047256893,
+     "mae": 13.363711847206346
     }
    }
   },
   "Copalis": {
-   "n": 60,
+   "n": 62,
    "band": {
-    "coverage": 0.9333333333333333,
-    "inside": 56,
-    "n_banded": 60,
+    "coverage": 0.9516129032258065,
+    "inside": 59,
+    "n_banded": 62,
     "coverage_at_onsets": 0.0,
     "onsets_inside": 0,
-    "median_width": 15.627709897810798
+    "median_width": 17.34207775644098
    },
    "onsets": {
     "n": 2,
     "caught": 0,
-    "quiet": 51,
-    "quiet_alarmed": 18
+    "quiet": 53,
+    "quiet_alarmed": 23
    },
    "alarms": {
-    "n": 18,
+    "n": 23,
     "followed_by_jump": 0,
-    "false_below_5": 0,
-    "false_5_to_10": 1,
-    "false_near_miss": 17
+    "false_below_5": 1,
+    "false_5_to_10": 3,
+    "false_near_miss": 19
    },
    "levels": {
     "Quiet": {
-     "weeks": 35,
+     "weeks": 32,
      "followed_by_jump": 2
     },
     "Watch": {
-     "weeks": 13,
+     "weeks": 14,
      "followed_by_jump": 0
     },
     "Warning": {
-     "weeks": 5,
+     "weeks": 9,
      "followed_by_jump": 0
     }
    },
    "r2": [
-    0.587421512717798,
-    0.3341217087807836,
-    0.758997934348148
+    0.6413016627308805,
+    0.40343024674973893,
+    0.8008729243986655
    ],
    "mae": [
-    3.4097172101338704,
-    2.6182077061136564,
-    4.258138405730326
+    2.975992277029261,
+    2.230330154331883,
+    3.8116886741385048
    ],
    "log_r2": [
-    0.6968499425984005,
-    0.4842478422790609,
-    0.820978799385399
+    0.7501622076538945,
+    0.5637711772869565,
+    0.8603114898916367
    ],
    "models": {
     "ensemble": {
-     "r2": 0.587421512717798,
-     "mae": 3.4097172101338704
+     "r2": 0.6413016627308805,
+     "mae": 2.975992277029261
     },
     "naive": {
-     "r2": 0.6145367709577076,
-     "mae": 3.183333333333333
+     "r2": 0.621573471160421,
+     "mae": 3.129032258064516
     },
     "linear": {
-     "r2": 0.5969307984114401,
-     "mae": 3.3877677890126128
+     "r2": 0.6203551467465322,
+     "mae": 3.0983110233498024
     }
    }
   },
   "Gold Beach": {
-   "n": 40,
+   "n": 41,
    "band": {
-    "coverage": 0.375,
-    "inside": 15,
-    "n_banded": 40,
+    "coverage": 0.5121951219512195,
+    "inside": 21,
+    "n_banded": 41,
     "coverage_at_onsets": 0.0,
     "onsets_inside": 0,
-    "median_width": 10.349922207009513
+    "median_width": 14.52541958583093
    },
    "onsets": {
     "n": 4,
-    "caught": 2,
-    "quiet": 30,
-    "quiet_alarmed": 15
+    "caught": 3,
+    "quiet": 31,
+    "quiet_alarmed": 22
    },
    "alarms": {
-    "n": 17,
-    "followed_by_jump": 2,
-    "false_below_5": 12,
+    "n": 25,
+    "followed_by_jump": 3,
+    "false_below_5": 19,
     "false_5_to_10": 1,
     "false_near_miss": 2
    },
    "levels": {
     "Quiet": {
-     "weeks": 17,
-     "followed_by_jump": 2
-    },
-    "Watch": {
      "weeks": 10,
      "followed_by_jump": 1
     },
-    "Warning": {
-     "weeks": 7,
+    "Watch": {
+     "weeks": 8,
      "followed_by_jump": 1
+    },
+    "Warning": {
+     "weeks": 17,
+     "followed_by_jump": 2
     }
    },
    "r2": [
-    -0.2082173947938406,
-    -2.8147597367826886,
-    0.20197908017304797
+    -0.2840847706112246,
+    -3.935492305871144,
+    0.276884219284219
    ],
    "mae": [
-    13.14994500756264,
-    8.454116940140725,
-    18.617822019338607
+    12.336329359896073,
+    7.390912577475797,
+    18.13485501286776
    ],
    "log_r2": [
-    -0.7006555501583982,
-    -2.2278829039732964,
-    -0.1160696276672597
+    -0.5413401465935952,
+    -1.9760272688086085,
+    0.0342129301420852
    ],
    "models": {
     "ensemble": {
-     "r2": -0.2082173947938406,
-     "mae": 13.14994500756264
+     "r2": -0.2840847706112246,
+     "mae": 12.336329359896073
     },
     "naive": {
-     "r2": -0.9328271502109515,
-     "mae": 13.309999999999999
+     "r2": -0.92296682963087,
+     "mae": 12.985365853658536
     },
     "linear": {
-     "r2": -0.21773169443133944,
-     "mae": 11.89901373158206
+     "r2": -0.28353345825887355,
+     "mae": 13.147348655811845
     }
    }
   },
   "Kalaloch": {
-   "n": 35,
+   "n": 36,
    "band": {
-    "coverage": 0.9142857142857143,
-    "inside": 32,
-    "n_banded": 35,
+    "coverage": 0.9444444444444444,
+    "inside": 34,
+    "n_banded": 36,
     "coverage_at_onsets": 1.0,
     "onsets_inside": 1,
-    "median_width": 8.842749326407134
+    "median_width": 10.93973690682052
    },
    "onsets": {
     "n": 1,
-    "caught": 0,
-    "quiet": 34,
-    "quiet_alarmed": 7
+    "caught": 1,
+    "quiet": 35,
+    "quiet_alarmed": 8
    },
    "alarms": {
-    "n": 7,
-    "followed_by_jump": 0,
+    "n": 9,
+    "followed_by_jump": 1,
     "false_below_5": 1,
-    "false_5_to_10": 4,
-    "false_near_miss": 2
+    "false_5_to_10": 3,
+    "false_near_miss": 4
    },
    "levels": {
     "Quiet": {
-     "weeks": 28,
-     "followed_by_jump": 1
+     "weeks": 27,
+     "followed_by_jump": 0
     },
     "Watch": {
-     "weeks": 6,
-     "followed_by_jump": 0
+     "weeks": 8,
+     "followed_by_jump": 1
     },
     "Warning": {
      "weeks": 1,
@@ -433,66 +420,66 @@
     }
    },
    "r2": [
-    0.6669468051749834,
-    0.4130700588330058,
-    0.8082415821205992
+    0.6450329902626795,
+    0.2805624661219479,
+    0.8010925874524832
    ],
    "mae": [
-    1.874628983665584,
-    1.279956166999725,
-    2.5466071892044457
+    2.0408342384504796,
+    1.4551628939932741,
+    2.7000285039089467
    ],
    "log_r2": [
-    0.6512372934550538,
-    0.3490219699722984,
-    0.8083701539884549
+    0.62769493611747,
+    0.2983970634744411,
+    0.8033391923626407
    ],
    "models": {
     "ensemble": {
-     "r2": 0.6669468051749834,
-     "mae": 1.874628983665584
+     "r2": 0.6450329902626795,
+     "mae": 2.0408342384504796
     },
     "naive": {
-     "r2": 0.6418698281939961,
-     "mae": 1.7857142857142858
+     "r2": 0.6514732601311319,
+     "mae": 1.7361111111111112
     },
     "linear": {
-     "r2": 0.2947513371908027,
-     "mae": 3.139075546923599
+     "r2": 0.5297537651470333,
+     "mae": 2.1463486318788245
     }
    }
   },
   "Long Beach": {
-   "n": 44,
+   "n": 46,
    "band": {
-    "coverage": 0.8636363636363636,
-    "inside": 38,
-    "n_banded": 44,
+    "coverage": 0.9347826086956522,
+    "inside": 43,
+    "n_banded": 46,
     "coverage_at_onsets": 0.0,
     "onsets_inside": 0,
-    "median_width": 12.780290205309594
+    "median_width": 16.39150846637992
    },
    "onsets": {
     "n": 2,
-    "caught": 2,
-    "quiet": 33,
-    "quiet_alarmed": 5
+    "caught": 1,
+    "quiet": 35,
+    "quiet_alarmed": 4
    },
    "alarms": {
-    "n": 7,
-    "followed_by_jump": 2,
-    "false_below_5": 0,
+    "n": 5,
+    "followed_by_jump": 1,
+    "false_below_5": 1,
     "false_5_to_10": 2,
-    "false_near_miss": 3
+    "false_near_miss": 1
    },
    "levels": {
     "Quiet": {
-     "weeks": 28,
-     "followed_by_jump": 0
+     "weeks": 32,
+     "followed_by_jump": 1
     },
     "Watch": {
-     "weeks": 5,
-     "followed_by_jump": 1
+     "weeks": 3,
+     "followed_by_jump": 0
     },
     "Warning": {
      "weeks": 2,
@@ -500,233 +487,233 @@
     }
    },
    "r2": [
-    0.5030196774778948,
-    0.13143989664978079,
-    0.8355586187530957
+    0.5729684724417599,
+    0.2220349676353651,
+    0.8872355686704492
    ],
    "mae": [
-    4.087408396330747,
-    2.6007599666037344,
-    5.955566146427934
+    3.5765366096938007,
+    2.2858977152265427,
+    5.242153258644911
    ],
    "log_r2": [
-    0.5847455647507727,
-    0.29523143744559627,
-    0.7658259763534077
+    0.6295445815838714,
+    0.3692448826486785,
+    0.8054765362167082
    ],
    "models": {
     "ensemble": {
-     "r2": 0.5030196774778948,
-     "mae": 4.087408396330747
+     "r2": 0.5729684724417599,
+     "mae": 3.5765366096938007
     },
     "naive": {
-     "r2": 0.5020115417201746,
-     "mae": 3.590909090909091
+     "r2": 0.5072796056402613,
+     "mae": 3.5869565217391304
     },
     "linear": {
-     "r2": 0.5241706557242201,
-     "mae": 4.1652309942258
+     "r2": 0.566088166520033,
+     "mae": 3.7442873713799965
     }
    }
   },
   "Newport": {
-   "n": 48,
+   "n": 49,
    "band": {
-    "coverage": 0.4791666666666667,
-    "inside": 23,
-    "n_banded": 48,
-    "coverage_at_onsets": 0.0,
-    "onsets_inside": 0,
-    "median_width": 19.921536299985547
+    "coverage": 0.4897959183673469,
+    "inside": 24,
+    "n_banded": 49,
+    "coverage_at_onsets": 0.3333333333333333,
+    "onsets_inside": 2,
+    "median_width": 22.797947898104116
    },
    "onsets": {
     "n": 6,
     "caught": 5,
-    "quiet": 24,
-    "quiet_alarmed": 8
+    "quiet": 25,
+    "quiet_alarmed": 13
    },
    "alarms": {
-    "n": 13,
+    "n": 18,
     "followed_by_jump": 5,
-    "false_below_5": 6,
+    "false_below_5": 11,
     "false_5_to_10": 1,
     "false_near_miss": 1
    },
    "levels": {
     "Quiet": {
-     "weeks": 17,
+     "weeks": 13,
      "followed_by_jump": 1
     },
     "Watch": {
-     "weeks": 4,
-     "followed_by_jump": 1
+     "weeks": 6,
+     "followed_by_jump": 0
     },
     "Warning": {
-     "weeks": 9,
-     "followed_by_jump": 4
+     "weeks": 12,
+     "followed_by_jump": 5
     }
    },
    "r2": [
-    0.1287320134465253,
-    -0.34806252090504974,
-    0.4100549881977648
+    0.10047524218514059,
+    -0.5024138045731441,
+    0.431878030942078
    ],
    "mae": [
-    22.116001028815905,
-    15.055208934247494,
-    29.794353763610125
+    21.30727488220312,
+    14.010350392701847,
+    29.3384606850755
    ],
    "log_r2": [
-    -0.1321970642543433,
-    -0.8898004689489682,
-    0.2549667128047141
+    -0.07845837532361721,
+    -0.7956008644709368,
+    0.3640816630465711
    ],
    "models": {
     "ensemble": {
-     "r2": 0.1287320134465253,
-     "mae": 22.116001028815905
+     "r2": 0.10047524218514059,
+     "mae": 21.30727488220312
     },
     "naive": {
-     "r2": -0.5228275731168555,
-     "mae": 25.235416666666666
+     "r2": -0.5123267644757332,
+     "mae": 24.848979591836734
     },
     "linear": {
-     "r2": -0.006478164625834504,
-     "mae": 23.27562468321906
+     "r2": 0.14537504950446867,
+     "mae": 22.19956131169147
     }
    }
   },
   "Quinault": {
    "n": 55,
    "band": {
-    "coverage": 0.9272727272727272,
-    "inside": 51,
+    "coverage": 0.9636363636363636,
+    "inside": 53,
     "n_banded": 55,
     "coverage_at_onsets": 1.0,
     "onsets_inside": 5,
-    "median_width": 16.239293825893835
+    "median_width": 18.380144699130287
    },
    "onsets": {
     "n": 5,
     "caught": 5,
     "quiet": 38,
-    "quiet_alarmed": 10
+    "quiet_alarmed": 13
    },
    "alarms": {
-    "n": 15,
+    "n": 18,
     "followed_by_jump": 5,
-    "false_below_5": 0,
-    "false_5_to_10": 1,
-    "false_near_miss": 9
+    "false_below_5": 1,
+    "false_5_to_10": 2,
+    "false_near_miss": 10
    },
    "levels": {
     "Quiet": {
-     "weeks": 28,
+     "weeks": 25,
      "followed_by_jump": 0
     },
     "Watch": {
-     "weeks": 6,
-     "followed_by_jump": 2
+     "weeks": 5,
+     "followed_by_jump": 1
     },
     "Warning": {
-     "weeks": 9,
-     "followed_by_jump": 3
+     "weeks": 13,
+     "followed_by_jump": 4
     }
    },
    "r2": [
-    0.6418665584469431,
-    0.3553188378520574,
-    0.8240477270621828
+    0.6533872614966498,
+    0.3625459997290671,
+    0.8333071264025561
    ],
    "mae": [
-    3.0835523757067596,
-    2.2495398984713986,
-    4.007361420609735
+    3.0003588609471192,
+    2.1659877982412943,
+    3.9255358590763723
    ],
    "log_r2": [
-    0.5922720542039807,
-    0.13019565833435448,
-    0.8614582366638905
+    0.6474078431320932,
+    0.22281272495345628,
+    0.8949055550918171
    ],
    "models": {
     "ensemble": {
-     "r2": 0.6418665584469431,
-     "mae": 3.0835523757067596
+     "r2": 0.6533872614966498,
+     "mae": 3.0003588609471192
     },
     "naive": {
      "r2": 0.6257500399260797,
      "mae": 3.2545454545454544
     },
     "linear": {
-     "r2": 0.5814879763437903,
-     "mae": 3.4505385707679994
+     "r2": 0.586079697249999,
+     "mae": 3.3302589499398114
     }
    }
   },
   "Twin Harbors": {
-   "n": 42,
+   "n": 44,
    "band": {
-    "coverage": 0.9285714285714286,
-    "inside": 39,
-    "n_banded": 42,
+    "coverage": 0.9090909090909091,
+    "inside": 40,
+    "n_banded": 44,
     "coverage_at_onsets": 0.0,
     "onsets_inside": 0,
-    "median_width": 19.671205260831485
+    "median_width": 16.580755544095496
    },
    "onsets": {
     "n": 1,
     "caught": 0,
-    "quiet": 32,
-    "quiet_alarmed": 9
+    "quiet": 34,
+    "quiet_alarmed": 12
    },
    "alarms": {
-    "n": 9,
+    "n": 12,
     "followed_by_jump": 0,
     "false_below_5": 0,
-    "false_5_to_10": 3,
-    "false_near_miss": 6
+    "false_5_to_10": 5,
+    "false_near_miss": 7
    },
    "levels": {
     "Quiet": {
-     "weeks": 24,
+     "weeks": 23,
      "followed_by_jump": 1
     },
     "Watch": {
-     "weeks": 8,
+     "weeks": 10,
      "followed_by_jump": 0
     },
     "Warning": {
-     "weeks": 1,
+     "weeks": 2,
      "followed_by_jump": 0
     }
    },
    "r2": [
-    0.6299138586403217,
-    0.3320440368802577,
-    0.7930731781644549
+    0.608215198201294,
+    0.31350547129558465,
+    0.7962729916321064
    ],
    "mae": [
-    3.8014860770957313,
-    2.7882316635883124,
-    4.924034162585545
+    3.792905149292142,
+    2.746628396641946,
+    4.989456978562536
    ],
    "log_r2": [
-    0.5092407218350244,
-    0.08075460614804174,
-    0.7399454126077929
+    0.4972879167066262,
+    0.1008579126125407,
+    0.7184614776082585
    ],
    "models": {
     "ensemble": {
-     "r2": 0.6299138586403217,
-     "mae": 3.8014860770957313
+     "r2": 0.608215198201294,
+     "mae": 3.792905149292142
     },
     "naive": {
-     "r2": 0.6674189846018749,
-     "mae": 3.5238095238095237
+     "r2": 0.6750181477331191,
+     "mae": 3.5
     },
     "linear": {
-     "r2": 0.5057393732265947,
-     "mae": 4.3354452261368195
+     "r2": 0.6027068223392911,
+     "mae": 3.7576007552088
     }
    }
   }
@@ -737,70 +724,70 @@
    "anchor_date": "2021-12-27",
    "site": "Long Beach",
    "actual_da": 1.0,
-   "predicted_da": 2.4827544689178467,
+   "predicted_da": 1.8471822634776618,
    "naive_prediction": 1.0,
-   "predicted_da_linear": 1.843466671663645,
-   "spike_probability": 0.012943493202328682,
+   "predicted_da_linear": 2.677629114456127,
+   "spike_probability": 0.0376371406018734,
    "spike_alert": false,
-   "band_lo": 0.0,
-   "band_hi": 6.31806657409035,
-   "p_exceed": 0.026
+   "band_lo": 0.27409263389393757,
+   "band_hi": 7.650035855763593,
+   "p_exceed": 0.044
   },
   {
    "date": "2022-01-04",
    "anchor_date": "2021-12-28",
    "site": "Copalis",
    "actual_da": 3.0,
-   "predicted_da": 2.19376277923584,
+   "predicted_da": 2.6769612731513144,
    "naive_prediction": 2.0,
-   "predicted_da_linear": 2.1464835247102094,
-   "spike_probability": 0.0027112450916320086,
+   "predicted_da_linear": 1.1930672132802065,
+   "spike_probability": 0.006803699303418398,
    "spike_alert": false,
-   "band_lo": 0.0,
-   "band_hi": 5.7108286986311265,
-   "p_exceed": 0.022
+   "band_lo": 0.6454124954800666,
+   "band_hi": 10.170990793601005,
+   "p_exceed": 0.048
   },
   {
    "date": "2022-01-04",
    "anchor_date": "2021-12-28",
    "site": "Twin Harbors",
    "actual_da": 3.0,
-   "predicted_da": 1.9683631569851396,
+   "predicted_da": 2.115279611529893,
    "naive_prediction": 2.0,
-   "predicted_da_linear": 5.4258741400395945,
-   "spike_probability": 0.004538246430456638,
+   "predicted_da_linear": 3.3709996953653647,
+   "spike_probability": 0.032577455043792725,
    "spike_alert": false,
-   "band_lo": 0.0,
-   "band_hi": 5.237212353830926,
-   "p_exceed": 0.02
+   "band_lo": 0.39406417934133964,
+   "band_hi": 8.46454348431785,
+   "p_exceed": 0.048
   },
   {
    "date": "2022-01-18",
    "anchor_date": "2022-01-11",
    "site": "Twin Harbors",
    "actual_da": 5.0,
-   "predicted_da": 2.657573024452005,
+   "predicted_da": 2.6244266447300983,
    "naive_prediction": 3.0,
-   "predicted_da_linear": 5.012693748983804,
-   "spike_probability": 0.006138685625046492,
+   "predicted_da_linear": 3.6885613189584205,
+   "spike_probability": 0.04629279673099518,
    "spike_alert": false,
-   "band_lo": 0.0,
-   "band_hi": 6.685400487291183,
-   "p_exceed": 0.028
+   "band_lo": 0.6219036446578257,
+   "band_hi": 10.01138512825885,
+   "p_exceed": 0.048
   },
   {
    "date": "2022-01-19",
    "anchor_date": "2022-01-12",
    "site": "Clatsop Beach",
    "actual_da": 8.2,
-   "predicted_da": 3.7890379428863525,
+   "predicted_da": 4.319229795810747,
    "naive_prediction": 6.4,
-   "predicted_da_linear": 5.358903276763957,
-   "spike_probability": 0.006266341544687748,
+   "predicted_da_linear": 5.912462251970194,
+   "spike_probability": 0.007652081549167633,
    "spike_alert": false,
-   "band_lo": 0.0,
-   "band_hi": 9.062867998494475,
-   "p_exceed": 0.042
+   "band_lo": 1.3803152990120464,
+   "band_hi": 15.16037338003388,
+   "p_exceed": 0.072
   }
  ]
 }

@@ -32,7 +32,8 @@ of it as a forecast input was void, and it beat no control
 | Python (torch, xarray, zarr, CUDA) | conda env `/gscratch/stf/ac283/envs/datect_scratch` |
 
 Every sbatch file in `hyak/` defaults `OAD_ROOT` to `/gscratch/stf/ac283/oad_current`,
-`cd`s there, and runs `/gscratch/stf/ac283/envs/datect_scratch/bin/python`. Jobs run
+`cd`s there, and runs `DATECT_PY` (default
+`/gscratch/stf/ac283/envs/datect_scratch/bin/python`). Jobs run
 `scripts/*.py` relative to `OAD_ROOT`, and `config.py` resolves `data/`, `models/`
 and `outputs/` relative to itself, so `OAD_ROOT` must hold the code and the data
 together. Override it per job with `sbatch --export=ALL,OAD_ROOT=/path/to/oad ...`.
@@ -54,9 +55,8 @@ ls /gscratch/stf/ac283/oad_current/{scripts,src,data,models}   # code and data a
 ```
 
 On a fresh install: clone this repo under `/gscratch/stf/<netid>/`, create a conda
-env with the parent `requirements.txt` plus `oad/requirements.txt`, pass
-`OAD_ROOT=<clone>/oad` to each job, and edit the hardcoded `PYBIN` line in the
-sbatch files to point at your env.
+env with the parent `requirements.txt` plus `oad/requirements.txt`, and pass
+`OAD_ROOT=<clone>/oad` and `DATECT_PY=<env>/bin/python` to each job.
 
 ### Submit jobs
 
@@ -121,7 +121,7 @@ oad/
 ├── README.md                       # this file
 ├── RESULTS.md                      # validated numbers
 ├── config.py                       # hyperparameters, paths, channels
-├── requirements.txt                # torch, zarr, shapely, matplotlib, dask
+├── requirements.txt                # torch, zarr, xarray, netcdf4, shapely, matplotlib, dask
 ├── hyak/
 │   ├── download.sbatch             # ERDDAP download
 │   ├── verify_files.sbatch         # gate: each channel covers enough months
@@ -148,9 +148,9 @@ oad/
 │   ├── 05_evaluate.py              # evaluation figures
 │   ├── 06_summarize_results.py     # numeric summary
 │   ├── 07_cloud_confound.py        # corr(score, valid-pixel fraction)
-│   ├── 08_multistep_forecast.py    # forecastability at lead ∈ {1, 7, 14, 28, 56} days
+│   ├── 08_multistep_forecast.py    # forecastability at lead ∈ {1, 7, 14, 28, 56} frames
 │   ├── make_paper_figures_mae070.py  # regenerates the mae070 paper figures
-│   └── make_poster_assets.py       # study-region map (fig1 of both papers) and schematics
+│   └── make_poster_assets.py       # study-region map (fig1 of both papers; needs the cube) and schematics
 ├── data/                           # (not tracked) raw NetCDFs + cube.zarr
 ├── models/                         # (not tracked) AE checkpoints
 └── outputs/                        # scores + figures (not tracked); only poster_assets/map_cache/ is tracked
@@ -162,7 +162,6 @@ Conventions and gotchas from prior runs; read before modifying the pipeline.
 
 ### Conventions
 
-- **Run everything heavy on Hyak**; the laptop is for editing code and viewing figures.
 - **Keep the defaults**: stride-2 (0.025°), all daily rolling 8-day composites.
   `--anchor-only` is opt-in.
 - **5 regions** in `src/regions.py`: `OVERALL_COAST_REGION` (bbox envelope, listed first)
@@ -188,6 +187,8 @@ Conventions and gotchas from prior runs; read before modifying the pipeline.
   anchor convention. DATect lags by 5 days behind its weekly row (newest score at
   `test_date − 18`);
   see `../docs/PIPELINE_DEEP_DIVE.md`, part 3.
+- **A failed download exits with an error**, so the job stops before it replaces the cube.
+  Submit it again to resume: existing files are skipped.
 - **MPS doesn't support `ConvTranspose3D`**, so on Mac the 3D ConvAE falls back
   to CPU automatically (`_select_device_for_3d`). CUDA on Hyak handles it fine.
 - **Coastal patch bias**: `config.TRAIN_COASTAL_PATCH_MIN_OVERLAP=0.5` makes

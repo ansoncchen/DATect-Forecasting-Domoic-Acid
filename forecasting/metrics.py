@@ -1,9 +1,8 @@
 """
 Shared evaluation metrics.
 
-The evaluation scripts, the API summary and the engine's log line all score
-spike detection through these helpers, so how a spike is counted lives in one
-place.
+The evaluation scripts and the API summary score spike detection through these
+helpers, so how a spike is counted lives in one place.
 
 Detection scores are computed from confusion counts with the same formulas
 scikit-learn uses (e.g. F-beta = (1+b^2)*tp / (b^2*(tp+fn) + (tp+fp))), so they
@@ -41,17 +40,16 @@ def detection_scores(actual_event, predicted_event) -> dict:
     def _ratio(num, den):
         return num / den if den > 0 else 0.0
 
-    recall = _ratio(tp, tp + fn)
     return {
         "tp": tp,
         "fn": fn,
         "fp": fp,
         "tn": tn,
-        "recall": recall,
+        "recall": _ratio(tp, tp + fn),
         "precision": _ratio(tp, tp + fp),
         "f1": _ratio(2 * tp, 1 * (tp + fn) + (tp + fp)),
         "f2": _ratio(5 * tp, 4 * (tp + fn) + (tp + fp)),
-        "fnr": 1.0 - recall,
+        "fnr": _ratio(fn, tp + fn),
         "fpr": _ratio(fp, fp + tn),
     }
 

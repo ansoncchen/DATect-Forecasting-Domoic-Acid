@@ -15,7 +15,7 @@ class _Engine:
     def __init__(self, predicted=5.3, spike_probability=0.02, result=True):
         self.calls, self.predicted, self.prob, self.result = [], predicted, spike_probability, result
 
-    def generate_single_forecast(self, data_path, forecast_date, site, task, model_type):
+    def generate_single_forecast(self, forecast_date, site, task, model_type):
         day = pd.Timestamp(forecast_date)
         self.calls.append((site, day.date().isoformat(), task, model_type))
         if not self.result:
@@ -126,8 +126,11 @@ def test_all_sites_returns_every_site_for_one_week(client):
     body = client.get("/api/forecast/all").json()
     assert body["date"] == config_body["latest_forecast_week"]
     assert [s["site"] for s in body["sites"]] == config_body["sites_north_to_south"]
-    assert len(engine.calls) == 10 and {c[2] for c in engine.calls} == {"regression"}
-    first = body["sites"][0]
+    # One engine call for each beach with a recent result, a reason for every other
+    assert len(engine.calls) == sum(s["error"] is None for s in body["sites"]) > 0
+    assert {c[2] for c in engine.calls} == {"regression"}
+    assert all("No recent result" in s["error"] for s in body["sites"] if s["error"])
+    first = next(s for s in body["sites"] if s["error"] is None)
     assert set(first) == {"site", "anchor_date", "predicted_da", "band", "alert", "last_measurement",
                           "source", "error"}
     assert first["alert"]["level"] in ("Quiet", "Watch", "Warning", None)
@@ -140,7 +143,6 @@ def test_all_sites_rejects_a_malformed_date(client):
     assert client.get("/api/forecast/all", params={"date": "next tuesday"}).status_code == 422
 
 
-
 class _FailsAt(_Engine):
     """Raises for one site, as an engine error would."""
 
@@ -148,10 +150,10 @@ class _FailsAt(_Engine):
         super().__init__(**kw)
         self.site = site
 
-    def generate_single_forecast(self, data_path, forecast_date, site, task, model_type):
+    def generate_single_forecast(self, forecast_date, site, task, model_type):
         if site == self.site:
             raise RuntimeError("engine failed")
-        return super().generate_single_forecast(data_path, forecast_date, site, task, model_type)
+        return super().generate_single_forecast(forecast_date, site, task, model_type)
 
 
 def test_band_only_for_the_ensemble(client):
@@ -203,13 +205,27 @@ def test_enhanced_rejects_unknown_models(client):
 
 def test_all_sites_survives_one_failing_site(client):
     client.use(_FailsAt("Newport", predicted=4.0))
-    response = client.get("/api/forecast/all", params={"date": "2019-06-03"})
+    response = client.get("/api/forecast/all", params={"date": "2023-12-04"})
     assert response.status_code == 200
     sites = {s["site"]: s for s in response.json()["sites"]}
     newport = sites.pop("Newport")
     assert newport["predicted_da"] is None and newport["error"]
-    assert newport["last_measurement"] is not None and newport["anchor_date"] == "2019-05-27"
+    assert newport["last_measurement"] is not None and newport["anchor_date"] == "2023-11-27"
     assert all(s["predicted_da"] == 4.0 and s["error"] is None for s in sites.values())
+
+
+def test_a_busy_engine_answers_503_and_health_still_answers(client, monkeypatch):
+    from backend import api
+
+    engine = client.use(_Engine())
+    monkeypatch.setattr(api, "ENGINE_WAIT_SECONDS", 0.01)
+    with api._engine_lock:  # another request is computing
+        r = client.post("/api/forecast/enhanced", json={"date": "2019-06-03", "site": "Kalaloch"})
+        assert r.status_code == 503 and engine.calls == []
+        assert client.get("/api/forecast/all", params={"date": "2019-06-03"}).status_code == 503
+        assert client.get("/health").status_code == 200
+    client.post("/api/forecast/enhanced", json={"date": "2019-06-03", "site": "Kalaloch"})
+    assert len(engine.calls) == 1 and not api._engine_lock.locked()
 
 
 def test_no_forecast_keeps_the_measurements_and_the_shape(client):

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import Plot from '../../utils/Plot'
+import { PLOT_CONFIG } from '../../utils/plotConfig'
 import Panel from '../ui/Panel'
 import Caution from '../ui/Caution'
 import { getSiteHistory } from '../../services/datect'
@@ -11,7 +12,6 @@ const RANGES = [
   ['2y', '2 yr'],
   ['all', 'All years'],
 ]
-const PLOT_CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'] }
 
 /**
  * Real lab measurements with the forecast each was given a week earlier and its range.
@@ -52,7 +52,7 @@ export default function GroundDataChart({ site, week, forecast, config, loading 
   const stale = !built && shown !== null
 
   if (!forecast) return null
-  const { holdout } = config.windows
+  const { holdout, recent } = config.windows
   const past = forecast.date < config.latestWeek
 
   return (
@@ -66,7 +66,7 @@ export default function GroundDataChart({ site, week, forecast, config, loading 
           </p>
           <p className="text-xs text-gray-500 max-w-3xl mt-1">
             Ticks under the chart mark Watch and Warning weeks. Forecasts before {holdout.start.slice(0, 4)} overlap the years used
-            to tune the model; {holdout.label} was held out when the model was chosen.
+            to tune the model; {holdout.label} was held out when the model was chosen, and {recent.label} came after.
           </p>
         </div>
         <div className="ml-auto flex text-xs border border-gray-300 rounded overflow-hidden divide-x divide-gray-300">

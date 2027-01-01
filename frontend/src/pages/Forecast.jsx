@@ -19,17 +19,11 @@ function storedSite(sites) {
   } catch {
     // storage unavailable
   }
-  return sites[0]
+  return sites.includes('Long Beach') ? 'Long Beach' : sites[0] // sampled often, year after year
 }
 
 export default function Forecast() {
-  const { config, error: configError } = useConfig()
-  if (configError) return <Caution>{configError}</Caution>
-  if (!config) return <p className="text-sm text-gray-500">Loading</p>
-  return <ForecastPage config={config} />
-}
-
-function ForecastPage({ config }) {
+  const { config } = useConfig()
   const [site, setSite] = useState(() => storedSite(config.sites))
   const [week, setWeek] = useState(config.latestWeek)
   const [forecast, setForecast] = useState(null)

@@ -6,9 +6,9 @@ results live in `docs/CORRECTED_NUMBERS.md`; this file holds how to work here.
 ## Quick commands
 
 ```bash
-python3 run_datect.py                         # API (:8000) + frontend (:3000) + browser
+.venv/bin/python run_datect.py                # API (:8000) + frontend (:3000) + browser
 .venv/bin/python -m pytest tests/ -q          # test suite (20-35 s, order-independent)
-cd frontend && npm run lint && npm run build  # frontend checks
+cd frontend && npm run lint && npm test && npm run build
 
 # Data: rebuild final_output.parquet offline (never re-download; see below)
 python scripts/data/rebuild_final_output.py --recompute measurements   # da, pn
@@ -24,15 +24,16 @@ gh workflow run publish-image.yml -f store_tag=store-<commit>          # image, 
 ```
 
 Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install with
-`pip install -r requirements.txt -r requirements-dev.txt`.
+`pip install -r requirements.txt -r requirements-dev.txt -c constraints.txt`: the pins are the
+versions behind the reported numbers.
 
 ## Hard rules
 
 1. **Never re-download ERDDAP data.** MODIS satellite chunks, PDO, ONI and BEUTI all come
    from NOAA ERDDAP, which is too unreliable to re-fetch, and there is no local satellite
-   cache, so `scripts/data/dataset_creation.py` end-to-end would re-download everything. Treat the
-   environmental columns in `data/processed/final_output.parquet` as frozen and use
-   `scripts/data/rebuild_final_output.py` for anything derived from local files.
+   cache. Treat the environmental columns in `data/processed/final_output.parquet` as frozen
+   and use `scripts/data/rebuild_final_output.py` for anything derived from local files. (The
+   code that downloaded them is last at `3aaa2c64`.)
 2. **Heavy compute runs on Hyak** (the precomputed store's Spark build, retrospective/multi-seed/
    ablation evals). The laptop is for editing, tests and the dashboard.
 3. **Leak-free, past-only training is non-negotiable.** A weekly row is labelled with its
@@ -60,7 +61,7 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 - **Measurement parsing** is in `forecasting/measurements.py`: `"<1"` (below detection) is
   LOD/2 = 0.5; PN counts with thousands separators (`"12,345"`) are parsed; dates are
   stripped of whitespace. All three readers (dataset build, evaluation targets, API) use it.
-- **Same-day DA samples:** 1,184 site-days have several samples and 982 of those disagree
+- **Same-day DA samples:** 1,255 site-days have several samples and 1,049 of those disagree
   (Gold Beach 2019-01-24 = [0, 190]; the CSVs record no species or station).
   `load_raw_da_measurements` returns one row per site-day at the **max**, like the weekly
   MAX used everywhere else. Never pick "the first" duplicate: it made the evaluation
@@ -82,8 +83,11 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
   Quiet/Watch/Warning level (`forecasting.metrics.alert_parts`; Watch is the hybrid alert,
   Warning is the classifier at >= 0.35, chosen on validation). The engine computes no
   prediction interval.
-- **A failed leak check stops the run:** `_point_forecast` calls `_verify_no_data_leakage`
-  outside its `try/except`. Keep it there, or a leak would silently drop the point.
+- **A failed leak check or model stops the run.** `_point_forecast` catches nothing: add no
+  `try/except`, or a leak would silently drop the point. Only too little data gives `None`.
+- **Which measurements are scored:** those whose beach already had a third of its measurements by
+  the anchor, the total counted before `config.HISTORY_TOTAL_BEFORE` (2023-12-01). The date is
+  fixed so that adding results never changes which older points are scored.
 - **Track record and reliability** (`backend/track_record.py`): window summaries are computed
   server-side from `results/chronological` joined with `results/conformal_band`; R²/MAE come
   verbatim from the runs' JSON. The dashboard computes no metric in the browser.
@@ -95,36 +99,46 @@ Local Python is `.venv/bin/python` (system `python3` lacks the deps). Install wi
 - **`final_output.parquet`:** lowercase `date`/`site` columns; `date` is a `"MM/DD/YYYY"`
   string (`pd.to_datetime` before joins, `.dt.strftime("%m/%d/%Y")` before writing); 33
   columns including 16 OAD features.
-- **Adding a column in `scripts/data/dataset_creation.py`:** the `final_core_cols` list in `main()` is an
-  allow-list; a new column is silently dropped unless added there (or appended like the
-  `sat_*` / OAD columns).
 - **The decay fill cascades:** each filled week seeds the next gap, so `*_MAX_GAP_WEEKS` does
   not limit fills; only weeks before a site's first measurement become 0.
 - **API handlers are plain `def`** (FastAPI runs them in its thread pool). Model work inside
-  `async def` blocks the event loop for every user. Settings such as task/model travel with
+  `async def` blocks the event loop for every user. `/health` alone is async: it reads only memory
+  and must answer while forecasts hold every thread. Forecasts not in the store are computed one
+  at a time; a request that waits 120 s gets a 503. Settings such as task/model travel with
   each request; the server holds no per-user state (there is no `POST /api/config`).
 - **The precomputed store** (`backend/precomputed.py`, `DATECT_PRECOMPUTED_DIR`): one Delta table
-  (forecasts) built on Spark by `datect_spark/store.sbatch`; other tables in an older store are ignored.
+  (forecasts) built on Spark by `datect_spark/store.sbatch`.
   A row is served only if its `config_hash` matches the running API's: a hash of
   `forecasting/*.py`, `config.py`, `backend/visualizations.py`, `backend/records.py` (how stored
   rows are written: change the row format there, never in `api.py`), the tuned JSON,
-  `final_output.parquet`, the raw DA CSVs, the `DATECT_*` variables the engine reads (except
-  `DATECT_TEMPORAL_HOLDOUT_CUTOFF`), the numpy/pandas/sklearn/xgboost/scipy versions, the CPU architecture and the
+  `final_output.parquet`, the raw DA CSVs, the `DATECT_*` variables those sources name, the numpy/pandas/sklearn/xgboost/scipy versions, the CPU architecture and the
   Python version. Any change there makes the store stale (misses, computed on demand; `/health`
   reports it) until it is rebuilt, and the image build refuses a stale store. The image pins
   those libraries and Python 3.10 to the Hyak Spark env (`constraints.txt`,
   `datect_spark/env-freeze.txt`); change them together. Only the `ensemble` model's forecasts are precomputed.
-- **Live forecasts** (`live/`): `live-update.yml` runs `live/update.py` daily and commits
-  `samples.csv`, `forecasts.csv` and `latest.json` to the `live-data` branch; `/api/live`
-  (`backend/live.py`) reads the last one, so new forecasts need no deploy or store rebuild. The
-  committed dataset stays frozen at 2023: the job builds an extended copy in a temporary folder.
-  `forecasts.csv` is append-only and never edited by hand; only forecasts issued before a
-  result's `first_seen` are scored. A page whose layout changed must raise, never guess.
-  Oregon non-detects count as 0, as in the committed Oregon files. Never commit live results to
-  `data/raw`: that would make the store stale.
-- **Tests:** use the `fast_models` (class-scoped model shrinking, restored afterwards) and
-  `fresh_import` (re-import config modules for one test, originals restored) fixtures in
-  `tests/conftest.py`. Never mutate shared config dicts without restoring them; tests must
+- **One dataset, in two parts.** Committed: results and weekly rows before `config.DATASET_END`
+  (2026-11-30), served from the store and evaluated. After it: the daily update (`live/`).
+  `live-update.yml` runs `live/update.py` and commits `samples.csv`, `forecasts.csv`, `latest.json`
+  (This week) and `weeks.json` (Past weeks after `DATASET_END`) to the `live-data` branch;
+  `backend/live.py` reads the two JSON files, so new forecasts need no deploy or store rebuild. The
+  job builds an extended copy of the dataset in a temporary folder with the same functions.
+  For anchors from `DATASET_END` on, the API serves only that update's Monday `ensemble`
+  forecasts. `forecasts.csv` is append-only and never edited by hand; only forecasts issued before
+  a result's `first_seen` are scored. A page whose layout changed must raise, never guess. Oregon
+  non-detects count as 0, as in the older Oregon files.
+- **To move `DATASET_END`** (about once a year: the daily job refits every week since then, within
+  its 20-minute limit): `add_state_results.py --until <Monday> --samples samples.csv`, set
+  `config.DATASET_END` and `eval_windows.recent_end` in the tuned JSON (a test compares them),
+  then the golden run, the store, the pinned numbers, and a publish. A `weeks.json` made for
+  another `DATASET_END` is ignored. A result published late for an earlier date enters only here;
+  the daily job prints a warning when a page differs from the committed files.
+- **Oregon dates:** results up to November 2023 carry the sampling date, later ones the report
+  date (1 to 6 days after). Satellite, climate, river and algae columns end in 2023 and are empty after.
+- **No forecast on an old result:** the API gives none when the last result is more than
+  `config.MAX_RESULT_AGE_DAYS` (45) before the anchor, on every page and for every year. The
+  evaluations still score every measurement.
+- **Tests:** use the `fast_models` fixture in `tests/conftest.py` (class-scoped model shrinking,
+  restored afterwards). Never mutate shared config dicts without restoring them; tests must
   pass in any file order.
 
 ## Env-var hooks (ablations and experiments)
@@ -135,24 +149,25 @@ subprocess environment (see `scripts/eval/_subprocess.py`):
 | Variable | Effect |
 |---|---|
 | `DATECT_USE_INTERPOLATED_TRAINING` | `false` trains on real DA rows only |
-| `DATECT_TRAIN_REQUIRE_HISTORY` | default `true`: training rows need a last known DA value (each beach's first measured week and the weeks before it are left out); `false` restores them to reproduce earlier numbers |
+| `DATECT_TRAIN_REQUIRE_HISTORY` | default `true`: training rows need a last known DA value (each beach's first measured week in the weekly table and the weeks before it are left out); `false` restores them to reproduce earlier numbers |
 | `DATECT_EXTRA_DROP_FEATURES` | CSV of extra features to drop |
-| `DATECT_TEMPORAL_HOLDOUT_CUTOFF` | holdout start for `eval_paper_metrics --temporal-holdout` (default 2022-01-01) |
 | `DATECT_PRECOMPUTED_DIR` | API only: directory of the precomputed store's Delta table; hits are served, misses computed |
 
-Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `WORKERS`,
-`DATECT_USE_GRANIAN`, `VITE_API_URL`) are documented in `docs/DEPLOYMENT_GUIDE.md`. Set `ALLOWED_ORIGINS` in production.
+Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `DATECT_LIVE_URL`, `ALLOWED_ORIGINS`,
+`PORT`, `DATECT_USE_GRANIAN`, `VITE_API_URL`) are documented in `docs/DEPLOYMENT_GUIDE.md`. Set `ALLOWED_ORIGINS` in production.
 
 ## Evaluation protocol
 
 - **Three chronological windows:** training = pre-anchor data (engine-enforced); validation =
   `[2019-01-01, 2022-01-01)` (tuning objective); holdout = `[2022-01-01, 2024-01-01)`
-  (final report only, never a tuning objective). Defined in the tuned JSON's `eval_windows`.
+  (final report only, never a tuning objective). Defined in the tuned JSON's `eval_windows`,
+  with a fourth, `recent` (2024-01-01 to `DATASET_END`), reported beside the holdout and used for
+  no choice (`docs/FORECAST_EXPERIMENTS.md` §3e).
   Never call the holdout untouched: early development sampled all years (`5e381b35`) and it has
   been read many times to check changes (`docs/CORRECTED_NUMBERS.md`, "How often the holdout has been read").
 - **Headline = deterministic chronological eval** (`scripts/eval/chronological_eval.py`):
   every real DA measurement in the window, no sampling. Confirm with the 5-seed bootstrap
-  (`multi_seed_baseline.py`, seeds 42-46 at 20%). Single-seed R² at N~1,000 is noise-dominated
+  (seeds 42-46 at 20%, run by the golden job). Single-seed R² at N~1,000 is noise-dominated
   (std across seeds ~0.05 pooled, ~0.10 on the holdout rows); never report one seed alone.
 - **The served model has no per-site tuning** (one random forest, shared settings; §3c of
   `docs/FORECAST_EXPERIMENTS.md`). The retired per-site configuration, its weight tuner and
@@ -166,16 +181,16 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
   dashboard reads the first and the last through `GET /api/metrics/summary`.
 - **Error band:** `forecasting/conformal.py` calibrates each forecast only on errors of
   forecasts measured by its anchor; `docs/ERROR_BAND.md` holds the declared protocol. Its
-  input is the all-years run `chronological_eval.py --window 2003-01-01:2024-01-01`,
-  whose pooled metrics are not reported (pre-2019 rows overlap tuning). The API serves the
-  band from that run, so regenerate it whenever the engine's predictions change.
+  input is the all-years run (a step of `scripts/eval/golden_baseline.sbatch`), whose pooled
+  metrics are not reported (pre-2019 rows overlap tuning). The API serves the band from that run
+  and fails without it, so regenerate it whenever the engine's predictions change.
 
 ## Hyak
 
 - SSH alias `klone-login` (ControlMaster; re-auth with `ssh klone-login 'whoami'` when it
   expires). Conda env `/gscratch/stf/ac283/envs/datect_scratch/bin/python` (Python 3.10).
 - Submit sbatch files from the repo root: they `cd "$SLURM_SUBMIT_DIR"` and accept
-  `DATECT_PY`. Prefer `--partition=ckpt --account=stf-ckpt --requeue`; exclusive nodes can
+  `DATECT_PY` (Spark jobs: `DATECT_SPARK_PY`). Prefer `--partition=ckpt --account=stf-ckpt --requeue`; exclusive nodes can
   wait hours on a busy queue, and results do not depend on core count. Keep requests small
   (16 cores, 32 GB): evals peak under 6 GB RSS, and 32 cores / 96 GB sat pending for hours.
   `logs/` must exist (it is tracked) because Slurm opens `--output=logs/...` before the job runs.
@@ -200,13 +215,12 @@ Backend/deploy variables (`DATECT_PRECOMPUTED_DIR`, `ALLOWED_ORIGINS`, `PORT`, `
 | `forecasting/raw_data_forecaster.py` | Raw DA loading, feature frame, observation-order lags, leak-free test rows |
 | `config/tuned_hyperparameters.json`, `forecasting/tuned_config.py` | Every tuned value with its origin, and the loader |
 | `forecasting/metrics.py`, `measurements.py` | Shared spike/bootstrap metrics; raw measurement parsing |
-| `forecasting/oad_features.py` | 16 OAD features (leak-safe R-5 day lag; cloud fractions) |
 | `forecasting/raw_model_factory.py`, `classification_adapter.py` | XGB/RF/Ridge builders; threshold categories and the binary spike classifier |
 | `backend/api.py` | FastAPI: forecasts, track record, history, visualizations, `/api/metrics/summary` |
 | `live/`, `backend/live.py` | The daily update from the states' public result pages, and the API's reader of it |
 | `frontend/` | React + Vite dashboard (trimmed Plotly bundle in `src/utils/Plot.js`) |
-| `scripts/data/dataset_creation.py`, `sources.py` | Full dataset build and its download addresses (see hard rule 1) |
-| `scripts/eval/`, `scripts/data/` | Evaluation, offline data tools |
+| `scripts/data/` | Offline dataset tools: weekly `da`/`pn` (`dataset_creation.py`, imported, not run), the 16 OAD features (`oad_features.py`) |
+| `scripts/eval/` | Evaluation (index in `docs/QUICKSTART_FOR_REVIEWERS.md`) |
 | `datect_spark/` | Spark 4 + Delta + MLflow on Hyak: MODIS -> Delta lake (makes `oad_cloud_fractions.parquet`), the precomputed store (`RESULTS.md`) |
 | `backend/precomputed.py` | The precomputed store: loads its Delta table with deltalake (no JVM) for the API |
 | `backend/band.py`, `backend/track_record.py` | Serve-time error band; track record and per-site reliability summaries |
@@ -223,22 +237,20 @@ is an external baseline; Ridge (`linear`) is a competitor. Training uses real pl
 gap-filled DA rows; evaluation uses real raw measurements only.
 
 **OAD integration (dataset only, not a model input since December 2026):** the AE checkpoint `ae_3d_l32_c4_t4_s42_mae070` scores 5 PNW regions;
-each site maps to one region. Scores are lagged so the centered 8-day composite ends before
-the anchor (newest score at `test_date - 18`: the row's week must end by the anchor, and the
-score stops 5 days before the row), and the in-region valid-pixel fraction is a parallel
-feature because the score rises with it (r ~ 0.4-0.5): it partly tracks clear sky.
+each site maps to one region. Each row uses scores dated 5 days before it or earlier, because the
+8-day composites are centered on their date. The valid-pixel fraction is a parallel feature
+because the score rises with it (r ~ 0.4-0.5): it partly tracks clear sky.
 
 ## Results
 
 All current numbers, their protocol and history are in `docs/CORRECTED_NUMBERS.md`.
-Headline (2022–2023 holdout, every real measurement, commit `6dba3e83`, one random forest
-at every beach, 19 inputs): R² 0.471 [0.249, 0.611], MAE 7.38 ug/g, spike recall 0.857, F2
-0.739, N = 409; the hybrid alert catches 20 of 27 onsets (last known value < 20, measurement
-≥ 20) and alarms on 39% of quiet weeks. With the 44 inputs used until December 2026
-(`edf64987`): R² 0.482, 19 onsets, 30.5% of quiet weeks. Same accuracy, worse alert.
-Training rows need a last known value (`DATECT_TRAIN_REQUIRE_HISTORY`): each beach's first
-measured week, median-imputed, made the forest over-forecast quiet weeks before 2016. The
-over-forecast after large events (2016-2018, holdout) remains.
+Headline (2022–2023 holdout, every real measurement, commit `da845546`, one random forest
+at every beach, 19 inputs): R² 0.473 [0.253, 0.610], MAE 7.26 ug/g, spike recall 0.857, F2
+0.739, N = 420; the hybrid alert catches 20 of 27 onsets (last known value < 20, measurement
+≥ 20) and alarms on 38% of quiet weeks. New years (2024 to November 2026, N = 428): R² 0.216,
+MAE 11.18, no better than the last value (0.231, 10.04), but the alert catches 18 of 20 onsets
+at 25%. Never quote the forecast as beating persistence without this.
+The over-forecast after large events (2016-2018, holdout) remains.
 `tests/test_chronological_eval_smoke.py` pins it, and `tests/test_track_record.py` pins the
 track-record counts served to the dashboard; change them together.
 
@@ -248,7 +260,7 @@ track-record counts served to the dashboard; change them together.
 `docs/FORECAST_EXPERIMENTS.md` (what was tried and failed) · `docs/PIPELINE_DEEP_DIVE.md`
 (engine, dataset, OAD features) · `docs/ERROR_BAND.md` · `docs/QUICKSTART_FOR_REVIEWERS.md`
 (reproducing claims, script index) · `docs/DEPLOYMENT_GUIDE.md` (deploy, Hyak) ·
-`datect_spark/RESULTS.md` · `oad/README.md`, `oad/RESULTS.md`. Longer versions and removed
-code are at commit `aa761b33`.
+`datect_spark/RESULTS.md` · `oad/README.md`, `oad/RESULTS.md`. Longer versions and code
+removed before December 2026 are at commit `aa761b33`.
 
 Before pasting a file path from memory or an old note into an instruction, check it exists.

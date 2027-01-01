@@ -15,4 +15,4 @@ services:
     healthCheckPath: /health
     envVars:
       - key: PORT
-        value: "8080"  # the image's EXPOSE and HEALTHCHECK use 8080
+        value: "8080"  # the image's EXPOSE says 8080

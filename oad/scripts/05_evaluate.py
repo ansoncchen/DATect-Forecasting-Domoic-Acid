@@ -1,5 +1,5 @@
 """
-Produce E1–E5 + sanity figures from scores parquet files.
+Produce E1, E2, E4, E5 + sanity figures from scores parquet files.
 
 Usage:
     python scripts/05_evaluate.py

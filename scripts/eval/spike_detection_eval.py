@@ -1,23 +1,15 @@
 """
-Phase 2: Spike Detection Evaluation
-
-Evaluates each model type's ability to detect DA spike events (crossing 20 µg/g
-from below). Tests the hypothesis that ML significantly outperforms naive
-persistence on spike transitions, even though overall R² is similar.
+Spike detection (DA >= 20 ug/g) by each model, the classifier alone and the served hybrid alert,
+on the sampled retrospective that eval_paper_metrics.py runs or has cached.
 
 Usage (from repository root; Hyak recommended, or locally with cached results):
-    python3 scripts/eval/spike_detection_eval.py [--force-rerun]
+    python3 scripts/eval/spike_detection_eval.py [--seed 123] [--sample-fraction 0.40] [--force-rerun]
 """
 
 import argparse
 import os
-import sys
 import warnings
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
@@ -26,51 +18,12 @@ from _repo import ensure_repo_root
 ensure_repo_root()
 
 import config
+from eval_paper_metrics import DEFAULT_FRACTION, DEFAULT_SEED, MODEL_COLUMNS, load_or_run_retro
 from forecasting.metrics import detection_scores, exceeds
 from forecasting.raw_data_forecaster import load_raw_da_measurements
 
 SPIKE_THRESHOLD = config.SPIKE_THRESHOLD  # 20.0
-OUTPUT_DIR = os.path.join("results", "spike_metrics")
-RETRO_CACHE_DIR = os.path.join("results", "retro")
 WA_SITES = {"Copalis", "Kalaloch", "Quinault", "Twin Harbors", "Long Beach"}
-
-# Model prediction columns available after retrospective runs
-MODEL_CONFIGS = {
-    "ensemble": {"source_run": "xgb", "source_col": "ensemble_prediction"},
-    "xgboost": {"source_run": "xgb", "source_col": "predicted_da"},
-    "rf": {"source_run": "xgb", "source_col": "predicted_da_rf"},
-    "naive": {"source_run": "xgb", "source_col": "naive_prediction"},
-    "linear": {"source_run": "linear", "source_col": "predicted_da_linear"},
-}
-
-
-def load_or_run_retrospective(
-    model_type: str, force_rerun: bool = False
-) -> pd.DataFrame:
-    """Load cached retrospective results or run fresh evaluation."""
-    os.makedirs(RETRO_CACHE_DIR, exist_ok=True)
-    cache_path = os.path.join(RETRO_CACHE_DIR, f"retro_regression_{model_type}.parquet")
-
-    if os.path.exists(cache_path) and not force_rerun:
-        print(f"  Loading cached {model_type} results from {cache_path}")
-        return pd.read_parquet(cache_path)
-
-    print(f"  Running retrospective evaluation for model_type='{model_type}'...")
-    print("  (This may take 15-45 minutes on Hyak)")
-
-    from forecasting.raw_forecast_engine import RawForecastEngine
-
-    engine = RawForecastEngine()
-    results_df = engine.run_retrospective_evaluation(
-        task="regression",
-        model_type=model_type,
-    )
-
-    if results_df is not None and not results_df.empty:
-        results_df.to_parquet(cache_path, index=False)
-        print(f"  Saved {len(results_df)} results to {cache_path}")
-
-    return results_df
 
 
 def identify_spike_transitions(
@@ -250,92 +203,10 @@ def run_threshold_sensitivity(
     return pd.DataFrame(rows)
 
 
-def plot_model_comparison(metrics_df: pd.DataFrame, output_path: str):
-    """Bar chart comparing models on spike detection metrics."""
-    models = metrics_df["model"].values
-    metric_names = ["recall", "precision", "f1", "f2", "transition_recall"]
-    metric_labels = ["Spike Recall", "Spike Precision", "F1", "F2 (recall-weighted)", "Transition Recall"]
-
-    x = np.arange(len(metric_names))
-    width = 0.15
-    n_models = len(models)
-
-    fig, ax = plt.subplots(figsize=(14, 6))
-    colors = ["#2196F3", "#4CAF50", "#FF9800", "#F44336", "#9C27B0"]
-
-    for i, (_, row) in enumerate(metrics_df.iterrows()):
-        vals = [row.get(m, 0) for m in metric_names]
-        offset = (i - n_models / 2 + 0.5) * width
-        bars = ax.bar(x + offset, vals, width, label=row["model"], color=colors[i % len(colors)])
-        # Add value labels
-        for bar, val in zip(bars, vals):
-            if pd.notna(val) and val > 0:
-                ax.text(
-                    bar.get_x() + bar.get_width() / 2,
-                    bar.get_height() + 0.01,
-                    f"{val:.2f}",
-                    ha="center",
-                    va="bottom",
-                    fontsize=7,
-                )
-
-    ax.set_xlabel("Metric")
-    ax.set_ylabel("Score")
-    ax.set_title("Spike Detection Performance by Model\n(actual spike = DA >= 20 µg/g)")
-    ax.set_xticks(x)
-    ax.set_xticklabels(metric_labels, rotation=15, ha="right")
-    ax.legend(loc="upper right")
-    ax.set_ylim(0, 1.15)
-    ax.axhline(y=0, color="black", linewidth=0.5)
-
-    plt.tight_layout()
-    plt.savefig(output_path, dpi=150, bbox_inches="tight")
-    plt.close()
-    print(f"Saved model comparison plot to {output_path}")
-
-
-def plot_threshold_sweep(sweep_df: pd.DataFrame, output_path: str):
-    """Plot threshold sensitivity analysis."""
-    fig, ax = plt.subplots(figsize=(10, 6))
-
-    ax.plot(sweep_df["pred_threshold"], sweep_df["recall"], "o-", label="Recall", linewidth=2)
-    ax.plot(sweep_df["pred_threshold"], sweep_df["precision"], "s-", label="Precision", linewidth=2)
-    ax.plot(sweep_df["pred_threshold"], sweep_df["f1"], "^-", label="F1", linewidth=2)
-    ax.plot(sweep_df["pred_threshold"], sweep_df["f2"], "D-", label="F2 (recall-weighted)", linewidth=2, color="red")
-
-    # Mark the default threshold
-    ax.axvline(x=20, color="gray", linestyle="--", alpha=0.5, label="Default threshold (20)")
-
-    # Mark optimal F2
-    best_f2_idx = sweep_df["f2"].idxmax()
-    best_thresh = sweep_df.loc[best_f2_idx, "pred_threshold"]
-    best_f2_val = sweep_df.loc[best_f2_idx, "f2"]
-    ax.annotate(
-        f"Best F2={best_f2_val:.3f}\nat threshold={best_thresh}",
-        xy=(best_thresh, best_f2_val),
-        xytext=(best_thresh + 3, best_f2_val - 0.1),
-        arrowprops=dict(arrowstyle="->", color="red"),
-        fontsize=9,
-        color="red",
-    )
-
-    ax.set_xlabel("Prediction Decision Threshold (µg/g)")
-    ax.set_ylabel("Score")
-    ax.set_title("Ensemble Spike Detection: Threshold Sensitivity\n(Actual spike always defined as DA >= 20 µg/g)")
-    ax.legend()
-    ax.set_ylim(0, 1.05)
-    ax.grid(alpha=0.3)
-
-    plt.tight_layout()
-    plt.savefig(output_path, dpi=150, bbox_inches="tight")
-    plt.close()
-    print(f"Saved threshold sweep plot to {output_path}")
-
-
 def print_summary(all_metrics: pd.DataFrame, per_site_metrics: pd.DataFrame):
     """Print human-readable summary."""
     print("\n" + "=" * 80)
-    print("PHASE 2: SPIKE DETECTION EVALUATION — SUMMARY")
+    print("SPIKE DETECTION EVALUATION — SUMMARY")
     print("=" * 80)
 
     # --- Confusion matrix breakdown for each model ---
@@ -429,70 +300,24 @@ def print_summary(all_metrics: pd.DataFrame, per_site_metrics: pd.DataFrame):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Phase 2: Spike Detection Evaluation")
+    parser = argparse.ArgumentParser(description="Spike detection evaluation")
     parser.add_argument("--force-rerun", action="store_true", help="Force re-run of retrospective evaluation")
-    parser.add_argument("--seed", type=int, default=None, help="Override random seed (e.g., 123 for independent test set)")
-    parser.add_argument("--sample-fraction", type=float, default=None,
-                        help="Override config.TEST_SAMPLE_FRACTION (e.g. 0.40 for 40%% independent test set)")
+    parser.add_argument("--seed", type=int, default=DEFAULT_SEED, help="Seed that samples the test points")
+    parser.add_argument("--sample-fraction", type=float, default=DEFAULT_FRACTION,
+                        help="Fraction of valid points sampled per site")
     args = parser.parse_args()
-
-    # Override seed before any engine initialization
-    if args.seed is not None:
-        config.RANDOM_SEED = args.seed
-        print(f"Using seed={args.seed} (independent test set)")
-
-    if args.sample_fraction is not None:
-        config.TEST_SAMPLE_FRACTION = args.sample_fraction
-        print(f"Using sample_fraction={args.sample_fraction} (overrides config default of {config.TEST_SAMPLE_FRACTION})")
-    print(f"Test sample fraction: {config.TEST_SAMPLE_FRACTION}")
-
-    seed_suffix = f"_seed{config.RANDOM_SEED}" if config.RANDOM_SEED != 42 else ""
-
-    # Use seed-specific output and cache directories
-    global OUTPUT_DIR, RETRO_CACHE_DIR
-    OUTPUT_DIR = os.path.join("results", f"spike_metrics{seed_suffix}")
-    RETRO_CACHE_DIR = os.path.join("results", f"retro{seed_suffix}")
+    output_dir = os.path.join("results", f"spike_metrics_seed{args.seed}")
 
     warnings.filterwarnings("ignore", category=RuntimeWarning)
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    os.makedirs(output_dir, exist_ok=True)
 
     # Load raw DA for spike transition identification
     print("Loading raw DA measurements...")
     raw_da = load_raw_da_measurements()
     raw_da["date"] = pd.to_datetime(raw_da["date"])
 
-    # Run/load retrospective evaluations
-    # Run 1: model_type="xgb" saves four columns: XGB, RF, naive, and ensemble.
-    #         naive_prediction is computed as a standalone external baseline (w_naive=0.0
-    #         everywhere, so it does NOT contribute to ensemble_prediction).
-    # Run 2: model_type="linear" gives linear predictions
-    print("\nLoading retrospective results...")
-    print("  Run 1: XGB run (saves XGB, RF, naive, and ensemble columns; naive is external baseline, not blended)...")
-    xgb_results = load_or_run_retrospective("xgb", force_rerun=args.force_rerun)
-    print("  Run 2: Linear...")
-    linear_results = load_or_run_retrospective("linear", force_rerun=args.force_rerun)
-
-    if xgb_results is None or xgb_results.empty:
-        print("ERROR: No retrospective results available. Run on Hyak first.")
-        sys.exit(1)
-
-    # Ensure date columns are datetime
-    for df in [xgb_results, linear_results] if linear_results is not None else [xgb_results]:
-        df["date"] = pd.to_datetime(df["date"])
-
-    # Merge linear predictions into main results
-    results = xgb_results.copy()
-    if linear_results is not None and not linear_results.empty:
-        # linear run has predicted_da_linear; but predicted_da was overwritten to linear
-        # We need the predicted_da_linear column from the linear run
-        if "predicted_da_linear" in linear_results.columns:
-            linear_preds = linear_results[["date", "site", "predicted_da_linear"]].copy()
-        else:
-            # predicted_da in linear run IS the linear prediction
-            linear_preds = linear_results[["date", "site", "predicted_da"]].rename(
-                columns={"predicted_da": "predicted_da_linear"}
-            )
-        results = results.merge(linear_preds, on=["date", "site"], how="left", suffixes=("", "_lin"))
+    results = load_or_run_retro(args.seed, args.sample_fraction, args.force_rerun)
+    results["date"] = pd.to_datetime(results["date"])
 
     # Identify spike transitions
     print("\nIdentifying spike transitions in test set...")
@@ -509,15 +334,8 @@ def main():
     all_metrics = []
     per_site_metrics = []
 
-    for model_name, cfg in MODEL_CONFIGS.items():
-        col = cfg["source_col"]
-        if col not in results.columns:
-            print(f"  Skipping {model_name}: column '{col}' not available")
-            continue
-
+    for model_name, col in MODEL_COLUMNS.items():
         valid = results[results[col].notna()].copy()
-        if len(valid) == 0:
-            continue
 
         # Overall metrics
         metrics = compute_spike_metrics(valid["actual_da"].values, valid[col].values)
@@ -570,20 +388,15 @@ def main():
     per_site_df = pd.DataFrame(per_site_metrics)
 
     # Save metrics
-    all_metrics_df.to_csv(os.path.join(OUTPUT_DIR, "spike_metrics_by_model.csv"), index=False)
-    per_site_df.to_csv(os.path.join(OUTPUT_DIR, "per_site_metrics.csv"), index=False)
+    all_metrics_df.to_csv(os.path.join(output_dir, "spike_metrics_by_model.csv"), index=False)
+    per_site_df.to_csv(os.path.join(output_dir, "per_site_metrics.csv"), index=False)
 
     # Threshold sensitivity for ensemble
     if "ensemble_prediction" in results.columns:
         print("\nRunning threshold sensitivity analysis for ensemble...")
         valid_ens = results[results["ensemble_prediction"].notna()]
         sweep_df = run_threshold_sensitivity(valid_ens, "ensemble_prediction")
-        sweep_df.to_csv(os.path.join(OUTPUT_DIR, "threshold_sweep.csv"), index=False)
-        plot_threshold_sweep(sweep_df, os.path.join(OUTPUT_DIR, "threshold_sweep.png"))
-
-    # Visualizations
-    print("\nGenerating comparison plots...")
-    plot_model_comparison(all_metrics_df, os.path.join(OUTPUT_DIR, "model_comparison.png"))
+        sweep_df.to_csv(os.path.join(output_dir, "threshold_sweep.csv"), index=False)
 
     # Summary
     print_summary(all_metrics_df, per_site_df)

@@ -5,14 +5,6 @@ import { getSummary } from '../services/datect'
 import { formatPct, formatValue } from '../lib/format'
 import { siteReliability } from '../lib/risk'
 import Panel from '../components/ui/Panel'
-import Caution from '../components/ui/Caution'
-
-export default function About() {
-  const { config, error } = useConfig()
-  if (error) return <Caution>{error}</Caution>
-  if (!config) return <p className="text-sm text-gray-500">Loading</p>
-  return <AboutPage config={config} />
-}
 
 function Section({ title, children }) {
   return (
@@ -23,7 +15,8 @@ function Section({ title, children }) {
   )
 }
 
-function AboutPage({ config }) {
+export default function About() {
+  const { config } = useConfig()
   const [summary, setSummary] = useState(null)
   const [failed, setFailed] = useState(false)
 
@@ -40,7 +33,7 @@ function AboutPage({ config }) {
   const threshold = config.spikeThreshold
   const holdout = summary?.reliability?.holdout
   const holdoutLabel = config.windows.holdout.label
-  const mae = summary?.headline?.overall?.mae
+  const mae = holdout?.overall.mae
   const weakSites = holdout ? config.sites.filter((s) => siteReliability(holdout.perSite[s]) === 'weak') : []
 
   return (
@@ -56,14 +49,14 @@ function AboutPage({ config }) {
         <p>
           DATect is a research project that forecasts next week&apos;s toxin level at beaches on the Washington and
           Oregon coast. Every day it reads the states&apos; newest lab results and makes new forecasts. The Past weeks
-          page shows how it would have done from 2003 to 2023.
+          page shows how it would have done since 2003.
         </p>
       </Section>
 
       <Section title="How to read a forecast">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            <span className="font-medium">How much toxin next week?</span> The forecast and its likely range: across all
+            <span className="font-medium">How much toxin that week?</span> The forecast and its likely range: across all
             sites, about {formatPct(config.bandLevel)} of measurements land inside that range.
           </li>
           <li>
@@ -112,8 +105,8 @@ function AboutPage({ config }) {
       <Section title="Limits">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            Some beaches have no current forecast, because no recent lab result is public for them. Results are missing for
-            Oregon from December 2023 to early November 2025.
+            Some beaches have no current forecast, because no recent lab result is public for them. Newer Oregon results are
+            dated by the lab report, a few days after the sample was taken.
           </li>
           {weakSites.length > 0 && (
             <li>

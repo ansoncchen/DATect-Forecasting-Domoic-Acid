@@ -26,9 +26,10 @@ Code: `forecasting/conformal.py`, `scripts/eval/conformal_band_eval.py`,
 
 ## Inputs
 
-One chronological retrospective over every real DA measurement:
+One chronological retrospective over every real DA measurement, a step of
+`scripts/eval/golden_baseline.sbatch`:
 
-    python scripts/eval/chronological_eval.py --window 2003-01-01:2024-01-01
+    python scripts/eval/chronological_eval.py --window 2003-01-01:2026-11-30
 
 Its 2019-2023 rows must equal the committed headline predictions exactly
 (`parity_with_committed` in `band_eval.json`).
@@ -79,13 +80,14 @@ numbers were not computed before this commit.
 
 ## Results
 
-### Current (`6dba3e83`, 2026-12-25)
+### Current (`da845546`, 2026-12-31)
 
 `6dba3e83` left the model only past toxin results and the calendar
 ([`CORRECTED_NUMBERS.md`](CORRECTED_NUMBERS.md), "Past toxin results and the calendar only"),
 which changes the forecasts and so their errors. The band was re-calibrated with the protocol
-above, unchanged. Hyak job 44715784 ran the all-years retrospective: 3,510 forecasts, whose 635
-validation and 409 holdout rows equal the committed headline predictions exactly.
+above, unchanged. The dataset then grew to November 2026, and Hyak job 44993793 repeated the run:
+3,949 forecasts, whose 635 validation and 420 holdout rows equal the committed headline predictions
+exactly. The choice made on validation is the same.
 
 | Error window | Mondrian | 80% coverage | Interval score (log1p) |
 |---|---|---:|---:|
@@ -100,27 +102,30 @@ Four variants are within 0.03 of 0.80; the rule again picks the lowest interval 
 recent 250 errors with Mondrian calibration. The alert threshold is P(DA >= 20) >= 0.072 (22.2%
 of validation quiet weeks; hybrid alert 22.6%).
 
-| Nominal | Validation (N = 635) | Holdout (N = 409) |
-|---:|---:|---:|
-| 50% | 0.515 | 0.506 |
-| **80%** | **0.798** | **0.809** |
-| 90% | 0.907 | 0.914 |
-| Median width of the 80% band | 11.5 µg/g | 16.9 µg/g |
+| Nominal | Validation (N = 635) | Holdout (N = 420) | New years, 2024 to November 2026 (N = 428) |
+|---:|---:|---:|---:|
+| 50% | 0.515 | 0.510 | 0.477 |
+| **80%** | **0.798** | **0.812** | **0.762** |
+| 90% | 0.907 | 0.917 | 0.874 |
+| Median width of the 80% band | 11.5 µg/g | 16.8 µg/g | 10.2 µg/g |
 
-Holdout coverage by predicted category: 0.783 below 5 (N = 157), 0.837 from 5 to 20 (N = 184),
-0.794 from 20 up (N = 68). By site it is still uneven: 0.50 at Gold Beach and at Newport,
-0.74–0.96 at the other sites with more than two rows. At onsets the band contains the
+Holdout coverage by predicted category: 0.791 below 5 (N = 163), 0.836 from 5 to 20 (N = 189),
+0.794 from 20 up (N = 68). By site it is still uneven: 0.51 at Gold Beach, 0.49 at Newport,
+0.75–0.96 at the other sites with more than two rows. At onsets the band contains the
 measurement 12 times in 27 (0.44).
 
+On the new years, which no choice used, the band is a little too narrow: 0.807 below 5 (N = 270), 0.670 from 5
+to 20 (N = 97), 0.705 from 20 up (N = 61); 0.40 at Newport and 0.57 at Gold Beach; 5 of 20 onsets.
+
 **One-model test: the classifier stays.** On the holdout the band's P(DA >= 20) >= 0.072 catches
-17 of 27 onsets at 42.8% quiet alarms (hybrid alert: 20 at 39.0%); onset AUC 0.684 vs 0.705,
-difference −0.021 [−0.116, +0.070]. All three conditions fail: the interval's lower bound is
-below −0.05, 19 onsets were required, and the alarms are 3.8 points higher where 2 were allowed.
-The gap in AUC is the smallest of the four runs, because the classifier got worse.
+17 of 27 onsets at 42.9% quiet alarms (hybrid alert: 20 at 38.3%); onset AUC 0.687 vs 0.710,
+difference −0.024 [−0.120, +0.068]. All three conditions fail: the interval's lower bound is
+below −0.05, 19 onsets were required, and the alarms are 4.6 points higher where 2 were allowed.
+On the new years the band catches 11 of 20 onsets at 16.1% (hybrid alert: 18 at 25.1%), AUC 0.737 vs 0.884.
 
 ### Earlier runs
 
-The same protocol was run three times before, and the classifier stayed each time. The long
+The same protocol was run four times before, and the classifier stayed each time. The long
 tables of the first two are at `git show aa761b33:docs/ERROR_BAND.md`.
 
 | Run | Chosen variant | Holdout 80% coverage | Band's onsets caught (hybrid alert) | Onset AUC, band − classifier |
@@ -128,20 +133,19 @@ tables of the first two are at `git show aa761b33:docs/ERROR_BAND.md`.
 | `595ab4a4`, per-site configuration | 500 errors, no Mondrian | 0.802 | 16 (19) | −0.027 [−0.126, +0.067] |
 | `1c9206c6`, random forest | 250 errors, Mondrian | 0.812 | 17 (20) | −0.068 [−0.179, +0.036] |
 | `edf64987`, training rows with a last value | 250 errors, Mondrian | 0.807 | 16 (19) | −0.088 [−0.201, +0.021] |
+| `6dba3e83`, past toxin results only | 250 errors, Mondrian | 0.809 | 17 (20) | −0.021 [−0.116, +0.070] |
 
 ## Serving
 
 The dashboard shows this band with every forecast (`backend/band.py`):
 
-- **Error history:** `results/chronological/chronological_regression_ensemble_20030101_20240101.parquet`,
-  the all-years run above. A forecast anchored at *t* is calibrated by the rows of that
+- **Error history:** `results/chronological/chronological_regression_ensemble_20030101_20261130.parquet`,
+  the all-years run above (the end is `config.DATASET_END`; without the file no `ensemble` forecast is served). A forecast anchored at *t* is calibrated by the rows of that
   run measured on or before *t*, exactly as `past_residual_bands` selects them;
-  `tests/test_conformal.py` checks every banded forecast (3,480) against
+  `tests/test_conformal.py` checks every banded forecast against
   `band_predictions.parquet`: the same errors and P(DA >= 20), and edges equal to within
   1e-12 (`expm1`/`log1p` differ in the last bits across platforms).
-- **Variant:** read from `band_eval.json` (`selection.chosen`): since `1c9206c6` the most
-  recent 250 errors with Mondrian calibration, 80%, chosen again at `edf64987` and `6dba3e83` (first run:
-  500 errors, no Mondrian).
+- **Variant:** read from `band_eval.json` (`selection.chosen`).
   `backend/band.py` keeps one error history per predicted category and selects errors
   exactly as `past_residual_bands` does: same-category errors known by the anchor if
   there are at least 30, else all errors, then the most recent 250. It lives in
@@ -151,5 +155,4 @@ The dashboard shows this band with every forecast (`backend/band.py`):
 - **Category chances** (`forecasting.conformal.category_probabilities`) spread the same
   errors over [0,5) [5,20) [20,40) [40,inf); they are the line's, not the alert's.
 - **Keep it current:** the history holds the engine's own forecasts, so it must be
-  regenerated (one Hyak run of the command under Inputs) whenever the engine's
-  predictions change, as for the golden baseline.
+  regenerated (a golden run) whenever the engine's predictions change.

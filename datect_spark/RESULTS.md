@@ -26,13 +26,13 @@ flowchart TB
   bronze --> silver["silver<br/>dedup, 4-channel cube<br/>Z-ordered"]
   silver --> gold["gold<br/>region valid fractions"]
   nc --> zarr["cube.zarr"] --> ae["3D conv autoencoder"] --> oad["OAD anomaly scores"]
-  gold --> features["final_output.parquet<br/>10 sites × 1,095 weeks"]
+  gold --> features["final_output.parquet<br/>12,318 site-weeks"]
   oad --> features
   csv --> features
   env --> features
   features --> engine["Forecast engine<br/>leak-free, retrains per anchor"]
   engine -- joblib --> evals["Evaluation<br/>golden baselines"]
-  engine -- Spark tasks --> pre["Precompute<br/>10,950 forecasts"]
+  engine -- Spark tasks --> pre["Precompute<br/>12,318 forecasts"]
   pre --> mlflow[("MLflow<br/>model registry")]
   pre --> table[("Delta<br/>gold/forecasts")]
   mlflow -. model_version .-> table
@@ -137,10 +137,9 @@ one Delta table. The API loads it with `deltalake` (no JVM) into memory at start
 row carries a config hash of the code, settings, data and library versions; a row whose
 hash differs from the running code is ignored and the forecast is computed instead.
 
-**The current store** holds 10,950 forecasts (10 sites × 1,095 Mondays, 2003-01-06 to
-2023-12-25, the served model). It was built at `edf64987` (job 43283814, 1 h 17 min; 50 of
-50 sampled entries equal a fresh run) and has been live since 2026-11-17. The measurements
-below are from the first build (job 42764310), when each week stored two outputs,
+**The store built at `edf64987`** held 10,950 forecasts (10 sites × 1,095 Mondays, 2003-01-06 to
+2023-12-25, the then-served model; job 43283814, 1 h 17 min; 50 of 50 sampled entries equal a
+fresh run). Today's grid is the dataset's 12,318 site-weeks, to 2026-11-23. The measurements below are from the first build (job 42764310), when each week stored two outputs,
 regression and a since-removed classification.
 
 **First build.** 21,900 entries, 0 errors. 220 of them are early
@@ -238,4 +237,5 @@ sbatch $L --export=ALL,STEPS="forecasts parity save" datect_spark/store.sbatch
 ```
 
 Results: `results/spark_lake/` (MODIS), `results/serving/` (first build, parity, latency)
-and `results/store/` (the old file cache's move into the store: 29 of 29 responses equal).
+and `results/store/` (the old file cache's move into the store: 29 of 29 responses equal;
+files at commit `aa761b33`).

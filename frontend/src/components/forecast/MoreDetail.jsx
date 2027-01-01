@@ -9,13 +9,10 @@ import { featureLabel } from '../../lib/featureNames'
 const GRAY_RAMP = ['#e5e7eb', '#9ca3af', '#4b5563', '#111827']
 const TOP_DRIVERS = 5
 
-function Tile({ title, help, foot, children }) {
+function Tile({ title, foot, children }) {
   return (
     <div className="border border-gray-200 rounded p-4">
-      <div className="text-xs text-gray-500" title={help}>
-        {title}
-        {help && <span className="ml-1 cursor-help underline decoration-dotted">?</span>}
-      </div>
+      <div className="text-xs text-gray-500">{title}</div>
       <div className="mt-1">{children}</div>
       {foot && <div className="mt-2 text-[11px] leading-snug text-gray-500">{foot}</div>}
     </div>
@@ -29,7 +26,6 @@ function CategoryChances({ forecast, summary, config }) {
   return (
     <Tile
       title="Category chances (from the range)"
-      help="Share of past forecast errors that would put next week in each category."
       foot={
         ready && (
           <>
@@ -53,6 +49,9 @@ function CategoryChances({ forecast, summary, config }) {
               </span>
             ))}
           </div>
+          <p className="mt-2 text-[11px] leading-snug text-gray-500">
+            Share of past forecast errors that would put the week in each category.
+          </p>
         </>
       ) : (
         <span className="text-sm text-gray-500">No range for this forecast</span>
@@ -81,7 +80,7 @@ function Drivers({ forecast }) {
 }
 
 /**
- * What stands behind this week's forecast, one click away. Accuracy is on the Track record page.
+ * What stands behind the chosen week's forecast, one click away. Accuracy is on the Track record page.
  * @param {{ forecast: import('../../services/contract').Forecast,
  *   summary: import('../../services/contract').Summary | null,
  *   config: import('../../services/contract').Config, loading: boolean }} props

@@ -1,9 +1,8 @@
-import * as copy from './copy'
 import { describe, it, expect } from 'vitest'
 import {
   trackRecordText, siteRecordText, bandVsAlertText,
   scoreCaption, levelCutoffsText, classifierConditionText, recentValuesText, jumpDefinition,
-  alertPlain, levelRecordPlain, weakSiteText, rangeAtRisesText,
+  alertPlain, levelRecordPlain, weakSiteText, rangeAtRisesText, forecastConditionText, falseAlarmText, liveScoreText,
 } from './copy'
 
 const overall = {
@@ -34,6 +33,21 @@ describe('rangeAtRisesText', () => {
   })
 })
 
+describe('falseAlarmText', () => {
+  it('states the rises caught and the weeks alarmed without one', () => {
+    expect(falseAlarmText({ onsets: { n: 27, caught: 19, quiet: 292, quietAlarmed: 87 } }, L)).toBe(
+      'The alert gives many false alarms: in 2022–2023 it caught 19 of 27 sudden rises, but also went off in 87 of 292 weeks without one.')
+  })
+})
+
+describe('forecastConditionText', () => {
+  it('keeps the API state when the rounded values read equal', () => {
+    expect(forecastConditionText(11.96, 12, false)).toBe('Forecast just under 12 µg/g')
+    expect(forecastConditionText(11.9, 12, false)).toBe('Forecast 11.9 < 12 µg/g')
+    expect(forecastConditionText(12, 12, true)).toBe('Forecast 12.0 ≥ 12 µg/g')
+  })
+})
+
 describe('bandVsAlertText', () => {
   it('contrasts the range with the classifier score, with no claim the data does not back', () => {
     const t = bandVsAlertText({ bandPExceed: 0.064, alert: { probability: 0.223, reason: null } }, 20)
@@ -57,7 +71,7 @@ describe('bandVsAlertText', () => {
 
 describe('score sentences', () => {
   it('captions the score as a score, not a chance', () => {
-    expect(scoreCaption(20)).toBe('classifier score for 20 µg/g or more next week. Not a calibrated chance.')
+    expect(scoreCaption(20)).toBe('classifier score for 20 µg/g or more that week. Not a calibrated chance.')
   })
   it('lists the cutoffs from config, leaving out levels with none', () => {
     const levels = [
@@ -122,10 +136,10 @@ describe('plain-language helpers', () => {
 describe('liveScoreText', () => {
   const none = { n: 0, since: '2026-12-26', mae: null, maeLastValue: null, rises: 0, risesCaught: 0, alarms: 0, alarmsFollowed: 0 }
   it('claims nothing before the first result', () => {
-    expect(copy.liveScoreText(none, 20)).toHaveLength(1)
+    expect(liveScoreText(none, 20)).toHaveLength(1)
   })
   it('compares with repeating the last result and warns while there are few', () => {
-    const text = copy.liveScoreText({ ...none, n: 12, mae: 9.04, maeLastValue: 7.5, rises: 2, risesCaught: 1, alarms: 5, alarmsFollowed: 1 }, 20).join(' ')
+    const text = liveScoreText({ ...none, n: 12, mae: 9.04, maeLastValue: 7.5, rises: 2, risesCaught: 1, alarms: 5, alarmsFollowed: 1 }, 20).join(' ')
     expect(text).toContain('off by 9.0 µg/g on average. Repeating the last result would have been off by 7.5')
     expect(text).toContain('caught 1 of 2 sudden rises')
     expect(text).toContain('1 of its 5 alarms')

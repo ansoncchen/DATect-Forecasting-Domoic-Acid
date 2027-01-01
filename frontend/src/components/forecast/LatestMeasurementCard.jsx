@@ -3,7 +3,7 @@ import Panel from '../ui/Panel'
 import Caution from '../ui/Caution'
 import { RED } from '../../lib/colors'
 import { daysBetween, formatAge, formatDate, formatValue } from '../../lib/format'
-import { isStale, noMeasurementText } from '../../lib/risk'
+import { isStale } from '../../lib/risk'
 
 /**
  * The last real lab measurements and how old they are.
@@ -18,7 +18,7 @@ export default function LatestMeasurementCard({ forecast, config }) {
     return (
       <Panel className="p-5">
         <h2 className="text-sm font-semibold text-gray-900">What was measured last?</h2>
-        <p className="mt-2 text-sm text-gray-700">{noMeasurementText(forecast)}</p>
+        <p className="mt-2 text-sm text-gray-700">Measurements unavailable for this forecast</p>
       </Panel>
     )
   }
@@ -41,8 +41,8 @@ export default function LatestMeasurementCard({ forecast, config }) {
       </div>
       {anchorDate && isStale(lastMeasurement.date, anchorDate) && (
         <Caution>
-          <span className="font-medium">No recent sample.</span> Without one the forecast leans on ocean conditions and
-          this site&apos;s history; give it less weight.
+          <span className="font-medium">No recent sample.</span> Without one the forecast leans on older results and
+          the time of year; give it less weight.
         </Caution>
       )}
       {rows.length > 0 && (

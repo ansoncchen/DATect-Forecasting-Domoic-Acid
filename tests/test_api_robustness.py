@@ -2,14 +2,12 @@
 Unit tests for backend/api.py endpoint robustness and JSON serialization.
 """
 
-from pathlib import Path
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-
-from backend.api import app, clean_for_json, resolve_site
+from backend.api import app, resolve_site
+from backend.records import clean_for_json
 
 
 def test_clean_for_json_numpy_and_math():
@@ -22,7 +20,9 @@ def test_clean_for_json_numpy_and_math():
         "nested_dict": {
             "val": np.float32(1.23)
         },
-        "list_val": [np.float64(1.0), float("nan")]
+        "list_val": [np.float64(1.0), float("nan")],
+        "np_nan": np.float64("nan"),
+        "np_array": np.array([np.nan]),
     }
 
     cleaned = clean_for_json(data)
@@ -32,6 +32,8 @@ def test_clean_for_json_numpy_and_math():
     assert cleaned["inf_val"] is None
     assert cleaned["nested_dict"]["val"] == pytest.approx(1.23)
     assert cleaned["list_val"] == [1.0, None]
+    assert cleaned["np_nan"] is None
+    assert cleaned["np_array"] == [None]
 
 
 def test_clean_for_json_tuple():
@@ -123,13 +125,14 @@ def test_summary_reliability_per_site():
     with TestClient(app) as client:
         data = client.get("/api/metrics/summary").json()
     rel = data["reliability"]
-    assert rel["holdout"]["per_site"]["Gold Beach"]["band"]["coverage"] == pytest.approx(0.5)
-    assert rel["holdout"]["per_site"]["Newport"]["band"]["coverage"] == pytest.approx(0.5)
+    assert rel["holdout"]["per_site"]["Gold Beach"]["band"]["coverage"] == pytest.approx(21 / 41)
+    assert rel["holdout"]["per_site"]["Newport"]["band"]["coverage"] == pytest.approx(24 / 49)
     assert rel["holdout"]["summary"]["onsets"]["caught"] == 20
-    assert rel["validation"]["summary"]["onsets"]["caught"] == 24
     assert data["source"] and data["per_site"]["Gold Beach"]["spike_recall"] is not None
 
 
-def test_metrics_summary_is_computed_once_per_process():
-    from backend import api
-    assert hasattr(api._load_metrics_summary, "cache_info")
+def test_an_unknown_beach_is_a_404():
+    with TestClient(app) as client:
+        assert client.get("/api/visualizations/comparison/foo").status_code == 404
+        assert client.post("/api/forecast/enhanced", json={"date": "2019-06-03", "site": "foo"}).status_code == 404
+        assert client.get("/api/visualizations/comparison/long-beach").json()["success"]

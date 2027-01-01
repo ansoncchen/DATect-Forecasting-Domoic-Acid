@@ -2,8 +2,9 @@
 Multi-step-ahead forecastability sweep.
 
 Same Lasso(lags 1-4) protocol as E4, but predict y[t + h] instead of y[t].
-Sweep h ∈ {1, 7, 14, 28, 56} days. h=1 reproduces existing E4 (1-day-ahead,
-which is largely trivial given 8-day rolling composites). h ≥ 8 is the
+Sweep h ∈ {1, 7, 14, 28, 56} frames (a day apart from 2012, about 8 days in
+2003-2008). h=1 is close to E4 (it drops E4's last target; see oad/RESULTS.md),
+which is largely trivial given 8-day rolling composites. h ≥ 8 is the
 informative regime since composite windows no longer overlap.
 
 For each AE method, bootstrap 1000× the R² delta vs matched-k PCA at the
@@ -85,7 +86,7 @@ def main():
     parser.add_argument("--out-dir", default=str(config.FIGURES_DIR))
     parser.add_argument("--aggregation", default="mean")
     parser.add_argument("--leads", type=int, nargs="+", default=[1, 7, 14, 28, 56],
-                        help="Lead times in DAYS (cube is daily cadence).")
+                        help="Lead times in frames (daily from 2012, about 8 days apart in 2003-2008).")
     args = parser.parse_args()
 
     out_dir = Path(args.out_dir)
@@ -205,13 +206,13 @@ def main():
             ax.plot(m["lead_days"], m["r2"], label=method, marker="o",
                     color=colors.get(method, "#aaa"), linewidth=1.5, markersize=4)
         ax.axhline(0, color="gray", linewidth=0.5, linestyle="--")
-        ax.set_xlabel("Lead time (days)")
+        ax.set_xlabel("Lead (frames)")
         ax.set_title(region, fontsize=8)
         ax.set_xscale("log")
         ax.set_xticks(args.leads); ax.set_xticklabels(args.leads)
     axes[0].set_ylabel("R²")
     axes[-1].legend(fontsize=5, loc="lower left", bbox_to_anchor=(1.0, 0.0))
-    fig.suptitle("Multi-step-ahead forecastability  (cube is daily cadence; lead in DAYS)", fontsize=10)
+    fig.suptitle("Multi-step-ahead forecastability  (lead in frames; daily from 2012)", fontsize=10)
     fig.tight_layout()
     png = out_dir / "E4_multistep.png"
     fig.savefig(png, dpi=150, bbox_inches="tight")

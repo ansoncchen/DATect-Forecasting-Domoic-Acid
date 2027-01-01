@@ -8,7 +8,9 @@ DIR is a checkout of the ``live-data`` branch and holds everything the site show
   samples.csv     every result seen, with the day it was first seen (append-only in effect:
                   Oregon's sheet drops results after about 13 months, this file keeps them)
   forecasts.csv   one row per beach and day, written before the measurement it predicts exists
-  latest.json     what the API serves
+  latest.json     what the "This week" page shows
+  weeks.json      the Past weeks after the committed dataset ends: results, and a forecast per
+                  Monday and per result, each made from results up to a week before it
 
 A forecast is issued every day for the day a week later, so a sample taken on day D is scored
 against the forecast issued on D - 7, as in the retrospective evaluation. It is a harder test than
@@ -24,17 +26,19 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
 
 import config
 from backend.band import forecast_band
+from backend.records import clean_for_json, encode
 from forecasting.metrics import alert_parts, exceeds
+from forecasting.raw_data_forecaster import load_raw_da_measurements
 from forecasting.raw_forecast_engine import RawForecastEngine
 from live import results
 
 HORIZON = pd.Timedelta(days=config.FORECAST_HORIZON_DAYS)
-# Older than this, the last result says too little about next week: show no forecast
-MAX_RESULT_AGE_DAYS = 45
 SHEET_SPAN = pd.Timedelta(days=460)  # Oregon's sheet covers about 13 months
+JOBS = 4  # GitHub's runners have four cores; results do not depend on it
 MAX_LOST = 2  # rows an agency may withdraw from a page at once; more looks like a broken page
 README = """# DATect live data
 
@@ -44,7 +48,7 @@ Written once a day by `.github/workflows/live-update.yml`; do not edit by hand.
   https://wdfw.wa.gov/fishing/basics/domoic-acid) and the Oregon Department of Agriculture (ODA,
   https://www.oregon.gov/oda/food-safety/shellfish/pages/shellfish-closures.aspx)
 - `forecasts.csv`: DATect's forecasts, saved before the results they are scored against
-- `latest.json`: what the site shows
+- `latest.json`, `weeks.json`: what the site shows
 
 For information only, not for commercial use, and not safety advice: check the official closures
 before harvesting. For the Washington results:
@@ -73,8 +77,8 @@ def merge_samples(saved: pd.DataFrame | None, fetched: pd.DataFrame, today: pd.T
     """The pages' rows, plus saved Oregon rows the sheet no longer reaches back to.
 
     Within the dates a page covers the page wins, so an agency's correction is taken over. Its
-    oldest date may be cut off part-way: with fewer rows than saved, the saved ones win there. A result already seen keeps
-    its ``first_seen``. A page (each Washington beach, or Oregon's sheet) that lost results raises.
+    oldest date may be cut off part-way: with fewer rows than saved, the saved ones win there.
+    A result already seen keeps its ``first_seen``. A page (each Washington beach, or Oregon's sheet) that lost results raises.
     """
     if saved is None or saved.empty:
         return fetched.assign(first_seen=pd.NaT).sort_values(SAMPLE_ORDER, kind="stable")
@@ -102,6 +106,18 @@ def merge_samples(saved: pd.DataFrame | None, fetched: pd.DataFrame, today: pd.T
     return out[[*SAMPLE_COLUMNS, "first_seen"]].sort_values(SAMPLE_ORDER, kind="stable")
 
 
+def warn_old_results(samples: pd.DataFrame) -> None:
+    """Committed rows never change, so say in the job's log when a page now shows an older
+    result differently, or one the files lack."""
+    old = samples[samples["site"].notna() & samples["value"].notna()
+                  & (samples["date"] >= "2023-12-01") & (samples["date"] < results.LIVE_START)]
+    page = old.groupby(["site", "date"])["value"].max()
+    committed = load_raw_da_measurements().set_index(["site", "date"])["da_raw"].reindex(page.index)
+    changed = [f"{site} {date:%Y-%m-%d}" for site, date in page.index[page != committed]]
+    if changed:
+        print(f"::warning::results before {config.DATASET_END} differ from the committed files: {', '.join(changed)}")
+
+
 def live_engine(samples: pd.DataFrame, today: pd.Timestamp, folder: Path) -> RawForecastEngine:
     """The served engine reading the committed history plus these results."""
     files = results.write_extended_csvs(samples, folder / "da-input")
@@ -116,13 +132,47 @@ def live_engine(samples: pd.DataFrame, today: pd.Timestamp, folder: Path) -> Raw
     return engine
 
 
+def recent_enough(engine: RawForecastEngine, site: str, anchor: pd.Timestamp) -> bool:
+    known = engine._observations_up_to(site, anchor)
+    return not known.empty and (anchor - known["date"].iloc[-1]).days <= config.MAX_RESULT_AGE_DAYS
+
+
+def past_weeks(engine: RawForecastEngine, samples: pd.DataFrame, today: pd.Timestamp) -> dict:
+    """The weeks from the end of the committed dataset to this one, as the precomputed store and
+    the evaluation hold the earlier ones. Recomputed daily, so late results are taken in; the
+    forecasts that were really issued, and their score, are in forecasts.csv."""
+    # shortcut: refits every week since DATASET_END daily; move DATASET_END (add_state_results.py)
+    # about once a year, before this nears the job's 20-minute limit
+    day = lambda d: pd.Timestamp(d).date().isoformat()  # noqa: E731
+    new = samples[samples["site"].notna() & samples["value"].notna() & (samples["date"] >= results.LIVE_START)]
+    daily = new.groupby(["site", "date"])["value"].max().reset_index()
+    weeks = pd.date_range(results.LIVE_START, today, freq="7D")
+    pairs = [(week, site) for week in weeks for site in config.SITES if recent_enough(engine, site, week - HORIZON)]
+    points = [{"date": r.date, "site": r.site, "da_raw": r.value} for r in daily.itertuples()]
+    run = Parallel(n_jobs=JOBS)
+    made = run(delayed(engine.generate_single_forecast)(*pair, "regression", "ensemble") for pair in pairs)
+    forecasts = [{"site": site, "date": day(week), "result": encode(result)}
+                 for (week, site), result in zip(pairs, made)]
+    history = []
+    for r, out in zip(daily.itertuples(), run(delayed(engine._point_forecast)(p, engine._feature_frame_cache) for p in points)):
+        band = forecast_band(out["predicted_da_rf"], out["anchor_date"]) or {}
+        history.append({"date": day(r.date), "anchor_date": day(out["anchor_date"]), "site": r.site,
+                        "actual_da": r.value, "predicted_da": out["predicted_da_rf"],
+                        "naive_prediction": out["naive_prediction"], "spike_probability": out["spike_probability"],
+                        "spike_alert": bool(out["spike_alert"]), "band_lo": band.get("lo"),
+                        "band_hi": band.get("hi"), "p_exceed": band.get("p_exceed")})
+    return {"dataset_end": config.DATASET_END, "latest_week": day(weeks[-1]), "forecasts": forecasts,
+            "history": clean_for_json(history),
+            "results": [{"site": r.site, "date": day(r.date), "value": r.value} for r in daily.itertuples()]}
+
+
 def issue(engine: RawForecastEngine, today: pd.Timestamp, commit: str) -> pd.DataFrame:
     """Today's forecast for every beach with a recent enough result."""
     rows = []
     for site in config.SITES:
-        known = engine._observations_up_to(site, today)
-        if known.empty or (today - known["date"].iloc[-1]).days > MAX_RESULT_AGE_DAYS:
+        if not recent_enough(engine, site, today):
             continue
+        known = engine._observations_up_to(site, today)
         out = engine._point_forecast({"date": today + HORIZON, "site": site, "da_raw": np.nan},
                                      engine._feature_frame_cache)
         if out is None:
@@ -183,7 +233,7 @@ def latest(samples: pd.DataFrame, forecasts: pd.DataFrame, today: pd.Timestamp) 
                 "level": row["level"] if isinstance(row["level"], str) else None},
         })
     return {"issued": day(today), "target": day(today + HORIZON), "newest_result": day(known["date"].max()),
-            "max_result_age_days": MAX_RESULT_AGE_DAYS, "sites": sites,
+            "max_result_age_days": config.MAX_RESULT_AGE_DAYS, "sites": sites,
             "score": {**summary(scored(forecasts, samples)), "since": day(forecasts["issued"].min())}}
 
 
@@ -193,15 +243,18 @@ def update(state: Path, pages: Path, today: pd.Timestamp, commit: str) -> dict:
     saved = (pd.read_csv(samples_path, parse_dates=["date", "first_seen"], dtype={"raw": str},
                         float_precision="round_trip") if samples_path.exists() else None)
     samples = merge_samples(saved, plausible(results.collect(pages, pages), today), today)
+    warn_old_results(samples)
     earlier = (pd.read_csv(forecasts_path, parse_dates=["issued", "target", "last_date"],
                            float_precision="round_trip")
                if forecasts_path.exists() else pd.DataFrame(columns=FORECAST_COLUMNS))
-    if (earlier["issued"] == today).any():
-        new, forecasts = None, earlier  # a second run the same day never replaces what was issued
-    else:
-        with tempfile.TemporaryDirectory() as tmp:
-            new = issue(live_engine(samples, today, Path(tmp)), today, commit)
-        forecasts = new if earlier.empty else pd.concat([earlier, new], ignore_index=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        engine = live_engine(samples, today, Path(tmp))
+        if (earlier["issued"] == today).any():
+            new, forecasts = None, earlier  # a second run the same day never replaces what was issued
+        else:
+            new = issue(engine, today, commit)
+            forecasts = new if earlier.empty else pd.concat([earlier, new], ignore_index=True)
+        weeks = past_weeks(engine, samples, today)
     out = latest(samples, forecasts, today)
     state.mkdir(parents=True, exist_ok=True)
     samples.to_csv(samples_path, index=False)
@@ -209,6 +262,7 @@ def update(state: Path, pages: Path, today: pd.Timestamp, commit: str) -> dict:
         new.to_csv(forecasts_path, index=False, mode="a", header=not forecasts_path.exists())
     (state / "README.md").write_text(README)
     (state / "latest.json").write_text(json.dumps(out, indent=1, allow_nan=False) + "\n")
+    (state / "weeks.json").write_text(json.dumps(weeks, allow_nan=False) + "\n")
     return out
 
 

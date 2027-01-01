@@ -48,6 +48,8 @@ def test_detection_scores_edge_cases(actual, predicted):
     ours = detection_scores(actual, predicted)
     for key, value in _sklearn_scores(actual, predicted).items():
         assert ours[key] == value, (key, ours[key], value)
+    events = sum(actual)
+    assert ours["fnr"] == (ours["fn"] / events if events else 0.0)  # nothing to miss: 0, not 1
     assert ours["tp"] + ours["fn"] + ours["fp"] + ours["tn"] == len(actual)
 
 

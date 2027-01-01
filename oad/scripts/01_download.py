@@ -109,8 +109,7 @@ def _get_unique_composite_dates(dataset_id: str, start: str, end: str) -> list[s
             except Exception:
                 time.sleep(2 ** attempt)
         else:
-            print(f"  WARNING: time axis fetch failed for {dataset_id}; using synthetic 8-day dates")
-            return [str(d.date()) for d in pd.date_range(start, end, freq="8D")]
+            raise RuntimeError(f"time axis fetch failed for {dataset_id}")
         ds = xr.open_dataset(tmp.name, engine="netcdf4")
         times = ds["time"].values
         ds.close()
@@ -249,6 +248,7 @@ def main():
     print(f"\nDone. {len(results) - failed}/{len(results)} succeeded. Log: {log_path}")
     if failed:
         print(f"  {failed} failures — re-run to resume (existing files are skipped).")
+        sys.exit(1)  # stops the job before it replaces the cube
 
 
 if __name__ == "__main__":

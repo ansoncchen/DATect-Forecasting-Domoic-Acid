@@ -2,10 +2,8 @@
 The Data explorer's two charts (backend/visualizations.py).
 """
 
-from pathlib import Path
 import pandas as pd
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent
+import pytest
 
 from backend.visualizations import (
     generate_time_series_comparison,
@@ -14,21 +12,23 @@ from backend.visualizations import (
 
 
 def test_time_series_comparison():
-    """Verify time series comparison handles normal and missing columns cleanly."""
+    """Each line shows its own column, scaled to 0-1."""
     df = pd.DataFrame({
         "site": ["Copalis"] * 5,
         "date": pd.date_range("2023-01-01", periods=5, freq="W"),
         "da": [5.0, 10.0, 15.0, 20.0, 25.0],
-        "pn": [100.0, 200.0, 300.0, 400.0, 500.0]
+        "pn": [100.0, 500.0, 300.0, None, 200.0]
     })
 
     plot_data = generate_time_series_comparison(df, site="Copalis")
-    assert "data" in plot_data
-    assert len(plot_data["data"]) == 2  # DA and PN
+    da, pn = plot_data["data"]
+    assert da["y"] == pytest.approx([0, 0.25, 0.5, 0.75, 1])
+    assert pn["y"] == pytest.approx([0, 1, 0.5, 0.25])  # the week without a count is left out
+    assert len(da["x"]) == 5 and len(pn["x"]) == 4
 
 
 def test_waterfall_plot():
-    """Verify waterfall plot handles site grouping and latitude baselines properly."""
+    """Each site's line carries that site's DA, drawn up from its latitude's baseline."""
     df = pd.DataFrame({
         "site": ["Copalis", "Kalaloch", "Copalis", "Kalaloch"],
         "date": pd.to_datetime(["2023-01-01", "2023-01-01", "2023-01-08", "2023-01-08"]),
@@ -37,8 +37,10 @@ def test_waterfall_plot():
     })
 
     plot_data = generate_waterfall_plot(df)
-    assert "data" in plot_data
-    assert len(plot_data["data"]) >= 2
+    lines = {t["name"]: t for t in plot_data["data"] if "customdata" in t}
+    assert {name: t["customdata"] for name, t in lines.items()} == {
+        "Copalis": [2.0, 8.0], "Kalaloch": [5.0, 12.0]}
+    assert lines["Copalis"]["y"] == pytest.approx([47.1 * 3 + 0.02, 47.1 * 3 + 0.08])
 
 
 def test_weekly_figures_are_labelled_gap_filled():

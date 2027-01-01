@@ -1,5 +1,6 @@
 """compare_golden: exact by default, with only explicitly declared exceptions."""
 import importlib.util
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -27,6 +28,40 @@ def _write(root: Path, df: pd.DataFrame) -> Path:
 
 def _pair(tmp_path, base_df, cand_df):
     return _write(tmp_path / "base", base_df), _write(tmp_path / "cand", cand_df)
+
+
+def _write_metrics(root: Path, scale: float = 1.0, r2: float = 0.5) -> Path:
+    folder = root / "results/paper_metrics"
+    folder.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame({"r2": [0.3 * scale]}).to_csv(folder / "table1_model_comparison.csv", index=False)
+    (folder / "paper_metrics.json").write_text(json.dumps({"r2": r2}))
+    return root
+
+
+def test_no_files_at_all_fails(tmp_path):
+    assert compare_golden.compare(tmp_path / "typo", tmp_path / "typo2") != 0
+
+
+def test_rounding_passes_in_a_table_but_not_in_a_forecast(tmp_path):
+    scale = 1 + 1e-14
+    base, cand = _write_metrics(tmp_path / "base"), _write_metrics(tmp_path / "cand", scale)
+    assert compare_golden.compare(base, cand) == 0
+    _write(base, _frame())
+    _write(cand, _frame().assign(predicted_da=[1.0 * scale, 2.0]))
+    assert compare_golden.compare(base, cand) != 0
+
+
+def test_a_changed_metrics_json_fails(tmp_path):
+    base, cand = _write_metrics(tmp_path / "base"), _write_metrics(tmp_path / "cand", r2=0.5001)
+    assert compare_golden.compare(base, cand) != 0
+
+
+def test_a_missing_error_band_fails(tmp_path):
+    base, cand = _pair(tmp_path, _frame(), _frame())
+    band = base / "results/conformal_band/band_eval.json"
+    band.parent.mkdir()
+    band.write_text("{}")
+    assert compare_golden.compare(base, cand) != 0
 
 
 def test_identical_runs_pass(tmp_path):

@@ -3,21 +3,10 @@ forecasting/tuned_config.py: the JSON behind every tuned value in config.py.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
-
-_REPO_ROOT = Path(__file__).resolve().parent.parent
-
 
 # --------------------------------------------------------------------------
-# JSON file existence + schema
+# JSON schema
 # --------------------------------------------------------------------------
-
-def test_json_file_exists():
-    """Canonical JSON must live at config/tuned_hyperparameters.json."""
-    p = _REPO_ROOT / "config" / "tuned_hyperparameters.json"
-    assert p.exists(), f"Missing canonical JSON at {p}"
-
 
 def test_json_top_level_schema():
     """JSON must contain the expected top-level structural keys."""
@@ -29,17 +18,14 @@ def test_json_top_level_schema():
 
 
 def test_eval_windows_schema():
-    """eval_windows must define validation and holdout boundaries."""
+    """eval_windows must define the validation, holdout and recent boundaries."""
     from forecasting.tuned_config import get_eval_windows
     w = get_eval_windows()
-    for key in ("validation_start", "validation_end",
-                "holdout_start", "holdout_end"):
-        assert key in w, f"Missing eval_windows key: {key!r}"
-    # Sanity: ISO date format
     import pandas as pd
-    for date_str in (w["validation_start"], w["validation_end"],
-                     w["holdout_start"], w["holdout_end"]):
-        pd.Timestamp(date_str)  # raises if malformed
+    for key in ("validation_start", "validation_end", "holdout_start", "holdout_end",
+                "recent_start", "recent_end"):
+        assert key in w, f"Missing eval_windows key: {key!r}"
+        pd.Timestamp(w[key])  # raises if malformed
 
 
 def test_global_block_required_keys():
@@ -58,14 +44,6 @@ def test_global_block_required_keys():
     assert not missing, f"global block missing keys: {missing}"
 
 
-def test_retired_configuration_is_gone():
-    """One forest with shared settings: no per-site block and no clip in the JSON."""
-    from forecasting.tuned_config import get_global, load_tuned
-
-    assert "per_site" not in load_tuned()
-    assert "prediction_clip_q_default" not in get_global()
-
-
 # --------------------------------------------------------------------------
 # Cache + reproducibility
 # --------------------------------------------------------------------------
@@ -81,13 +59,10 @@ def test_load_tuned_is_cached():
     )
 
 
-def test_config_py_loads_from_json(fresh_import):
-    """config.py reads global tunables from the JSON, not hardcoded."""
-    fresh_import(lambda name: name == "config" or "tuned_config" in name)
+def test_config_values_equal_the_json():
     import config
     from forecasting.tuned_config import get_global
     g = get_global()
-    # config.py value must equal JSON value
     assert config.SPIKE_THRESHOLD == float(g["spike_threshold_actual"])
     assert config.SPIKE_ALERT_PROB_THRESHOLD == float(g["spike_alert_prob_threshold"])
     assert config.EXCLUDED_FEATURES == g["zero_importance_features"] + g["unrefreshable_features"]

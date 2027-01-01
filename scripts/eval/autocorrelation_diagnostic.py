@@ -1,52 +1,28 @@
 """
-autocorrelation_diagnostic.py — Per-site DA predictability ceiling
+Per-site predictability of raw DA from the last value: rho squared, the square of the lag-1
+autocorrelation, is the R² a last-value forecast could reach.
 
-Computes the lag-1 autocorrelation of raw DA measurements for each site.
-The squared autocorrelation (rho²) is the theoretical upper bound on R² for
-a **persistence-only** (last-value) forecast.  Models that use environmental
-features (SST, BEUTI, PDO, discharge, etc.) can and do exceed this bound —
-rho² is a floor on model potential (what persistence alone captures), not an
-upper bound on what is achievable with additional predictors.
-
-This is a read-only diagnostic — it does not affect predictions.
+Usage:
+    python scripts/eval/autocorrelation_diagnostic.py > results/final_verification/autocorrelation_diagnostic.txt
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from typing import Dict
 
-import sys
-import os
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from _repo import ensure_repo_root
 
-import config as cfg
+ensure_repo_root()
+
+import config as cfg  # noqa: E402
+from forecasting.raw_data_forecaster import load_raw_da_measurements  # noqa: E402
 
 
-def compute_autocorrelation_ceiling(raw_da: pd.DataFrame, max_gap_days: int = 28) -> Dict[str, dict]:
-    """
-    Compute lag-1 autocorrelation and R² ceiling for each site.
-
-    Parameters
-    ----------
-    raw_da : DataFrame with columns ['site', 'date', 'da_raw']
-        Raw DA measurements (not interpolated).
-    max_gap_days : consecutive pairs further apart than this (e.g. across the
-        off-season) say nothing about week-ahead persistence and are skipped.
-
-    Returns
-    -------
-    dict mapping site -> {
-        'n': int,                   # number of real measurements
-        'n_pairs': int,             # consecutive pairs within max_gap_days
-        'autocorr_lag1': float,     # lag-1 autocorrelation of raw DA series
-        'r2_ceiling': float,        # rho² — theoretical max R² for one-step forecast
-        'mean_da': float,
-        'std_da': float,
-        'pct_nonzero': float,       # fraction of measurements > 0
-    }
-    """
+def compute_autocorrelation_ceiling(raw_da: pd.DataFrame, max_gap_days: int = 28) -> dict[str, dict]:
+    """Per site: lag-1 autocorrelation of consecutive real measurements and its square.
+    Pairs further apart than ``max_gap_days`` (e.g. across the off-season) say nothing about
+    week-ahead persistence and are skipped."""
     results = {}
     raw_da = raw_da.copy()
     raw_da["date"] = pd.to_datetime(raw_da["date"])
@@ -67,8 +43,6 @@ def compute_autocorrelation_ceiling(raw_da: pd.DataFrame, max_gap_days: int = 28
             }
             continue
 
-        # Lag-1 autocorrelation of consecutive raw observations (not de-meaned:
-        # matches what a persistence baseline effectively measures)
         gaps = np.diff(site_df["date"].values) / np.timedelta64(1, "D")
         close = gaps <= max_gap_days
         rho = float(np.corrcoef(vals[:-1][close], vals[1:][close])[0, 1])
@@ -87,16 +61,13 @@ def compute_autocorrelation_ceiling(raw_da: pd.DataFrame, max_gap_days: int = 28
     return results
 
 
-def print_ceiling_table(results: Dict[str, dict], current_r2: Dict[str, float] | None = None):
-    """Print a formatted ceiling table, optionally comparing to current model R²."""
+def print_ceiling_table(results: dict[str, dict]):
     WA = {"Kalaloch", "Quinault", "Copalis", "Twin Harbors", "Long Beach"}
 
     print("\n" + "=" * 90)
     print("PER-SITE PREDICTABILITY CEILING (lag-1 autocorrelation²)")
     print("=" * 90)
     header = f"  {'Site':<18s}  {'N':>4s}  {'Pairs':>5s}  {'ρ lag-1':>8s}  {'R² ceil':>8s}  {'Mean DA':>8s}  {'Std DA':>8s}  {'%>0':>6s}"
-    if current_r2:
-        header += f"  {'Cur R²':>8s}  {'Gap':>7s}"
     print(header)
     print("  " + "-" * 86)
 
@@ -110,13 +81,8 @@ def print_ceiling_table(results: Dict[str, dict], current_r2: Dict[str, float] |
             f"  {m['r2_ceiling']:>8.4f}  {m['mean_da']:>8.2f}  {m['std_da']:>8.2f}"
             f"  {m['pct_nonzero']:>5.1%}"
         )
-        if current_r2 and site in current_r2 and current_r2[site] is not None:
-            cur = current_r2[site]
-            gap = cur - m["r2_ceiling"]
-            row += f"  {cur:>8.4f}  {gap:>+7.4f}"
         print(row)
 
-    # Summary
     wa_ceil = [m["r2_ceiling"] for s, m in results.items() if s in WA and m.get("r2_ceiling") is not None]
     or_ceil = [m["r2_ceiling"] for s, m in results.items() if s not in WA and m.get("r2_ceiling") is not None]
     if wa_ceil:
@@ -125,12 +91,10 @@ def print_ceiling_table(results: Dict[str, dict], current_r2: Dict[str, float] |
         print(f"  OR mean R² ceiling: {np.mean(or_ceil):.4f}")
     print("=" * 90)
     print("  ρ lag-1: Pearson correlation of consecutive raw DA observations at most 28 days apart")
-    print("  R² ceil: ρ² — theoretical max R² for a persistence-only forecast")
-    print("  Gap: current model R² minus ceiling (positive = env features add signal beyond persistence)")
+    print("  R² ceil: ρ² — the R² a last-value forecast could reach")
 
 
 if __name__ == "__main__":
-    from forecasting.raw_data_forecaster import load_raw_da_measurements
     raw = load_raw_da_measurements()
     results = compute_autocorrelation_ceiling(raw)
     print_ceiling_table(results)

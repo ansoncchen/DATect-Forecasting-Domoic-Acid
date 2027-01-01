@@ -1,11 +1,5 @@
 """Regenerate the mae070 paper figures from local data.
 
-The original one-off generators for fig4 (climatology), fig5 (ESP scatter), and
-fig9 (ESP time series) were not committed and are lost; the committed PNGs were
-built from the mae050 checkpoint (and fig5 did not even match its own Table 2).
-This script rebuilds them from the mae070 checkpoint, matching the corrected
-tables exactly, and is committed so the figures are reproducible going forward.
-
 Usage:
     python oad/scripts/make_paper_figures_mae070.py <ESP workbook.xlsx>
 
@@ -15,8 +9,11 @@ Inputs (all local):
 
 Outputs, each written into the figure dirs of the papers that use it
 (papers/oad_mdpi/figures, papers/oad_cvpr/figures):
+  - fig2_architecture.png  (MDPI)
   - fig4_climatology_timeseries.png  (CVPR)
   - fig5_esp_validation.png
+  - fig6_seasonal_cycle_sw_wa.png  (MDPI)
+  - fig8_event_detection_sw_wa.png  (MDPI)
   - fig9_oad_esp_timeseries.png  (MDPI; _wide for CVPR)
 
 Cloud-confound scatter (fig7) needs per-day valid-pixel fraction from the cube
@@ -263,7 +260,7 @@ def fig2_architecture():
                        "(checkpoint: ae_3d_l32_c4_t4_s42_mae070)",
             fontsize=7.5, color="0.4")
     fig.tight_layout()
-    save(fig, "fig2_architecture.png")
+    save(fig, "fig2_architecture.png", [MDPI])  # the CVPR draft has another drawing
 
 
 # --------------------------------------------------- fig6 seasonal cycle SW WA

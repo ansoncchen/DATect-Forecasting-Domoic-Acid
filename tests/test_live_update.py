@@ -4,6 +4,7 @@ import json
 import pandas as pd
 import pytest
 
+from backend.records import decode
 from live import results, update
 
 D = pd.Timestamp
@@ -60,6 +61,7 @@ def no_model(monkeypatch):
     pages = {"rows": rows(("2030-01-05", "<5.5"))}
     monkeypatch.setattr(results, "collect", lambda *a: pages["rows"])
     monkeypatch.setattr(update, "live_engine", lambda *a: None)
+    monkeypatch.setattr(update, "past_weeks", lambda *a: {"forecasts": []})
     calls = []
 
     def issue(engine, today, commit):
@@ -146,3 +148,38 @@ def test_a_sheet_that_cuts_its_oldest_date_part_way_keeps_the_saved_rows():
     saved = update.merge_samples(None, rows(("2030-01-05", "3"), ("2030-01-05", "8"), ("2030-02-05", "4")), D("2030-02-10"))
     merged = update.merge_samples(saved, rows(("2030-01-05", "8"), ("2030-02-05", "4")), D("2030-02-11"))
     assert sorted(merged["raw"]) == ["3", "4", "8"]
+
+
+def test_past_weeks_match_the_engine_and_stop_without_a_recent_result(tmp_path):
+    """The weeks after the committed dataset: same engine call as the store, 45-day limit, no peeking."""
+    end = pd.Timestamp(results.LIVE_START)
+    rows = pd.DataFrame([{"source": "WDFW", "site": "Copalis", "place": "copalis", "species": "Razor Clams",
+                          "date": end + pd.Timedelta(days=d), "raw": raw, "value": float(raw)}
+                         for d, raw in ((2, "4.0"), (16, "31.0"))])
+    today = end + pd.Timedelta(days=21)
+    engine = update.live_engine(rows, today, tmp_path)
+    out = update.past_weeks(engine, rows, today)
+    mine = {f["date"]: decode(f["result"]) for f in out["forecasts"] if f["site"] == "Copalis"}
+    assert sorted(mine) == [str((end + pd.Timedelta(days=7 * i)).date()) for i in range(4)]
+    assert mine[str(today.date())]["naive_prediction"] == 4.0  # the 31 of five days before is not known yet
+    assert "Quinault" not in {f["site"] for f in out["forecasts"]}
+    assert [(h["actual_da"], h["naive_prediction"]) for h in out["history"]][1] == (31.0, 4.0)
+    assert out["results"][-1] == {"site": "Copalis", "date": str((end + pd.Timedelta(days=16)).date()), "value": 31.0}
+
+    issued = update.issue(engine, today, "x").set_index("site").loc["Copalis"]
+    core = engine._point_forecast({"date": today + update.HORIZON, "site": "Copalis", "da_raw": float("nan")},
+                                  engine._feature_frame_cache)
+    assert core["predicted_da"] != core["predicted_da_rf"]  # XGBoost's value is not the published one
+    assert issued["forecast"] == core["predicted_da_rf"]
+    assert issued["last_value"] == 31.0 and issued["last_date"] == end + pd.Timedelta(days=16)
+
+
+def test_an_old_result_that_differs_from_the_committed_files_is_reported(monkeypatch, capsys):
+    monkeypatch.setattr(update, "load_raw_da_measurements", lambda: pd.DataFrame(
+        {"site": ["Newport"] * 2, "date": [D("2024-01-08"), D("2024-01-15")], "da_raw": [3.0, 4.0]}))
+    update.warn_old_results(rows(("2024-01-08", "3"), ("2024-01-15", "9"), ("2024-01-22", "5"), ("2030-01-05", "8")))
+    out = capsys.readouterr().out
+    assert "::warning::" in out and "Newport 2024-01-15, Newport 2024-01-22" in out
+    assert "2024-01-08" not in out and "2030" not in out
+    update.warn_old_results(rows(("2024-01-08", "3")))
+    assert capsys.readouterr().out == ""

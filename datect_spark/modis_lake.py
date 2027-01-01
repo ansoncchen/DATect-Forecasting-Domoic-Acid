@@ -19,7 +19,7 @@ never re-downloaded) in place and builds:
                             lat/lon box, land included (regions from oad/src/regions.py)
 
 The lake is the producer of data/processed/oad_cloud_fractions.parquet (the input of
-two DATect forecast features): ``export`` writes it from the gold table. It was first
+two dataset columns): ``export`` writes it from the gold table. It was first
 made by oad/scripts/02_build_cube.py followed by a region count over cube.zarr
 (``reference_valid_fractions`` below, formerly in 07_cloud_confound.py). ``parity``
 checks that the gold table equals the committed file exactly, that the time axis

@@ -26,14 +26,11 @@ step() { echo "== $1 @ $(date +%T) =="; }
 git rev-parse HEAD > golden_sha.txt
 nproc > golden_nproc.txt
 
-step "chronological validation window"
-$PY scripts/eval/chronological_eval.py --window 2019-01-01:2022-01-01
-
-step "chronological holdout window"
-$PY scripts/eval/chronological_eval.py --window 2022-01-01:2024-01-01
-
-step "chronological, all years (the error band's history)"
-$PY scripts/eval/chronological_eval.py --window 2003-01-01:2024-01-01
+END=$($PY -c 'import config; print(config.DATASET_END)')
+# In order: validation, holdout, 2024 on, and all years (the error band's history)
+step "chronological windows"
+$PY scripts/eval/chronological_eval.py --window \
+    2019-01-01:2022-01-01 2022-01-01:2024-01-01 "2024-01-01:$END" "2003-01-01:$END"
 
 step "error band"
 $PY scripts/eval/conformal_band_eval.py

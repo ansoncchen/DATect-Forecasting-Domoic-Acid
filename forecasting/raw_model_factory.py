@@ -1,8 +1,7 @@
 """
 Model factory for DATect raw forecasting.
 
-Standalone functions for building the XGBoost, Random Forest and Ridge regressors.
-The RawForecastEngine uses them.
+Builders for the XGBoost, Random Forest and Ridge regressors.
 """
 
 from __future__ import annotations
@@ -26,14 +25,13 @@ def build_xgb_regressor(param_overrides: Optional[dict] = None) -> XGBRegressor:
     return XGBRegressor(**params, random_state=config.MODEL_SEED, verbosity=0)
 
 
-def build_rf_regressor(param_overrides: Optional[dict] = None) -> RandomForestRegressor:
+def build_rf_regressor() -> RandomForestRegressor:
     """
     Build a Random Forest regressor with config defaults.
     """
-    base_params = dict(config.RF_REGRESSION_PARAMS)
-    params = {**base_params, **(param_overrides or {})}
-    params["n_jobs"] = 1  # Avoid nested parallelism with joblib
-    return RandomForestRegressor(**params, random_state=config.MODEL_SEED)
+    # One job: avoid nested parallelism with joblib
+    return RandomForestRegressor(**config.RF_REGRESSION_PARAMS, n_jobs=1,
+                                 random_state=config.MODEL_SEED)
 
 
 def build_linear_regressor() -> Ridge:

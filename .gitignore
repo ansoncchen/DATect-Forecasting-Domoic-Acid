@@ -19,12 +19,8 @@ outputs/logs/
 .cursorignore
 
 # Data files (keep structure but not data)
-data/raw/*/*.parquet
-data/intermediate/
-raw_validation_plots/
 
 # ML training artifacts
-catboost_info/
 *.nc
 **/study.db
 
@@ -78,7 +74,6 @@ results/**/retro*/
 results/**/_cache/
 results/**/*.png
 results/env_lead/prespike_features.csv
-eval_results/
 golden_multi_seed/
 golden-*.out
 golden-*.err

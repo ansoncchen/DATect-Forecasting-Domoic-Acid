@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=oad-train
-#SBATCH --partition=gpu-2080ti       # stf has 2 free GPUs here; for big runs use --export=ALL,PARTITION=ckpt
+#SBATCH --partition=gpu-2080ti       # stf has 2 free GPUs here; for big runs use sbatch --partition=ckpt
 #SBATCH --account=stf
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
@@ -17,7 +17,6 @@ set -euo pipefail
 # ----------------------------------------------------------------------------
 # DATect / Ocean Anomaly Detection — training driver
 #
-# Edit OAD_ROOT below to your install path on Hyak.
 # Submits with:  sbatch hyak/train.sbatch
 # Override mode: sbatch --export=ALL,MODE=temporal_sweep hyak/train.sbatch
 #                MODE ∈ {snapshot, snapshot_sweep, temporal, temporal_sweep,

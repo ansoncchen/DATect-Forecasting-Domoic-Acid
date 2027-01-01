@@ -267,7 +267,7 @@ Washington and Oregon separately, onset AUC, and the last value as a reference.
 
 **Already seen.** Pooled models without these inputs scored about the same on 2015–2021 (§3b),
 so a pass is expected. It would show the inputs are not needed, not that F is better.
-Scored by `scripts/eval/toxin_only_compare.py`.
+Scored by `scripts/eval/toxin_only_compare.py` (at commit `3aaa2c64`).
 
 **Result (2026-12-21): F passes all four checks.** Paired ΔR² +0.003 [−0.023, +0.034] over 28
 quarters.
@@ -296,6 +296,46 @@ results are at commit `8c046755`.
 **On 2022–2023, read once after adoption (A / F, N = 409):** R² 0.482 / 0.471, MAE 7.31 / 7.38,
 onsets caught 19 / 20 of 27, quiet weeks alarmed 30.5% / 39.0%, onset AUC 0.773 / 0.705. The
 same picture as 2019–2021: equal forecasts, more false alarms.
+
+## 3e. New years, 2024 to November 2026: declared before scoring (2026-12-26)
+
+The dataset now runs to 29 November 2026 (it ended in November 2023), with 520 more public lab
+results at nine beaches: WDFW's beach pages, and for Oregon the state's sheet, whose copies at the
+Internet Archive cover December 2023 to November 2025. **This subsection was committed before the
+served model was scored on these years.**
+
+- **What is scored.** The served model (§3d) as it is: no setting, threshold or input changes.
+  Every real measurement in `[2024-01-01, 2026-11-30)`, each forecast made from data up to a week
+  before it. Same metrics as the holdout, with persistence on the same rows.
+- **Nothing hangs on the result.** It is reported whatever it is, beside the 2022-2023 holdout,
+  which stays the headline because it is the number earlier versions can be compared on.
+- **Already seen.** The replay of autumn 2026 (§3d: 51 samples, model MAE 18.0 against 15.0 for the
+  last value) overlaps the end of this window. The rest was never forecast.
+- **Not like the older years.** Oregon's results carry the report date, 1 to 6 days after
+  sampling. Quinault has no newer public results, Cannon Beach one, Kalaloch seven.
+- **The holdout gains rows.** Results from December 2023, missing before, fall inside
+  `[2022-01-01, 2024-01-01)`. Forecasts for measurements up to November 2023 must not change.
+
+**Note, 2026-12-30, before any 2024–2026 result of this run was seen.** A measurement is scored
+once its beach has a third of its measurements behind it. That total counted every measurement, so
+the 520 new results would have dropped 145 of the 3,510 older points from the all-years run. The
+total is now counted on measurements before 2023-12-01 (`config.HISTORY_TOTAL_BEFORE`), so all 3,510
+stay. The points above and their criteria are unchanged.
+
+**Result (`da845546`, 2026-12-31).** 428 measurements, 55 of them at 20 or more.
+
+| | Served model | Last value | Ridge |
+|---|---|---|---|
+| R² | 0.216 [−0.434, 0.452] | 0.231 | 0.332 |
+| MAE µg/g | 11.18 [7.97, 14.82] | 10.04 | 10.36 |
+| R² / MAE without Gold Beach (N = 359) | 0.564 / 4.16 | 0.578 / 3.89 | 0.631 / 3.87 |
+
+- **The forecast does not beat repeating the last value**: MAE +1.14 [−1.32, +3.71]. Ridge scores
+  higher on these rows; no choice is made from that, as declared.
+- **The alert does add something.** It caught 18 of 20 onsets and alarmed on 89 of 354 quiet
+  weeks. Alerting on the highest last values as often catches 10. Classifier onset AUC 0.884.
+- **The holdout's older 409 forecasts did not change**; 11 results from December 2023 joined it.
+- The rerun matches the first run of these years (`062ad07a`) on all 428 forecasts.
 
 ## 4. Shortlist and one-time holdout check
 

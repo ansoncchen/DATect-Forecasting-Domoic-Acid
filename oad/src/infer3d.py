@@ -85,7 +85,6 @@ def untile_temporal_frame(
 def reconstruct_temporal_frame(
     window: np.ndarray,            # (C, T, H, W)
     anchor_valid_mask: np.ndarray, # (H, W)  — mask of the anchor frame
-    window_valid_mask: np.ndarray, # (T, H, W) — full per-frame masks
     reconstructor: TemporalReconstructor,
     patch_size: int = 64,
     stride: int = 32,

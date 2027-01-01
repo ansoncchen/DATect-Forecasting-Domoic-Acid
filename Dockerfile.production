@@ -1,5 +1,4 @@
-# Optimized Multi-stage Dockerfile for DATect
-# Uses UV (10x faster installs) and Granian (20-40% faster server)
+# Production image: the API with the built frontend and the precomputed store
 
 # ============================================
 # Stage 1: Python dependencies builder
@@ -9,7 +8,6 @@ FROM python:3.10-slim AS python-builder
 
 WORKDIR /build
 
-# Install UV package manager (10x faster than pip)
 RUN pip install uv
 
 # Copy and install Python dependencies; the model libraries are pinned to the
@@ -38,11 +36,11 @@ RUN NODE_OPTIONS="--max_old_space_size=4096" npm run build
 FROM python:3.10-slim AS production
 
 LABEL maintainer="DATect Team"
-LABEL description="DATect - Domoic Acid Forecasting System (Optimized Production)"
+LABEL description="DATect - Domoic Acid Forecasting System"
 
 WORKDIR /app
 
-# Install minimal runtime dependencies
+# curl: HEALTHCHECK
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/* \
@@ -76,29 +74,26 @@ ARG REQUIRE_CURRENT_STORE=1
 RUN ls -la ./store/ && \
     ls -la ./frontend/dist/ && \
     python -c "import fastapi, granian, deltalake, config; print('Dependencies and config OK')" && \
+    python -c "from backend import band; band._histories(); print('Error-band history OK')" && \
     if [ "$REQUIRE_CURRENT_STORE" = "1" ]; then python -m backend.precomputed check ./store; fi && \
-    echo "✅ Build verification complete"
+    echo "Build verification complete"
 
-# Create non-root user for security
 RUN groupadd -r datect && useradd -r -g datect datect && \
     chown -R datect:datect /app && \
     chmod -R 555 ./store
 
 USER datect
 
-# Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:8080/health', timeout=5)"
+    CMD curl -fsS "http://localhost:$PORT/health" || exit 1
 
-# Expose port
 EXPOSE 8080
 
-# Environment variables
 ENV PORT=8080
 ENV PYTHONPATH=/app
 ENV DATECT_PRECOMPUTED_DIR=/app/store
 ENV DATECT_USE_GRANIAN=1
 
-# Serve with Granian (Rust-based ASGI server); set DATECT_USE_GRANIAN=0 for Uvicorn.
+# Serve with Granian; set DATECT_USE_GRANIAN=0 for Uvicorn.
 # exec + no stderr redirection, so startup errors reach the container logs.
 CMD ["sh", "-c", "if [ \"$DATECT_USE_GRANIAN\" = \"1\" ]; then exec granian --interface asgi backend.api:app --host 0.0.0.0 --port \"$PORT\"; else exec python -m uvicorn backend.api:app --host 0.0.0.0 --port \"$PORT\"; fi"]

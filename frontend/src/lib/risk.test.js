@@ -1,8 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  categoryOf, reachesThreshold, levelKey, isStale, siteReliability, dataCurrencyNotice, noMeasurementText,
-  updatesStopped,
-} from './risk'
+import { categoryOf, reachesThreshold, levelKey, isStale, siteReliability, updatesStopped } from './risk'
 import { cats } from './testCategories'
 
 describe('categoryOf', () => {
@@ -47,15 +44,6 @@ describe('isStale', () => {
   })
 })
 
-describe('noMeasurementText', () => {
-  it('says there is none when the forecast worked', () => {
-    expect(noMeasurementText({ error: null })).toBe('No measurement before this forecast')
-  })
-  it('does not claim there is none when the forecast failed', () => {
-    expect(noMeasurementText({ error: 'boom' })).toBe('Measurements unavailable for this forecast')
-  })
-})
-
 describe('siteReliability', () => {
   it('flags weak below 0.70 of at least 10 rows', () => {
     expect(siteReliability({ band: { coverage: 0.479, nBanded: 48 } })).toBe('weak')
@@ -64,15 +52,6 @@ describe('siteReliability', () => {
     expect(siteReliability({ band: { coverage: 0.5, nBanded: 9 } })).toBe('too-few')
     expect(siteReliability({ band: { coverage: 1, nBanded: 2 } })).toBe('too-few')
     expect(siteReliability(undefined)).toBe('too-few')
-  })
-})
-
-describe('dataCurrencyNotice', () => {
-  it('speaks only when the newest measurement is more than 30 days old', () => {
-    expect(dataCurrencyNotice('2023-11-30', '2026-11-03')).toBe('This page covers past weeks, up to 30 Nov 2023.')
-    expect(dataCurrencyNotice('2026-10-20', '2026-11-03')).toBeNull()
-    expect(dataCurrencyNotice('2026-10-04', '2026-11-03')).toBeNull()
-    expect(dataCurrencyNotice('2026-10-03', '2026-11-03')).not.toBeNull()
   })
 })
 

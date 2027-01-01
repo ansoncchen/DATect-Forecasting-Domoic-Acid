@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { buildGroundTraces, noRowsNote } from './groundTraces'
 
 const row = (o = {}) => ({
-  date: '2023-01-02', anchorDate: '2022-12-26', actual: 4, predicted: 5, lo: 1, hi: 10,
-  probability: 0.1, fired: false, level: 'Quiet', ...o,
+  date: '2023-01-02', actual: 4, predicted: 5, lo: 1, hi: 10,
+  probability: 0.1, level: 'Quiet', ...o,
 })
 const rows = (dates) => dates.map((date) => row({ date }))
 const fc = {
@@ -138,25 +138,25 @@ describe('buildGroundTraces', () => {
     expect(x('all')).toHaveLength(3)
   })
 
-  it('adds next week with an asymmetric error bar, none without a band', () => {
-    const nw = named(buildGroundTraces([], fc, cfg, { range: '2y' }).traces, 'Next week')
-    expect(nw.error_y.array[0]).toBeCloseTo(fc.band.hi - fc.value)
-    expect(nw.error_y.arrayminus[0]).toBeCloseTo(fc.value - fc.band.lo)
-    expect(named(buildGroundTraces([], { ...fc, band: null }, cfg, { range: '2y' }).traces, 'Next week').error_y).toBeUndefined()
+  it('adds the chosen week with an asymmetric error bar, none without a band', () => {
+    const chosen = named(buildGroundTraces([], fc, cfg, { range: '2y' }).traces, 'Chosen week')
+    expect(chosen.error_y.array[0]).toBeCloseTo(fc.band.hi - fc.value)
+    expect(chosen.error_y.arrayminus[0]).toBeCloseTo(fc.value - fc.band.lo)
+    expect(named(buildGroundTraces([], { ...fc, band: null }, cfg, { range: '2y' }).traces, 'Chosen week').error_y).toBeUndefined()
   })
 
-  it('omits next week for a failed forecast and for no forecast at all', () => {
-    expect(named(buildGroundTraces([], { ...fc, value: null, band: null }, cfg, { range: '2y' }).traces, 'Next week')).toBeUndefined()
+  it('omits the chosen week for a failed forecast and for no forecast at all', () => {
+    expect(named(buildGroundTraces([], { ...fc, value: null, band: null }, cfg, { range: '2y' }).traces, 'Chosen week')).toBeUndefined()
     const { traces } = buildGroundTraces([row({ date: '2023-12-04' })], null, cfg, { range: 'all' })
-    expect(named(traces, 'Next week')).toBeUndefined()
+    expect(named(traces, 'Chosen week')).toBeUndefined()
     expect(allX(traces)).toContain('2023-12-04')
   })
 
-  it('draws rows up to the anchor for a failed forecast, with no next week', () => {
+  it('draws rows up to the anchor for a failed forecast, with no chosen week', () => {
     const failed = { ...fc, value: null, band: null, error: 'boom' }
     const { traces } = buildGroundTraces(rows(['2023-11-13', '2023-12-04']), failed, cfg, { range: '2y' })
     expect(named(traces, 'Measurement').x).toEqual(['2023-11-13'])
-    expect(named(traces, 'Next week')).toBeUndefined()
+    expect(named(traces, 'Chosen week')).toBeUndefined()
   })
 
   it('without a forecast, ranges count back from the newest row', () => {

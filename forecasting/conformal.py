@@ -133,17 +133,6 @@ class ErrorHistory:
         resid = self._resid[:k]
         return resid if window is None else resid[-window:]
 
-    def band(self, pred: float, anchor_date, coverage: float = 0.8, window: int | None = None,
-             threshold: float = 20.0, min_calibration: int = 30) -> dict | None:
-        if pred is None or not np.isfinite(pred):
-            return None
-        resid = self.known_by(anchor_date, window)
-        if len(resid) < min_calibration:
-            return None
-        lo, hi = band_from_residuals(pred, resid, coverage)
-        return {"lo": lo, "hi": hi, "level": coverage, "n_calibration": len(resid),
-                "p_exceed": exceedance_probability(pred, resid, threshold)}
-
 
 def interval_score(actual, lo, hi, coverage: float) -> np.ndarray:
     """Winkler interval score on the log1p scale (lower is better): the band's

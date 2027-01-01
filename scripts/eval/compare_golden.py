@@ -29,6 +29,8 @@ import pandas as pd
 GOLDEN_GLOBS = [
     "results/chronological/chronological_regression_ensemble_*.parquet",
     "results/chronological/chronological_regression_ensemble_*.json",
+    "results/conformal_band/*.parquet",
+    "results/conformal_band/*.json",
     "golden_multi_seed/*.parquet",
     "results/retro_seed123/*.parquet",
     "results/paper_metrics/*.csv",
@@ -36,36 +38,9 @@ GOLDEN_GLOBS = [
     "results/spike_metrics_seed123/*.csv",
 ]
 
-# Golden runs of commits before the results/ consolidation wrote these paths
-# (legacy prefix -> current prefix; first match wins, so order matters).
-LEGACY_PREFIXES = {
-    "eval_outputs/chronological/": "results/chronological/",
-    "eval_results/": "results/",
-}
-
-
-def _to_legacy(rel: str) -> str:
-    for old, new in LEGACY_PREFIXES.items():
-        if rel.startswith(new):
-            return old + rel[len(new):]
-    return rel
-
-
-def _to_current(rel: str) -> str:
-    for old, new in LEGACY_PREFIXES.items():
-        if rel.startswith(old):
-            return new + rel[len(old):]
-    return rel
-
 
 def _collect(root: Path) -> dict[str, Path]:
-    """Map current-layout relative paths to files under ``root`` (either layout)."""
-    found = {}
-    for pattern in GOLDEN_GLOBS:
-        for g in {pattern, _to_legacy(pattern)}:
-            for p in root.glob(g):
-                found[_to_current(str(p.relative_to(root)))] = p
-    return found
+    return {str(p.relative_to(root)): p for pattern in GOLDEN_GLOBS for p in root.glob(pattern)}
 
 
 METRIC_RTOL = 1e-12
@@ -114,6 +89,9 @@ def compare(
     relative paths that may exist on only one side. Everything else still fails.
     """
     base_files, cand_files = _collect(base), _collect(cand)
+    if not base_files and not cand_files:
+        print("no golden files found")
+        return 1
     failures = identical = rounding = 0
 
     for missing in sorted(base_files.keys() ^ cand_files.keys()):

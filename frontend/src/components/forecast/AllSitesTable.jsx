@@ -85,7 +85,7 @@ export default function AllSitesTable({ week, site, ready, config, summary, onSe
               <tr>
                 <th className="py-2 pr-3 font-normal">Site</th>
                 <th className="pr-3 font-normal">Last measured (µg/g)</th>
-                <th className="pr-3 font-normal">Next week&apos;s forecast (µg/g)</th>
+                <th className="pr-3 font-normal">Forecast (µg/g)</th>
                 <th className="pr-3 font-normal">Rise alert</th>
               </tr>
             </thead>

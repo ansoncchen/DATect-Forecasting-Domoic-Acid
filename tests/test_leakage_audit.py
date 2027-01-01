@@ -5,61 +5,24 @@ Verifies that the core data pipeline functions never expose future information
 to the model training or feature building steps.
 
 Run with: pytest tests/test_leakage_audit.py -v
-
-NOTE: Heavy ML dependencies (xgboost, sklearn, joblib) are stubbed out so
-these tests run anywhere without a full ML environment — they only need
-pandas and numpy, which are always available.
 """
 
 from __future__ import annotations
 
-import importlib
-import sys
-import types
-from unittest.mock import MagicMock
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
-# ---------------------------------------------------------------------------
-# The leakage checks only exercise pandas logic, so they can run without the ML
-# stack: stub any heavy dependency that is not installed. Real packages are
-# always preferred, because a stub left in sys.modules would leak into every
-# test module collected afterwards.
-# ---------------------------------------------------------------------------
-
-def _stub_module(name: str) -> types.ModuleType:
-    """Create a stub module whose attribute access returns MagicMock objects."""
-    m = types.ModuleType(name)
-    m.__getattr__ = lambda attr: MagicMock()  # type: ignore[attr-defined]
-    sys.modules[name] = m
-    return m
-
-
-_HEAVY_DEPS = [
-    "tqdm", "xgboost", "joblib",
-    "sklearn", "sklearn.ensemble", "sklearn.linear_model", "sklearn.preprocessing",
-    "sklearn.impute", "sklearn.pipeline", "sklearn.metrics", "sklearn.compose",
-    "sklearn.base", "sklearn.utils", "sklearn.utils.class_weight",
-    "sklearn.utils.validation", "scipy", "scipy.stats",
-]
-for _dep in _HEAVY_DEPS:
-    try:
-        importlib.import_module(_dep)
-    except ImportError:
-        _stub_module(_dep)
-
-# Now we can safely import from the forecasting package
-
-from forecasting.raw_data_forecaster import (  # noqa: E402
+from forecasting.raw_data_forecaster import (
     aggregate_raw_to_weekly,
     build_raw_feature_frame,
     create_raw_lag_features,
     get_site_training_frame,
     recompute_test_row_persistence_features,
 )
-from forecasting.raw_forecast_engine import _verify_no_data_leakage  # noqa: E402
+from forecasting.raw_forecast_engine import RawForecastEngine, _verify_no_data_leakage
 
 
 # ---------------------------------------------------------------------------
@@ -80,28 +43,11 @@ def _make_site_df(n_rows: int = 20, site: str = "Newport") -> pd.DataFrame:
     })
 
 
-def _make_multi_site_df(n_rows_per_site: int = 15) -> pd.DataFrame:
-    frames = [_make_site_df(n_rows=n_rows_per_site, site=s)
-              for s in ["Newport", "Copalis"]]
-    return pd.concat(frames, ignore_index=True)
-
-
 # ---------------------------------------------------------------------------
 # 1. get_site_training_frame — anchor-date enforcement
 # ---------------------------------------------------------------------------
 
 class TestGetSiteTrainingFrame:
-    def test_no_rows_after_anchor(self):
-        """Training frame must never include dates strictly after anchor_date."""
-        df = _make_site_df(n_rows=20)
-        anchor = df["date"].iloc[10]
-
-        train = get_site_training_frame(df, site="Newport", anchor_date=anchor)
-        assert train is not None, "Should produce training data"
-        assert (train["date"] <= anchor).all(), (
-            "Training frame contains dates after anchor — temporal leakage!"
-        )
-
     def test_anchor_week_excluded(self):
         """A weekly row covers its date plus six days, so the row dated at the
         anchor can hold measurements taken after it and must not be trained on."""
@@ -121,18 +67,6 @@ class TestGetSiteTrainingFrame:
         train = get_site_training_frame(df, site="Newport", anchor_date=anchor)
         assert train is not None
         assert (train["date"] == df["date"].iloc[12]).any()
-
-    def test_row_after_anchor_excluded(self):
-        """A row one week after anchor must not appear in training."""
-        df = _make_site_df(n_rows=20)
-        anchor = df["date"].iloc[12]
-        post_anchor_date = df["date"].iloc[13]
-
-        train = get_site_training_frame(df, site="Newport", anchor_date=anchor)
-        assert train is not None
-        assert post_anchor_date not in train["date"].values, (
-            "Row after anchor appeared in training frame — leak detected!"
-        )
 
     def test_none_returned_for_insufficient_data(self):
         """Should return None rather than a tiny frame that causes overfitting."""
@@ -265,48 +199,17 @@ class TestTestRowMatchesTrainingRows:
 # ---------------------------------------------------------------------------
 
 class TestCreateRawLagFeatures:
-    def test_lag_uses_strictly_past_observations(self):
-        """
-        da_raw_prev_obs_1 for each row must be from a past observation,
-        never the current row's value.
-
-        This guards against the < vs <= boundary: if obs_dates <= row_date were used,
-        the current measurement would predict itself (perfect information leakage).
-        """
-        df = _make_multi_site_df(n_rows_per_site=10)
-        result = create_raw_lag_features(
-            df, group_col="site", value_col="da_raw", lags=[1, 2, 3, 4]
-        )
-
-        for site in result["site"].unique():
-            site_result = (
-                result[result["site"] == site]
-                .sort_values("date")
-                .reset_index(drop=True)
-            )
-            for i, row in site_result.iterrows():
-                lag1 = row.get("da_raw_prev_obs_1", np.nan)
-                if pd.isna(lag1):
-                    continue  # first row, no history — correct
-                current_da = row["da_raw"]
-                assert lag1 != current_da or i == 0, (
-                    f"Site {site} row {i}: lag-1 value {lag1} matches current da_raw "
-                    f"{current_da}. Suggests current-row leakage in lag computation."
-                )
-
     def test_first_row_has_no_lag(self):
         """The very first observation for a site cannot have a lag-1 (no history exists)."""
         df = _make_site_df(n_rows=8)
-        result = create_raw_lag_features(
-            df, group_col="site", value_col="da_raw", lags=[1]
-        )
+        result = create_raw_lag_features(df)
         first_row = result.sort_values("date").iloc[0]
         assert pd.isna(first_row["da_raw_prev_obs_1"]), (
             "First row should have NaN for da_raw_prev_obs_1 (no prior observations)"
         )
 
     def test_lag1_equals_previous_actual_observation(self):
-        """Verify lag-1 equals the immediately preceding non-NaN observation."""
+        """Lag-1 is the preceding measurement, never the row's own (< not <=)."""
         n = 6
         dates = pd.date_range("2015-01-01", periods=n, freq="7D")
         da_values = [float(v * 10) for v in range(1, n + 1)]  # 10, 20, ..., 60
@@ -316,9 +219,7 @@ class TestCreateRawLagFeatures:
             "da_raw": da_values,
         })
         result = (
-            create_raw_lag_features(
-                df, group_col="site", value_col="da_raw", lags=[1, 2]
-            )
+            create_raw_lag_features(df)
             .sort_values("date")
             .reset_index(drop=True)
         )
@@ -343,15 +244,6 @@ class TestVerifyNoDataLeakage:
         """No exception when training data is strictly within anchor."""
         train = self._make_train_df("2015-06-01")
         # Should not raise
-        _verify_no_data_leakage(
-            train,
-            test_date="2015-07-01",
-            anchor_date="2015-06-07",
-        )
-
-    def test_week_ending_at_anchor_passes(self):
-        """A weekly row whose six-day span ends on the anchor is allowed."""
-        train = self._make_train_df("2015-06-01")
         _verify_no_data_leakage(
             train,
             test_date="2015-07-01",
@@ -406,8 +298,6 @@ class TestVerifyNoDataLeakage:
 def test_training_persistence_excludes_own_week():
     """last_observed_da_raw / weeks_since_last_spike in a training row describe
     the past, as they do at forecast time; they must not echo the row's target."""
-    from forecasting.raw_data_forecaster import build_raw_feature_frame
-
     dates = pd.date_range("2015-01-05", periods=6, freq="7D")
     processed = pd.DataFrame({"site": "Newport", "date": dates, "da": 0.0})
     weekly = pd.DataFrame({"site": "Newport", "date": dates,
@@ -423,8 +313,6 @@ def test_training_persistence_excludes_own_week():
 def test_test_row_persistence_uses_only_samples_up_to_anchor():
     """Clatsop Beach, test date 2020-11-03: the anchor (10-27) shares a week with a
     100 ug/g sample from 10-28. Persistence must come from 10-20 (9.6 ug/g)."""
-    from forecasting.raw_forecast_engine import RawForecastEngine
-
     engine = RawForecastEngine()
     anchor = pd.Timestamp("2020-10-27")
     obs = engine._observations_up_to("Clatsop Beach", anchor)
@@ -459,3 +347,49 @@ def test_training_rows_need_a_last_known_value(monkeypatch):
     monkeypatch.setattr(config, "TRAIN_REQUIRE_HISTORY", False)
     every = get_site_training_frame(ff, "Newport", anchor)
     assert len(every) == 16 and every["last_observed_da_raw"].isna().sum() == 3
+
+
+# ---------------------------------------------------------------------------
+# The whole forecast, end to end
+# ---------------------------------------------------------------------------
+
+@pytest.mark.usefixtures("fast_models")
+class TestForecastIgnoresLaterData:
+    def test_changing_everything_after_the_anchor_changes_nothing(self, monkeypatch):
+        """Newport, 2019-06-06, with every later measurement and unfinished week set to 500."""
+        engine = RawForecastEngine()
+        frame = engine._load_feature_frame()
+        point = {"date": pd.Timestamp("2019-06-06"), "site": "Newport", "da_raw": np.nan}
+        anchor = pd.Timestamp("2019-05-30")
+        before = engine._point_forecast(point, frame)
+
+        raw = engine._raw_data_cache.copy()
+        # A sample between the anchor and the forecast date, or reading up to the latter goes unseen
+        assert ((raw["site"] == "Newport") & (raw["date"] > anchor) & (raw["date"] <= point["date"])).any()
+        raw.loc[raw["date"] > anchor, "da_raw"] = 500.0
+        monkeypatch.setattr(engine, "_raw_data_cache", raw)
+        changed = frame.copy()
+        measured = [c for c in frame.columns if c in ("da", "da_raw", "last_observed_da_raw", "weeks_since_last_spike")
+                    or c.startswith(("raw_obs_", "da_raw_prev_obs_"))]
+        changed.loc[changed["date"] + pd.Timedelta(days=6) > anchor, measured] = 500.0
+        after = engine._point_forecast(point, changed)
+
+        assert before["spike_probability"] is not None
+        for key in ("predicted_da_rf", "predicted_da", "predicted_da_linear", "naive_prediction",
+                    "spike_probability", "training_samples"):
+            assert after[key] == before[key], key
+
+    def test_matches_the_committed_holdout_rows(self):
+        """Each site's last holdout row, for the values that are the same on every machine."""
+        committed = pd.read_parquet(Path(__file__).resolve().parent.parent / "results" / "chronological" /
+                                    "chronological_regression_ensemble_20220101_20240101.parquet")
+        engine = RawForecastEngine()
+        frame = engine._load_feature_frame()
+        last = committed.sort_values("date").groupby("site").tail(1)
+        assert len(last) == committed["site"].nunique()
+        for row in last.itertuples():
+            out = engine._point_forecast(
+                {"date": pd.Timestamp(row.date), "site": row.site, "da_raw": np.nan}, frame)
+            assert out["naive_prediction"] == row.naive_prediction, row.site
+            assert out["training_samples"] == row.training_samples, row.site
+            assert out["predicted_da_linear"] == pytest.approx(row.predicted_da_linear, abs=1e-6), row.site

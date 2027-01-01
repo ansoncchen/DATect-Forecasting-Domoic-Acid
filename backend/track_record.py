@@ -21,11 +21,12 @@ import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score
 
 import config
+from backend import live
 from backend.band import REPO_ROOT
 from forecasting.metrics import alert_parts, exceeds, onset_scores
 from forecasting.tuned_config import get_eval_windows
 
-Window = Literal["holdout", "validation"]
+Window = Literal["holdout", "validation", "recent"]
 BAND_PREDICTIONS_PATH = "results/conformal_band/band_predictions.parquet"
 ROW_COLUMNS = ["date", "anchor_date", "site", "actual_da", "predicted_da", "naive_prediction",
                "predicted_da_linear", "spike_probability", "spike_alert", "band_lo", "band_hi", "p_exceed"]
@@ -55,7 +56,7 @@ def _band_predictions() -> pd.DataFrame:
     return frame
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _window_frame(window: Window) -> pd.DataFrame:
     rows = pd.read_parquet(_run_path(window, "parquet"))
     rows["date"] = pd.to_datetime(rows["date"])
@@ -65,7 +66,7 @@ def _window_frame(window: Window) -> pd.DataFrame:
     return rows[ROW_COLUMNS].sort_values(["date", "site"], kind="stable").reset_index(drop=True)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _window_json(window: Window) -> dict:
     with open(_run_path(window, "json")) as f:
         return json.load(f)
@@ -164,6 +165,9 @@ def site_history(site: str, since: str = "2019-01-01", until: str | None = None)
     """Each real measurement at ``site`` with the forecast made for it, its band,
     the classifier probability, the alert and its level."""
     bp = _band_predictions()
+    later = live.history(site)
+    if len(later):
+        bp = pd.concat([bp[HISTORY_COLUMNS], later[HISTORY_COLUMNS]], ignore_index=True)
     keep = (bp["site"] == site) & (bp["date"] >= pd.Timestamp(since))
     if until is not None:
         keep &= bp["date"] <= pd.Timestamp(until)

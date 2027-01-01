@@ -50,7 +50,12 @@ SITES = {
 
 # Date Ranges
 START_DATE = "2003-01-01"
-END_DATE = "2023-12-31"
+END_DATE = "2023-12-31"  # the satellite, climate, river and algae columns end here
+# The committed toxin results and weekly rows end before this Monday. The daily update
+# (live/) adds everything from it on.
+DATASET_END = "2026-11-30"
+# With an older last result than this, a forecast says too little: none is shown
+MAX_RESULT_AGE_DAYS = 45
 
 FINAL_OUTPUT_PATH = "./data/processed/final_output.parquet"
 
@@ -74,13 +79,8 @@ RANDOM_SEED = 42
 # Seed for every fitted model (XGBoost, Random Forest, Ridge, classifiers). Separate
 # from RANDOM_SEED so a different sampling seed never changes how models train, and
 # serial, joblib-parallel and distributed runs agree (worker processes re-import
-# config, so a RANDOM_SEED patched in the parent never reached them anyway).
+# config, so a value patched in the parent never reaches them).
 MODEL_SEED = 42
-
-# Lag Feature Configuration
-
-# Observation-order DA lags (the Nth most recent real measurement)
-LAG_FEATURES = [1, 2, 3, 4]
 
 # DA Category Configuration
 
@@ -99,8 +99,6 @@ SPIKE_REGRESSION_ALERT_THRESHOLD = float(_tuned["spike_regression_alert_threshol
 ALERT_WARNING_PROB_CUTOFF = float(_tuned["alert_warning_prob_cutoff"])
 
 SPIKE_CLASSIFIER_PARAMS = dict(_tuned["spike_classifier_params"])
-# Provide eval_metric default (not in JSON since it's a structural param, not a tunable)
-SPIKE_CLASSIFIER_PARAMS.setdefault("eval_metric", "logloss")
 
 # Scientific Methodology Configuration
 
@@ -133,9 +131,10 @@ RF_REGRESSION_PARAMS = dict(_tuned["rf_base_params"])
 # Training-row switches (env vars, for comparisons and to reproduce earlier numbers)
 USE_INTERPOLATED_TRAINING = os.environ.get("DATECT_USE_INTERPOLATED_TRAINING", "true").lower() == "true"
 # A training row must have a last known DA value, as every forecast row does. The weeks up
-# to a beach's first measurement have none: their history features are empty, the imputer
-# fills them with the median, and the first measured week (60-140 ug/g at eight beaches)
-# then passes for a quiet one. "false" restores those rows to reproduce earlier numbers.
+# to a beach's first measurement in the weekly table have none (the table starts in 2003;
+# the 2002 results are not used in training rows): their history features are empty, the
+# imputer fills them with the median, and the first measured week (60-140 ug/g at eight
+# beaches) then passes for a quiet one. "false" restores those rows to reproduce earlier numbers.
 TRAIN_REQUIRE_HISTORY = os.environ.get("DATECT_TRAIN_REQUIRE_HISTORY", "true").lower() == "true"
 
 # Monotonic constraints on persistence features (XGBoost only)
@@ -149,14 +148,16 @@ MONOTONIC_FEATURE_CONSTRAINTS: dict = {
 }
 
 # Parallelization
-ENABLE_PARALLEL = True
-N_JOBS = -1                      # Use all cores (-1)
+N_JOBS = -1  # all cores
 
 # Fraction of per-site raw measurements sampled as test points for retrospective
 TEST_SAMPLE_FRACTION = 0.20
 
-# History requirement: anchor must have >= this fraction of site's total history
+# A past measurement is scored only if, by its anchor, its site already had this fraction
+# of its measurements dated before HISTORY_TOTAL_BEFORE
 HISTORY_REQUIREMENT_FRACTION = 0.33
+# Fixed, so adding new results never changes which older measurements are scored
+HISTORY_TOTAL_BEFORE = "2023-12-01"
 
 # Columns of the dataset the models do not use, from tuned_hyperparameters.json (reasons in
 # its provenance block): inputs whose removal changed nothing, and inputs that cannot be kept
@@ -166,15 +167,3 @@ EXCLUDED_FEATURES = list(_tuned["zero_importance_features"]) + list(_tuned["unre
 _extra_drop = os.environ.get("DATECT_EXTRA_DROP_FEATURES", "")
 if _extra_drop:
     EXCLUDED_FEATURES += [f.strip() for f in _extra_drop.split(",") if f.strip()]
-
-# Minimum test date (early lower bound; per-site history fraction is the real filter)
-MIN_TEST_DATE = "2003-01-01"
-
-# Temporal holdout: the same window everywhere (paper, tuned JSON eval_windows, eval scripts),
-# 2022-01-01 onward. eval_paper_metrics.py --temporal-holdout keeps test points dated on or after
-# TEMPORAL_HOLDOUT_CUTOFF; training still uses all data before each anchor date.
-from forecasting.tuned_config import get_eval_windows as _get_eval_windows
-TEMPORAL_HOLDOUT_CUTOFF = os.environ.get(
-    "DATECT_TEMPORAL_HOLDOUT_CUTOFF",
-    _get_eval_windows()["holdout_start"],
-)

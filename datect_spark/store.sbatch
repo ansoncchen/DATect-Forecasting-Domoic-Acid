@@ -35,7 +35,7 @@ mkdir -p results/store
 for step in ${STEPS:-forecasts parity save}; do
     echo "== $step @ $(date +%T) =="
     case $step in
-        forecasts)     $PY -u -m datect_spark.forecast_serving precompute ${GRID:+--grid $GRID} ${LIMIT:+--limit $LIMIT}
+        forecasts)     $PY -u -m datect_spark.forecast_serving precompute ${LIMIT:+--limit $LIMIT}
                        mv results/serving/precompute.json results/store/precompute_forecasts.json ;;
         parity)        $PY -u -m datect_spark.forecast_serving parity
                        mv results/serving/parity.json results/store/parity_forecasts.json ;;

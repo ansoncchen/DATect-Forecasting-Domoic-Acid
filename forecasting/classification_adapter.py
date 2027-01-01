@@ -19,6 +19,7 @@ DA Risk Categories:
 
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
 import numpy as np
@@ -26,9 +27,8 @@ import pandas as pd
 from sklearn.utils.class_weight import compute_class_weight
 
 import config
-from .logging_config import get_logger
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class ClassificationAdapter:
@@ -39,7 +39,6 @@ class ClassificationAdapter:
     def __init__(self):
         self.bins = config.DA_CATEGORY_BINS
         self.labels = config.DA_CATEGORY_LABELS
-        self.spike_threshold = config.SPIKE_THRESHOLD
 
     # ------------------------------------------------------------------
     # 1. Threshold classification (from regression output)
@@ -74,19 +73,14 @@ class ClassificationAdapter:
         self,
         X_train: pd.DataFrame,
         y_da_raw: pd.Series,
-        spike_threshold: Optional[float] = None,  # default → config.SPIKE_THRESHOLD
-        site: Optional[str] = None,
+        spike_threshold: float = config.SPIKE_THRESHOLD,
     ) -> Optional[dict]:
         """
         Train a binary XGBoost classifier for spike detection.
 
         Trains on every row it is given: all real measurements, including
         weeks that were already above *spike_threshold*. ``X_train`` is the
-        pooled matrix after MinMax scaling. An earlier "safe-baseline" filter
-        compared the scaled ``da_raw_prev_obs_1`` (always in [0, 1]) with the
-        threshold in ug/g, so it never removed a row. Applied to unscaled
-        values it lowered validation onset AUC by 0.023, so it was removed
-        rather than fixed.
+        pooled matrix after MinMax scaling.
 
         ``last_observed_da_raw`` and ``weeks_since_last_spike`` are dropped
         before fitting; the lag and rolling DA features stay.
@@ -95,24 +89,16 @@ class ClassificationAdapter:
         -------
         dict with keys ``model``, ``columns`` (features used), or None.
         """
-        # Resolve threshold default from config (single source of truth)
-        if spike_threshold is None:
-            spike_threshold = float(config.SPIKE_THRESHOLD)
-
-        # Binary target from raw DA values
         y_safe = (y_da_raw >= spike_threshold).astype(int)
 
-        # distance_to_threshold = SPIKE_THRESHOLD - last_observed_da_raw
-        leaky_cols = {"last_observed_da_raw", "weeks_since_last_spike", "distance_to_threshold"}
-        cols_to_drop = [c for c in leaky_cols if c in X_train.columns]
-        X_safe = X_train.drop(columns=cols_to_drop)
+        X_safe = X_train.drop(
+            columns=["last_observed_da_raw", "weeks_since_last_spike"], errors="ignore"
+        )
 
         # Need at least 2 classes and minimum samples
         if len(y_safe) < 10 or y_safe.nunique() < 2:
             logger.debug(
-                "Spike classifier: insufficient training data for %s "
-                "(n=%d, classes=%d)",
-                site or "unknown",
+                "Spike classifier: insufficient training data (n=%d, classes=%d)",
                 len(y_safe),
                 y_safe.nunique(),
             )
@@ -136,11 +122,7 @@ class ClassificationAdapter:
             verbosity=0,
             use_label_encoder=False,
         )
-        try:
-            model.fit(X_safe, y_safe, sample_weight=sample_weights)
-        except Exception as exc:
-            logger.warning("Spike binary classifier training failed: %s", exc)
-            return None
+        model.fit(X_safe, y_safe, sample_weight=sample_weights)
 
         return {"model": model, "columns": list(X_safe.columns)}
 
@@ -159,7 +141,4 @@ class ClassificationAdapter:
         train_cols = spike_result["columns"]
         X_aligned = X_test.reindex(columns=train_cols, fill_value=0)
         proba = model.predict_proba(X_aligned)
-        # Class 1 = spike; handle case where model only saw one class
-        if proba.shape[1] == 1:
-            return 0.0
         return float(proba[0, 1])

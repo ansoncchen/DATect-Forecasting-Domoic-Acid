@@ -1,15 +1,14 @@
-"""Every monitoring site: its OAD region, its chart and one forecast; every model once."""
+"""Every monitoring site: its OAD region and one forecast; every model once."""
 
 from itertools import cycle
 from pathlib import Path
-import pandas as pd
+
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 from forecasting import ForecastEngine
-from forecasting.oad_features import SITE_TO_REGION
-from backend.visualizations import generate_time_series_comparison
+from scripts.data.oad_features import SITE_TO_REGION
 
 # All 10 canonical monitoring sites
 SITES = [
@@ -29,26 +28,14 @@ class TestSiteParameterized:
     def setup_class(cls):
         cls.parquet_path = _REPO_ROOT / "data" / "processed" / "final_output.parquet"
         assert cls.parquet_path.exists()
-        
-        # Load data once for all visualization tests
-        cls.df = pd.read_parquet(cls.parquet_path)
-
         cls.engine = ForecastEngine(data_file=str(cls.parquet_path))
 
     @pytest.mark.parametrize("site", SITES)
     def test_site_has_an_oad_region(self, site):
         assert isinstance(SITE_TO_REGION[site], str)
 
-    @pytest.mark.parametrize("site", SITES)
-    def test_generate_time_series_for_site(self, site):
-        """Verify time-series comparisons generate safely for each site."""
-        plot = generate_time_series_comparison(self.df, site=site)
-        assert "data" in plot
-        assert "layout" in plot
-
     def _forecast(self, site, date, model):
         result = self.engine.generate_single_forecast(
-            data_path=str(self.parquet_path),
             forecast_date=date,
             site=site,
             task="regression",

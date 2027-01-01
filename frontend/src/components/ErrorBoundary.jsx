@@ -18,15 +18,15 @@ class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <Panel className="p-5">
-          <h2 className="text-base font-semibold">Something went wrong</h2>
+        <Panel className="p-3">
+          <h2>Something went wrong</h2>
           <p className="text-sm text-gray-700 mt-1">
             The dashboard hit an unexpected error. Reload the page, or open another one.
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-3 px-3 py-1.5 border border-gray-300 rounded text-sm bg-white hover:bg-gray-50"
+            className="btn mt-3"
           >
             Reload
           </button>

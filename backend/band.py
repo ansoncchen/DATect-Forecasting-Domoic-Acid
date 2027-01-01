@@ -37,6 +37,7 @@ ERROR_HISTORY_PATH = ("results/chronological/chronological_regression_ensemble_2
                       f"{config.DATASET_END.replace('-', '')}.parquet")
 BAND_EVAL_PATH = "results/conformal_band/band_eval.json"
 MIN_CALIBRATION = 30
+INNER_COVERAGE = 0.5  # the darker band: half of results land inside it
 
 
 @lru_cache(maxsize=1)
@@ -84,7 +85,9 @@ def forecast_band(predicted_da: float, anchor_date) -> dict | None:
     if len(errors) < MIN_CALIBRATION:
         return None
     lo, hi = band_from_residuals(predicted_da, errors, variant["coverage"])
+    inner_lo, inner_hi = band_from_residuals(predicted_da, errors, INNER_COVERAGE)
     edges = tuple(config.DA_CATEGORY_BINS[1:-1])
-    return {"lo": lo, "hi": hi, "level": variant["coverage"], "n_calibration": len(errors),
+    return {"lo": lo, "hi": hi, "level": variant["coverage"],
+            "inner": {"lo": inner_lo, "hi": inner_hi, "level": INNER_COVERAGE}, "n_calibration": len(errors),
             "p_exceed": exceedance_probability(predicted_da, errors, config.SPIKE_THRESHOLD),
             "category_probabilities": category_probabilities(predicted_da, errors, edges)}

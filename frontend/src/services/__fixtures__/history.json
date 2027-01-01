@@ -12,6 +12,8 @@
    "spike_alert": false,
    "band_lo": 0.30772237334590713,
    "band_hi": 5.368568848627103,
+   "inner_lo": 0.8356460134230488,
+   "inner_hi": 2.7285765391463763,
    "p_exceed": 0.032,
    "alert": false,
    "level": "Quiet"
@@ -27,6 +29,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 3.038829146372287,
+   "inner_lo": 0.1903126850196297,
+   "inner_hi": 1.412815012143804,
    "p_exceed": 0.024,
    "alert": false,
    "level": "Quiet"
@@ -42,6 +46,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.3355657132301406,
+   "inner_lo": 0.0,
+   "inner_hi": 0.9849366230584428,
    "p_exceed": 0.012,
    "alert": false,
    "level": "Quiet"
@@ -57,6 +63,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.4393971933158625,
+   "inner_lo": 0.005445393156433988,
+   "inner_hi": 1.0467249148108861,
    "p_exceed": 0.016,
    "alert": false,
    "level": "Quiet"
@@ -72,6 +80,8 @@
    "spike_alert": true,
    "band_lo": 1.27092726743673,
    "band_hi": 27.60673620672843,
+   "inner_lo": 9.072088644980353,
+   "inner_hi": 18.702849899561897,
    "p_exceed": 0.204,
    "alert": true,
    "level": "Warning"
@@ -87,6 +97,8 @@
    "spike_alert": true,
    "band_lo": 0.08075842014798285,
    "band_hi": 12.785400180176481,
+   "inner_lo": 3.8394971316840882,
+   "inner_hi": 8.49848672808459,
    "p_exceed": 0.052,
    "alert": true,
    "level": "Watch"
@@ -102,6 +114,8 @@
    "spike_alert": true,
    "band_lo": 0.07111761216858727,
    "band_hi": 12.66242876160728,
+   "inner_lo": 3.7963268341470924,
+   "inner_hi": 8.413756334193453,
    "p_exceed": 0.052,
    "alert": true,
    "level": "Watch"
@@ -117,6 +131,8 @@
    "spike_alert": false,
    "band_lo": 1.3912382160441017,
    "band_hi": 10.417372209456211,
+   "inner_lo": 2.5942373375271646,
+   "inner_hi": 5.747053657104387,
    "p_exceed": 0.044,
    "alert": false,
    "level": "Quiet"
@@ -132,6 +148,8 @@
    "spike_alert": false,
    "band_lo": 0.9814804676309262,
    "band_hi": 8.616580920195116,
+   "inner_lo": 2.0108223107974714,
+   "inner_hi": 4.5035524169754755,
    "p_exceed": 0.044,
    "alert": false,
    "level": "Quiet"
@@ -147,6 +165,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 12.116928507414237,
+   "inner_lo": 3.6504979561339,
+   "inner_hi": 8.085404932394155,
    "p_exceed": 0.052,
    "alert": true,
    "level": "Watch"
@@ -162,6 +182,8 @@
    "spike_alert": false,
    "band_lo": 0.21347088144273438,
    "band_hi": 15.579873561366222,
+   "inner_lo": 4.878256336192524,
+   "inner_hi": 10.484004425865622,
    "p_exceed": 0.072,
    "alert": false,
    "level": "Quiet"
@@ -177,6 +199,8 @@
    "spike_alert": false,
    "band_lo": 0.2192977798260765,
    "band_hi": 16.530300682362064,
+   "inner_lo": 4.959645286684029,
+   "inner_hi": 10.643009241954742,
    "p_exceed": 0.072,
    "alert": false,
    "level": "Quiet"
@@ -192,6 +216,8 @@
    "spike_alert": false,
    "band_lo": 0.46006373467226475,
    "band_hi": 19.991882957310303,
+   "inner_lo": 6.1603137756188975,
+   "inner_hi": 12.94207045883163,
    "p_exceed": 0.096,
    "alert": false,
    "level": "Quiet"
@@ -207,6 +233,8 @@
    "spike_alert": false,
    "band_lo": 2.300115084024188,
    "band_hi": 14.766814201718843,
+   "inner_lo": 3.6906979374606825,
+   "inner_hi": 7.518859762303723,
    "p_exceed": 0.068,
    "alert": false,
    "level": "Quiet"
@@ -222,6 +250,8 @@
    "spike_alert": false,
    "band_lo": 1.4314061471088946,
    "band_hi": 10.009916097927281,
+   "inner_lo": 2.4659684204248578,
+   "inner_hi": 5.242741093128826,
    "p_exceed": 0.04,
    "alert": false,
    "level": "Quiet"
@@ -237,6 +267,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 12.905368280374441,
+   "inner_lo": 3.8182558474305863,
+   "inner_hi": 8.186653446614327,
    "p_exceed": 0.048,
    "alert": false,
    "level": "Quiet"
@@ -252,6 +284,8 @@
    "spike_alert": false,
    "band_lo": 1.0915989030814088,
    "band_hi": 7.656169911691934,
+   "inner_lo": 1.966732278619176,
+   "inner_hi": 4.342397738821844,
    "p_exceed": 0.028,
    "alert": false,
    "level": "Quiet"
@@ -267,6 +301,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 12.345654557013289,
+   "inner_lo": 3.6114634303997,
+   "inner_hi": 7.792375863437925,
    "p_exceed": 0.048,
    "alert": true,
    "level": "Watch"
@@ -282,6 +318,8 @@
    "spike_alert": false,
    "band_lo": 1.1370423927615947,
    "band_hi": 7.607838321800307,
+   "inner_lo": 1.950429642608874,
+   "inner_hi": 4.163312507006706,
    "p_exceed": 0.024,
    "alert": false,
    "level": "Quiet"
@@ -297,6 +335,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 2.1067927376582234,
+   "inner_lo": 0.040364250329700216,
+   "inner_hi": 0.8635737800048857,
    "p_exceed": 0.008,
    "alert": true,
    "level": "Watch"
@@ -312,6 +352,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.6721902528492767,
+   "inner_lo": 0.08287208723518302,
+   "inner_hi": 1.0467688957719623,
    "p_exceed": 0.012,
    "alert": false,
    "level": "Quiet"
@@ -327,6 +369,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.253775321327395,
+   "inner_lo": 0.10186422762118631,
+   "inner_hi": 1.0039647975091377,
    "p_exceed": 0.008,
    "alert": false,
    "level": "Quiet"
@@ -342,6 +386,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.5722653430957794,
+   "inner_lo": 0.0,
+   "inner_hi": 0.6362853647829314,
    "p_exceed": 0.004,
    "alert": false,
    "level": "Quiet"
@@ -357,6 +403,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.3007003717338472,
+   "inner_lo": 0.0,
+   "inner_hi": 0.4476540449646574,
    "p_exceed": 0.004,
    "alert": false,
    "level": "Quiet"
@@ -372,6 +420,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.1205343030998725,
+   "inner_lo": 0.0,
+   "inner_hi": 0.3965327970938663,
    "p_exceed": 0.004,
    "alert": false,
    "level": "Quiet"
@@ -387,6 +437,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.0805754680215156,
+   "inner_lo": 0.0,
+   "inner_hi": 0.37021687113170937,
    "p_exceed": 0.004,
    "alert": false,
    "level": "Quiet"
@@ -402,6 +454,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.0455268274591138,
+   "inner_lo": 0.0,
+   "inner_hi": 0.3471346809651101,
    "p_exceed": 0.004,
    "alert": false,
    "level": "Quiet"
@@ -417,6 +471,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.0279586315192006,
+   "inner_lo": 0.0,
+   "inner_hi": 0.35988560341242937,
    "p_exceed": 0.0,
    "alert": false,
    "level": "Quiet"
@@ -432,6 +488,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.546221168844548,
+   "inner_lo": 0.0,
+   "inner_hi": 0.6951361980797645,
    "p_exceed": 0.0,
    "alert": false,
    "level": "Quiet"
@@ -447,6 +505,8 @@
    "spike_alert": true,
    "band_lo": 1.6356782301628885,
    "band_hi": 36.32391948553679,
+   "inner_lo": 11.969350815051044,
+   "inner_hi": 23.423582660415335,
    "p_exceed": 0.352,
    "alert": true,
    "level": null
@@ -462,6 +522,8 @@
    "spike_alert": true,
    "band_lo": 0.02740936210074855,
    "band_hi": 13.908844758200303,
+   "inner_lo": 4.106663379163205,
+   "inner_hi": 8.671781390285577,
    "p_exceed": 0.056,
    "alert": true,
    "level": "Warning"
@@ -477,6 +539,8 @@
    "spike_alert": true,
    "band_lo": 1.3389143511766834,
    "band_hi": 33.50912564086457,
+   "inner_lo": 10.625403373521134,
+   "inner_hi": 21.134938028919837,
    "p_exceed": 0.284,
    "alert": true,
    "level": "Watch"
@@ -492,6 +556,8 @@
    "spike_alert": true,
    "band_lo": 0.23975906810940203,
    "band_hi": 17.610275303075532,
+   "inner_lo": 5.1101563298219155,
+   "inner_hi": 10.873974543534478,
    "p_exceed": 0.092,
    "alert": true,
    "level": "Watch"
@@ -507,6 +573,8 @@
    "spike_alert": true,
    "band_lo": 1.0613721553082054,
    "band_hi": 29.943676315174628,
+   "inner_lo": 9.159478923661002,
+   "inner_hi": 18.74309454675471,
    "p_exceed": 0.216,
    "alert": true,
    "level": "Warning"
@@ -522,6 +590,8 @@
    "spike_alert": true,
    "band_lo": 0.8191867381180776,
    "band_hi": 26.30818180318712,
+   "inner_lo": 7.903326235505381,
+   "inner_hi": 16.423528146715206,
    "p_exceed": 0.172,
    "alert": true,
    "level": "Watch"
@@ -537,6 +607,8 @@
    "spike_alert": true,
    "band_lo": 0.4838540409098536,
    "band_hi": 21.274434542370784,
+   "inner_lo": 6.24095452837724,
+   "inner_hi": 13.211829992865653,
    "p_exceed": 0.112,
    "alert": true,
    "level": "Watch"
@@ -552,6 +624,8 @@
    "spike_alert": true,
    "band_lo": 0.5852930642415837,
    "band_hi": 22.797156335047365,
+   "inner_lo": 6.560836316286213,
+   "inner_hi": 14.264037293284309,
    "p_exceed": 0.128,
    "alert": true,
    "level": "Watch"
@@ -567,6 +641,8 @@
    "spike_alert": false,
    "band_lo": 0.35128642747084965,
    "band_hi": 19.284435157946962,
+   "inner_lo": 5.444773982162142,
+   "inner_hi": 11.942144206519828,
    "p_exceed": 0.096,
    "alert": false,
    "level": "Quiet"
@@ -582,6 +658,8 @@
    "spike_alert": false,
    "band_lo": 0.3545546139620595,
    "band_hi": 19.333494569495336,
+   "inner_lo": 5.460361146244613,
+   "inner_hi": 11.973445742599196,
    "p_exceed": 0.096,
    "alert": false,
    "level": "Quiet"
@@ -597,6 +675,8 @@
    "spike_alert": false,
    "band_lo": 2.1191141862228617,
    "band_hi": 11.629108497036047,
+   "inner_lo": 3.3224212132878574,
+   "inner_hi": 6.590893734551938,
    "p_exceed": 0.032,
    "alert": false,
    "level": "Quiet"
@@ -612,6 +692,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 12.490415301033735,
+   "inner_lo": 3.2708429098226537,
+   "inner_hi": 7.748095066846102,
    "p_exceed": 0.048,
    "alert": false,
    "level": "Quiet"
@@ -627,6 +709,8 @@
    "spike_alert": false,
    "band_lo": 0.04378306037867749,
    "band_hi": 14.43790907301406,
+   "inner_lo": 3.8873873068916303,
+   "inner_hi": 9.015000095508555,
    "p_exceed": 0.052,
    "alert": false,
    "level": "Quiet"
@@ -642,6 +726,8 @@
    "spike_alert": false,
    "band_lo": 0.22890624542293206,
    "band_hi": 4.251221010153952,
+   "inner_lo": 0.7721564150636525,
+   "inner_hi": 2.134955162715203,
    "p_exceed": 0.008,
    "alert": false,
    "level": "Quiet"
@@ -657,6 +743,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 13.627068387719513,
+   "inner_lo": 3.5601919160391797,
+   "inner_hi": 8.48898523803915,
    "p_exceed": 0.052,
    "alert": true,
    "level": "Watch"
@@ -672,6 +760,8 @@
    "spike_alert": false,
    "band_lo": 0.05229251056549461,
    "band_hi": 3.705697946719357,
+   "inner_lo": 0.4536917752598712,
+   "inner_hi": 1.531329676048556,
    "p_exceed": 0.008,
    "alert": false,
    "level": "Quiet"
@@ -687,6 +777,8 @@
    "spike_alert": true,
    "band_lo": 1.2650290723292443,
    "band_hi": 39.65705929355696,
+   "inner_lo": 11.270618040325012,
+   "inner_hi": 25.51547925282166,
    "p_exceed": 0.396,
    "alert": true,
    "level": null
@@ -702,6 +794,8 @@
    "spike_alert": true,
    "band_lo": 0.7757537845653221,
    "band_hi": 26.413925462180046,
+   "inner_lo": 7.27373681661378,
+   "inner_hi": 16.878650951669474,
    "p_exceed": 0.168,
    "alert": true,
    "level": "Warning"
@@ -717,6 +811,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 44.753234395933326,
+   "inner_lo": 10.486421802330534,
+   "inner_hi": 31.11939457042695,
    "p_exceed": 0.5,
    "alert": true,
    "level": "Watch"
@@ -732,6 +828,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 50.04243217185631,
+   "inner_lo": 11.737753991134388,
+   "inner_hi": 34.85680898826273,
    "p_exceed": 0.584,
    "alert": true,
    "level": "Watch"
@@ -747,6 +845,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 50.99867218927559,
+   "inner_lo": 11.805724095208161,
+   "inner_hi": 35.60418953336515,
    "p_exceed": 0.58,
    "alert": true,
    "level": "Watch"
@@ -762,6 +862,8 @@
    "spike_alert": true,
    "band_lo": 1.240469821970004,
    "band_hi": 11.042975845759974,
+   "inner_lo": 2.1047977827164357,
+   "inner_hi": 4.526330625375222,
    "p_exceed": 0.04,
    "alert": true,
    "level": "Watch"
@@ -777,6 +879,8 @@
    "spike_alert": false,
    "band_lo": 0.7655742068292933,
    "band_hi": 8.490351180557758,
+   "inner_lo": 1.4390652596059668,
+   "inner_hi": 3.354971648734761,
    "p_exceed": 0.028,
    "alert": false,
    "level": "Quiet"
@@ -792,6 +896,8 @@
    "spike_alert": false,
    "band_lo": 0.2761133141210126,
    "band_hi": 6.137942339366279,
+   "inner_lo": 0.809948326697091,
+   "inner_hi": 2.275488538498603,
    "p_exceed": 0.016,
    "alert": false,
    "level": "Quiet"
@@ -807,6 +913,8 @@
    "spike_alert": true,
    "band_lo": 0.12712893841483872,
    "band_hi": 73.9165370214005,
+   "inner_lo": 19.02244240393269,
+   "inner_hi": 53.07106045401121,
    "p_exceed": 0.74,
    "alert": true,
    "level": null
@@ -822,6 +930,8 @@
    "spike_alert": true,
    "band_lo": 0.8792098890042243,
    "band_hi": 33.843668722754714,
+   "inner_lo": 9.42538087160909,
+   "inner_hi": 21.741401406100614,
    "p_exceed": 0.304,
    "alert": true,
    "level": "Warning"
@@ -837,6 +947,8 @@
    "spike_alert": true,
    "band_lo": 2.0599807818238935,
    "band_hi": 16.562963742047476,
+   "inner_lo": 3.3447728455215793,
+   "inner_hi": 7.25638898524962,
    "p_exceed": 0.068,
    "alert": true,
    "level": "Watch"
@@ -852,6 +964,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 54.95627959253391,
+   "inner_lo": 14.631446514568788,
+   "inner_hi": 39.149145778502486,
    "p_exceed": 0.636,
    "alert": true,
    "level": null
@@ -867,6 +981,8 @@
    "spike_alert": true,
    "band_lo": 0.18941764916916887,
    "band_hi": 22.95992199342373,
+   "inner_lo": 6.050353397245024,
+   "inner_hi": 13.88815310710006,
    "p_exceed": 0.128,
    "alert": true,
    "level": "Warning"
@@ -882,6 +998,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 38.524277516752605,
+   "inner_lo": 9.711839817854333,
+   "inner_hi": 27.30448424632356,
    "p_exceed": 0.436,
    "alert": true,
    "level": "Warning"
@@ -897,6 +1015,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 49.04295953548009,
+   "inner_lo": 12.314315345362358,
+   "inner_hi": 35.031605105742194,
    "p_exceed": 0.588,
    "alert": true,
    "level": null
@@ -912,6 +1032,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 49.32249061642642,
+   "inner_lo": 12.388686745357413,
+   "inner_hi": 35.232871250209506,
    "p_exceed": 0.588,
    "alert": true,
    "level": null
@@ -927,6 +1049,8 @@
    "spike_alert": true,
    "band_lo": 0.996113511674022,
    "band_hi": 39.49003509545351,
+   "inner_lo": 10.322421924430047,
+   "inner_hi": 24.823622490164002,
    "p_exceed": 0.376,
    "alert": true,
    "level": "Watch"
@@ -942,6 +1066,8 @@
    "spike_alert": true,
    "band_lo": 0.9995772675290814,
    "band_hi": 39.56029542649842,
+   "inner_lo": 10.342069156416022,
+   "inner_hi": 24.86843292958843,
    "p_exceed": 0.376,
    "alert": true,
    "level": "Watch"
@@ -957,6 +1083,8 @@
    "spike_alert": true,
    "band_lo": 0.3750160599576477,
    "band_hi": 26.89142410934662,
+   "inner_lo": 6.799412153996949,
+   "inner_hi": 16.788515253564235,
    "p_exceed": 0.156,
    "alert": true,
    "level": "Watch"
@@ -972,6 +1100,8 @@
    "spike_alert": true,
    "band_lo": 0.5554981771600905,
    "band_hi": 30.552401912908554,
+   "inner_lo": 7.8231488647748515,
+   "inner_hi": 18.8314182090884,
    "p_exceed": 0.216,
    "alert": true,
    "level": "Watch"
@@ -987,6 +1117,8 @@
    "spike_alert": false,
    "band_lo": 0.08819730444730671,
    "band_hi": 20.635709094034567,
+   "inner_lo": 5.422179569188447,
+   "inner_hi": 12.764755062519885,
    "p_exceed": 0.108,
    "alert": false,
    "level": "Quiet"
@@ -1002,6 +1134,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 18.790482890924697,
+   "inner_lo": 4.254368482485704,
+   "inner_hi": 11.105935250582638,
    "p_exceed": 0.088,
    "alert": false,
    "level": "Quiet"
@@ -1017,6 +1151,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 18.686622039815962,
+   "inner_lo": 4.283007246046427,
+   "inner_hi": 11.049222829290684,
    "p_exceed": 0.088,
    "alert": false,
    "level": "Quiet"
@@ -1032,6 +1168,8 @@
    "spike_alert": false,
    "band_lo": 1.4599305542668666,
    "band_hi": 14.125718095250921,
+   "inner_lo": 2.7987509207598587,
+   "inner_hi": 5.8882500783091025,
    "p_exceed": 0.064,
    "alert": false,
    "level": "Quiet"
@@ -1047,6 +1185,8 @@
    "spike_alert": false,
    "band_lo": 1.787630125527512,
    "band_hi": 16.96749728839606,
+   "inner_lo": 3.3042035158619214,
+   "inner_hi": 7.039860270884846,
    "p_exceed": 0.076,
    "alert": false,
    "level": "Quiet"
@@ -1062,6 +1202,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 15.199992494309683,
+   "inner_lo": 3.566282093566052,
+   "inner_hi": 9.03264037192677,
    "p_exceed": 0.056,
    "alert": false,
    "level": "Quiet"
@@ -1077,6 +1219,8 @@
    "spike_alert": true,
    "band_lo": 0.7481726968147946,
    "band_hi": 10.007374459074747,
+   "inner_lo": 1.6110017523952727,
+   "inner_hi": 3.9254357009098935,
    "p_exceed": 0.044,
    "alert": true,
    "level": "Watch"
@@ -1092,6 +1236,8 @@
    "spike_alert": false,
    "band_lo": 0.4486160893137124,
    "band_hi": 8.121215410565242,
+   "inner_lo": 1.1635958247360727,
+   "inner_hi": 3.0814419629241807,
    "p_exceed": 0.04,
    "alert": false,
    "level": "Quiet"
@@ -1107,6 +1253,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 4.604080440302551,
+   "inner_lo": 0.3424853972234291,
+   "inner_hi": 1.574908105613747,
    "p_exceed": 0.02,
    "alert": false,
    "level": "Quiet"
@@ -1122,6 +1270,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 4.1968727774379335,
+   "inner_lo": 0.17899982314078497,
+   "inner_hi": 1.281793853621813,
    "p_exceed": 0.024,
    "alert": false,
    "level": "Quiet"
@@ -1137,6 +1287,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 4.131208766591228,
+   "inner_lo": 0.21261717755605514,
+   "inner_hi": 1.3556229287169177,
    "p_exceed": 0.024,
    "alert": false,
    "level": "Quiet"
@@ -1152,6 +1304,8 @@
    "spike_alert": false,
    "band_lo": 0.9287774730303593,
    "band_hi": 12.094804769815957,
+   "inner_lo": 2.033220280134236,
+   "inner_hi": 5.011531349823068,
    "p_exceed": 0.064,
    "alert": false,
    "level": "Quiet"
@@ -1167,6 +1321,8 @@
    "spike_alert": false,
    "band_lo": 0.48347988178303203,
    "band_hi": 8.561677680708385,
+   "inner_lo": 1.2224814581606862,
+   "inner_hi": 3.393306203504973,
    "p_exceed": 0.048,
    "alert": false,
    "level": "Quiet"
@@ -1182,6 +1338,8 @@
    "spike_alert": true,
    "band_lo": 0.4844490462702817,
    "band_hi": 8.56792437037399,
+   "inner_lo": 1.223933415904954,
+   "inner_hi": 3.3961763714164737,
    "p_exceed": 0.048,
    "alert": true,
    "level": "Watch"
@@ -1197,6 +1355,8 @@
    "spike_alert": true,
    "band_lo": 0.33422709263225087,
    "band_hi": 7.639524577860847,
+   "inner_lo": 1.0455409829326674,
+   "inner_hi": 3.0614600479798018,
    "p_exceed": 0.048,
    "alert": true,
    "level": "Watch"
@@ -1212,6 +1372,8 @@
    "spike_alert": false,
    "band_lo": 0.3837576925102169,
    "band_hi": 8.339153686557458,
+   "inner_lo": 1.2120780002588156,
+   "inner_hi": 3.2855895165877462,
    "p_exceed": 0.052,
    "alert": false,
    "level": "Quiet"
@@ -1227,6 +1389,8 @@
    "spike_alert": true,
    "band_lo": 0.17151983702432944,
    "band_hi": 7.040817002977588,
+   "inner_lo": 0.9045531311895827,
+   "inner_hi": 2.7088499611859906,
    "p_exceed": 0.04,
    "alert": true,
    "level": "Watch"
@@ -1242,6 +1406,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 6.024305056435415,
+   "inner_lo": 0.6406552551948874,
+   "inner_hi": 2.1642918179017037,
    "p_exceed": 0.036,
    "alert": false,
    "level": "Quiet"
@@ -1257,6 +1423,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 4.306942260272598,
+   "inner_lo": 0.18056536796439032,
+   "inner_hi": 1.3906584120905283,
    "p_exceed": 0.028,
    "alert": true,
    "level": "Watch"
@@ -1272,6 +1440,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 3.0516204291169737,
+   "inner_lo": 0.0,
+   "inner_hi": 0.7294038398989551,
    "p_exceed": 0.016,
    "alert": true,
    "level": "Warning"
@@ -1287,6 +1457,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 2.4064001087181874,
+   "inner_lo": 0.0,
+   "inner_hi": 0.45399637782292673,
    "p_exceed": 0.012,
    "alert": true,
    "level": "Warning"
@@ -1302,6 +1474,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.003786485159124,
+   "inner_lo": 0.0,
+   "inner_hi": 0.28214376755004694,
    "p_exceed": 0.012,
    "alert": false,
    "level": "Quiet"
@@ -1317,6 +1491,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.042565000862033,
+   "inner_lo": 0.0,
+   "inner_hi": 0.2986960865876939,
    "p_exceed": 0.012,
    "alert": false,
    "level": "Quiet"
@@ -1332,6 +1508,8 @@
    "spike_alert": false,
    "band_lo": 0.9590112744373801,
    "band_hi": 14.952902442416702,
+   "inner_lo": 2.290091892504401,
+   "inner_hi": 5.809376945377315,
    "p_exceed": 0.072,
    "alert": false,
    "level": "Quiet"
@@ -1347,6 +1525,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.7281850750469074,
+   "inner_lo": 0.0,
+   "inner_hi": 0.27138204413148626,
    "p_exceed": 0.008,
    "alert": false,
    "level": "Quiet"
@@ -1362,6 +1542,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 1.7194704528515516,
+   "inner_lo": 0.0,
+   "inner_hi": 0.2831246159133952,
    "p_exceed": 0.008,
    "alert": false,
    "level": "Quiet"
@@ -1377,6 +1559,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.102145965386414,
+   "inner_lo": 0.0,
+   "inner_hi": 0.3357047778617877,
    "p_exceed": 0.008,
    "alert": false,
    "level": "Quiet"
@@ -1392,6 +1576,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.3618679235938584,
+   "inner_lo": 0.0,
+   "inner_hi": 0.36943495284384026,
    "p_exceed": 0.008,
    "alert": false,
    "level": "Quiet"
@@ -1407,6 +1593,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 2.375039480217098,
+   "inner_lo": 0.0,
+   "inner_hi": 0.3579506759881235,
    "p_exceed": 0.008,
    "alert": false,
    "level": "Quiet"
@@ -1422,6 +1610,8 @@
    "spike_alert": false,
    "band_lo": 0.0,
    "band_hi": 3.5809860529430786,
+   "inner_lo": 0.0,
+   "inner_hi": 0.9253614696993162,
    "p_exceed": 0.012,
    "alert": false,
    "level": "Quiet"
@@ -1437,6 +1627,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 62.788571662194734,
+   "inner_lo": 15.681691023544342,
+   "inner_hi": 44.34174436827608,
    "p_exceed": 0.676,
    "alert": true,
    "level": null
@@ -1452,6 +1644,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 62.74110232850938,
+   "inner_lo": 15.669277063849098,
+   "inner_hi": 44.30800254999726,
    "p_exceed": 0.676,
    "alert": true,
    "level": null
@@ -1467,6 +1661,8 @@
    "spike_alert": true,
    "band_lo": 0.49335496962888997,
    "band_hi": 103.69094306857336,
+   "inner_lo": 25.633094925040396,
+   "inner_hi": 72.77325376837659,
    "p_exceed": 0.788,
    "alert": true,
    "level": null
@@ -1482,6 +1678,8 @@
    "spike_alert": true,
    "band_lo": 0.49335496962888997,
    "band_hi": 103.69094306857336,
+   "inner_lo": 25.633094925040396,
+   "inner_hi": 72.77325376837659,
    "p_exceed": 0.788,
    "alert": true,
    "level": null
@@ -1497,6 +1695,8 @@
    "spike_alert": true,
    "band_lo": 0.9319949292702542,
    "band_hi": 141.73251081652398,
+   "inner_lo": 33.629368626608176,
+   "inner_hi": 98.28760725035589,
    "p_exceed": 0.788,
    "alert": true,
    "level": null
@@ -1512,6 +1712,8 @@
    "spike_alert": true,
    "band_lo": 0.2955055373227476,
    "band_hi": 94.7097533318215,
+   "inner_lo": 22.220836726888734,
+   "inner_hi": 65.57763073371368,
    "p_exceed": 0.764,
    "alert": true,
    "level": null
@@ -1527,6 +1729,8 @@
    "spike_alert": true,
    "band_lo": 1.3769236669027787,
    "band_hi": 165.63310823675275,
+   "inner_lo": 41.39101549039512,
+   "inner_hi": 110.8466545051301,
    "p_exceed": 0.796,
    "alert": true,
    "level": null
@@ -1542,6 +1746,8 @@
    "spike_alert": true,
    "band_lo": 0.21561250276689647,
    "band_hi": 85.79250210311359,
+   "inner_lo": 20.98506061446348,
+   "inner_hi": 57.77957683383262,
    "p_exceed": 0.76,
    "alert": true,
    "level": "Warning"
@@ -1557,6 +1763,8 @@
    "spike_alert": true,
    "band_lo": 0.4742501407536536,
    "band_hi": 103.35384612321528,
+   "inner_lo": 25.662673040609192,
+   "inner_hi": 69.88683510597424,
    "p_exceed": 0.784,
    "alert": true,
    "level": null
@@ -1572,6 +1780,8 @@
    "spike_alert": true,
    "band_lo": 1.4079922930235833,
    "band_hi": 44.41827803336626,
+   "inner_lo": 11.188230742071402,
+   "inner_hi": 25.577174672818423,
    "p_exceed": 0.432,
    "alert": true,
    "level": "Warning"
@@ -1587,6 +1797,8 @@
    "spike_alert": true,
    "band_lo": 0.5963294001102425,
    "band_hi": 106.82377702945493,
+   "inner_lo": 26.84268234530218,
+   "inner_hi": 72.02285143118962,
    "p_exceed": 0.792,
    "alert": true,
    "level": null
@@ -1602,6 +1814,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 52.76502652112087,
+   "inner_lo": 13.027144455081897,
+   "inner_hi": 35.26608059946575,
    "p_exceed": 0.608,
    "alert": true,
    "level": "Warning"
@@ -1617,6 +1831,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 44.60887103388639,
+   "inner_lo": 10.84101707780553,
+   "inner_hi": 29.715435732039957,
    "p_exceed": 0.536,
    "alert": true,
    "level": null
@@ -1632,6 +1848,8 @@
    "spike_alert": true,
    "band_lo": 0.979163605923867,
    "band_hi": 34.82594171092351,
+   "inner_lo": 9.754509147640473,
+   "inner_hi": 20.746761931298646,
    "p_exceed": 0.26,
    "alert": true,
    "level": "Warning"
@@ -1647,6 +1865,8 @@
    "spike_alert": true,
    "band_lo": 0.12878902044989307,
    "band_hi": 71.92162160631787,
+   "inner_lo": 18.940635324341226,
+   "inner_hi": 48.1092923624629,
    "p_exceed": 0.736,
    "alert": true,
    "level": null
@@ -1662,6 +1882,8 @@
    "spike_alert": true,
    "band_lo": 1.5716376928848166,
    "band_hi": 38.574474011543835,
+   "inner_lo": 11.864243801670236,
+   "inner_hi": 24.542464955430894,
    "p_exceed": 0.388,
    "alert": true,
    "level": "Warning"
@@ -1677,6 +1899,8 @@
    "spike_alert": true,
    "band_lo": 1.3533637236262803,
    "band_hi": 35.21549481018969,
+   "inner_lo": 10.772359993982613,
+   "inner_hi": 22.343660974798986,
    "p_exceed": 0.312,
    "alert": true,
    "level": "Warning"
@@ -1692,6 +1916,8 @@
    "spike_alert": true,
    "band_lo": 0.5292244408821477,
    "band_hi": 23.327172338986262,
+   "inner_lo": 6.778654261080607,
+   "inner_hi": 14.963636351487013,
    "p_exceed": 0.108,
    "alert": true,
    "level": "Warning"
@@ -1707,6 +1933,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 53.53788707416264,
+   "inner_lo": 13.913548184339318,
+   "inner_hi": 35.728709293047224,
    "p_exceed": 0.62,
    "alert": true,
    "level": null
@@ -1722,6 +1950,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 41.616933753315536,
+   "inner_lo": 10.85627072980488,
+   "inner_hi": 27.70050628580592,
    "p_exceed": 0.496,
    "alert": true,
    "level": null
@@ -1737,6 +1967,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 45.0031526715359,
+   "inner_lo": 11.968285665576643,
+   "inner_hi": 29.980965924456896,
    "p_exceed": 0.536,
    "alert": true,
    "level": null
@@ -1752,6 +1984,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 40.226478925870154,
+   "inner_lo": 10.621741655705302,
+   "inner_hi": 26.76410016737839,
    "p_exceed": 0.476,
    "alert": true,
    "level": null
@@ -1767,6 +2001,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 39.58440162514977,
+   "inner_lo": 10.440740107516273,
+   "inner_hi": 26.27137962026055,
    "p_exceed": 0.46,
    "alert": true,
    "level": null
@@ -1782,6 +2018,8 @@
    "spike_alert": true,
    "band_lo": 1.3547313100717238,
    "band_hi": 35.038555551465905,
+   "inner_lo": 10.779201146413502,
+   "inner_hi": 22.106744917920572,
    "p_exceed": 0.304,
    "alert": true,
    "level": null
@@ -1797,6 +2035,8 @@
    "spike_alert": true,
    "band_lo": 2.120566837456617,
    "band_hi": 42.49751086461434,
+   "inner_lo": 14.93272716536567,
+   "inner_hi": 27.014329910616265,
    "p_exceed": 0.516,
    "alert": true,
    "level": null
@@ -1812,6 +2052,8 @@
    "spike_alert": true,
    "band_lo": 0.5758347814013609,
    "band_hi": 18.054510902909033,
+   "inner_lo": 6.771289028849888,
+   "inner_hi": 12.331546579303431,
    "p_exceed": 0.084,
    "alert": true,
    "level": "Warning"
@@ -1827,6 +2069,8 @@
    "spike_alert": true,
    "band_lo": 0.4940441877070641,
    "band_hi": 16.003118927908666,
+   "inner_lo": 5.974183729359115,
+   "inner_hi": 11.390284609930623,
    "p_exceed": 0.06,
    "alert": true,
    "level": "Warning"
@@ -1842,6 +2086,8 @@
    "spike_alert": true,
    "band_lo": 1.0610429168295405,
    "band_hi": 22.45590452994522,
+   "inner_lo": 8.572659890197775,
+   "inner_hi": 15.945856413708835,
    "p_exceed": 0.14,
    "alert": true,
    "level": "Warning"
@@ -1857,6 +2103,8 @@
    "spike_alert": true,
    "band_lo": 0.0,
    "band_hi": 9.060754514915748,
+   "inner_lo": 0.6213993267330377,
+   "inner_hi": 3.0787813104211965,
    "p_exceed": 0.056,
    "alert": true,
    "level": "Watch"

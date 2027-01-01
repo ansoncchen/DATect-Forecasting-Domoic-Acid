@@ -6,12 +6,12 @@ import { bandVsAlertText } from '../../lib/copy'
 import { siteReliability } from '../../lib/risk'
 import { featureLabel } from '../../lib/featureNames'
 
-const GRAY_RAMP = ['#e5e7eb', '#9ca3af', '#4b5563', '#111827']
+const GRAY_RAMP = ['var(--gray-100)', 'var(--gray-300)', 'var(--gray-400)', 'var(--gray-700)']
 const TOP_DRIVERS = 5
 
 function Tile({ title, foot, children }) {
   return (
-    <div className="border border-gray-200 rounded p-4">
+    <div className="border border-gray-300 p-3">
       <div className="text-xs text-gray-500">{title}</div>
       <div className="mt-1">{children}</div>
       {foot && <div className="mt-2 text-[11px] leading-snug text-gray-500">{foot}</div>}
@@ -87,8 +87,8 @@ function Drivers({ forecast }) {
  */
 export default function MoreDetail({ forecast, summary, config, loading }) {
   return (
-    <Panel className={`p-5 ${loading ? 'opacity-60' : ''}`}>
-      <More summary={`More detail for ${forecast.site}`} summaryClassName="text-base font-semibold text-gray-900">
+    <Panel className={`p-3 ${loading ? 'opacity-60' : ''}`}>
+      <More summary={`More detail for ${forecast.site}`} summaryClassName="text-base font-bold text-gray-900">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <CategoryChances forecast={forecast} summary={summary} config={config} />
           <Drivers forecast={forecast} />

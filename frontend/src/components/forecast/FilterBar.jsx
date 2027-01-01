@@ -42,7 +42,7 @@ export default function FilterBar({ config, summary, site, week, anchorDate, onS
   }
 
   return (
-    <Panel className="px-4 py-3">
+    <Panel className="px-3 py-2">
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <label htmlFor="site" className="block text-xs text-gray-500 mb-1">Site</label>
@@ -50,7 +50,7 @@ export default function FilterBar({ config, summary, site, week, anchorDate, onS
             id="site"
             value={site}
             onChange={(e) => onSite(e.target.value)}
-            className="px-2 py-1.5 border border-gray-300 rounded text-sm min-w-[14rem] bg-white"
+            className="field min-w-[14rem]"
           >
             {config.sites.map((s) => (
               <option key={s} value={s}>
@@ -72,7 +72,7 @@ export default function FilterBar({ config, summary, site, week, anchorDate, onS
             onChange={editWeek}
             onBlur={() => commitWeek(draft, false)}
             onKeyDown={(e) => e.key === 'Enter' && commitWeek(draft, true)}
-            className="px-2 py-1.5 border border-gray-300 rounded text-sm bg-white"
+            className="field"
           />
         </div>
         {anchorDate && (

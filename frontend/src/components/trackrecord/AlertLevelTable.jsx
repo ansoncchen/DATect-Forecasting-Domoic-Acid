@@ -8,24 +8,24 @@ import LevelTag from '../ui/LevelTag'
  */
 export default function AlertLevelTable({ reliability, config }) {
   return (
-    <table className="text-sm tabular-nums mt-2">
-      <thead className="text-left text-xs text-gray-500 border-b border-gray-200">
+    <table className="data-table mt-2">
+      <thead>
         <tr>
-          <th className="py-2 pr-6 font-normal">Alert level</th>
-          <th className="pr-6 font-normal">Weeks at this level</th>
-          <th className="font-normal">Followed by a sudden rise</th>
+          <th scope="col">Alert level</th>
+          <th scope="col">Weeks at this level</th>
+          <th scope="col">Followed by a sudden rise</th>
         </tr>
       </thead>
       <tbody>
         {config.levels.map(({ name }) => {
           const { weeks, followed } = reliability.levels[name]
           return (
-            <tr key={name} className="border-b border-gray-100 last:border-0">
-              <td className="py-1.5 pr-6 whitespace-nowrap">
+            <tr key={name}>
+              <td>
                 <LevelTag level={name.toLowerCase()} config={config} />
               </td>
-              <td className="pr-6">{weeks}</td>
-              <td>{followed}</td>
+              <td className="num">{weeks}</td>
+              <td className="num">{followed}</td>
             </tr>
           )
         })}

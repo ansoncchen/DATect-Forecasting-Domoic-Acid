@@ -8,8 +8,8 @@ import Panel from '../components/ui/Panel'
 
 function Section({ title, children }) {
   return (
-    <Panel className="p-5">
-      <h2 className="text-base font-semibold">{title}</h2>
+    <Panel className="p-3">
+      <h2>{title}</h2>
       <div className="mt-2 text-sm text-gray-700 space-y-2 leading-relaxed">{children}</div>
     </Panel>
   )
@@ -37,8 +37,8 @@ export default function About() {
   const weakSites = holdout ? config.sites.filter((s) => siteReliability(holdout.perSite[s]) === 'weak') : []
 
   return (
-    <div className="max-w-3xl space-y-5">
-      <h1 className="text-xl font-semibold">About DATect</h1>
+    <div className="max-w-3xl space-y-4">
+      <h1 className="text-xl font-bold">About DATect</h1>
 
       <Section title="What this is">
         <p>
@@ -56,16 +56,16 @@ export default function About() {
       <Section title="How to read a forecast">
         <ul className="list-disc pl-5 space-y-1.5">
           <li>
-            <span className="font-medium">How much toxin that week?</span> The forecast and its likely range: across all
+            <span className="font-bold">How much toxin that week?</span> The forecast and its likely range: across all
             sites, about {formatPct(config.bandLevel)} of measurements land inside that range.
           </li>
           <li>
-            <span className="font-medium">Any sign of a sudden rise?</span> A separate alert for jumps from below{' '}
+            <span className="font-bold">Any sign of a sudden rise?</span> A separate alert for jumps from below{' '}
             {threshold} µg/g to {threshold} or more, which the forecast alone tends to miss. It reads Quiet, Watch or
             Warning.
           </li>
           <li>
-            <span className="font-medium">What was measured last?</span> The latest lab results and how old they are. A
+            <span className="font-bold">What was measured last?</span> The latest lab results and how old they are. A
             forecast without a recent sample deserves less trust.
           </li>
         </ul>

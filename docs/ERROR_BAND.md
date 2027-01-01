@@ -152,6 +152,9 @@ The dashboard shows this band with every forecast (`backend/band.py`):
   `backend/` rather than `forecasting/` because the band is computed per request, not
   stored, and `forecasting/` is part of the precomputed store's config hash. A forecast
   with fewer than 30 earlier errors (before about 2006) gets no band.
+- **The darker band** is the 50% one from the same errors (`INNER_COVERAGE`), computed when served:
+  half of results land inside it. Its past coverage is in the table above. The daily update's files hold
+  the 80% band only, so the API adds it to them.
 - **Category chances** (`forecasting.conformal.category_probabilities`) spread the same
   errors over [0,5) [5,20) [20,40) [40,inf); they are the line's, not the alert's.
 - **Keep it current:** the history holds the engine's own forecasts, so it must be

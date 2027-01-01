@@ -1,5 +1,5 @@
 import React from 'react'
 
 export default function Panel({ className = '', children }) {
-  return <section className={`bg-white border border-gray-200 rounded-md ${className}`}>{children}</section>
+  return <section className={`border border-gray-300 ${className}`}>{children}</section>
 }

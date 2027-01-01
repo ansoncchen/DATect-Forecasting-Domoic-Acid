@@ -43,6 +43,17 @@ def test_serves_the_update_and_downloads_it_once(source):
     assert source["calls"] == 1
 
 
+def test_the_served_update_has_the_half_of_results_band(source):
+    made = {"value": 13.1, "band": {"lo": 0.5, "hi": 29.5}, "score": 0.2, "alert": True, "level": "Watch"}
+    source["next"] = {**BODY, "sites": [{"site": "Newport", "results": [], "forecast": made},
+                                        {"site": "Quinault", "results": [], "forecast": None}]}
+    with TestClient(app) as client:
+        newport, quinault = client.get("/api/live").json()["sites"]
+    band = newport["forecast"]["band"]
+    assert 0.5 < band["inner"]["lo"] < 13.1 < band["inner"]["hi"] < 29.5
+    assert quinault["forecast"] is None and "inner" not in made["band"]  # the kept copy is untouched
+
+
 @pytest.mark.parametrize("bad", [requests.ConnectionError("down"), {"message": "Not Found"}, []])
 def test_a_failed_refresh_keeps_the_last_good_copy(source, monkeypatch, bad):
     assert live.LATEST.get() == BODY

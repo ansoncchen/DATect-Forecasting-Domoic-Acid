@@ -1,7 +1,6 @@
 import React from 'react'
 import Panel from '../ui/Panel'
 import Caution from '../ui/Caution'
-import { RED } from '../../lib/colors'
 import { daysBetween, formatAge, formatDate, formatValue } from '../../lib/format'
 import { isStale } from '../../lib/risk'
 
@@ -16,8 +15,8 @@ export default function LatestMeasurementCard({ forecast, config }) {
 
   if (!lastMeasurement) {
     return (
-      <Panel className="p-5">
-        <h2 className="text-sm font-semibold text-gray-900">What was measured last?</h2>
+      <Panel className="p-3">
+        <h2>What was measured last?</h2>
         <p className="mt-2 text-sm text-gray-700">Measurements unavailable for this forecast</p>
       </Panel>
     )
@@ -29,10 +28,10 @@ export default function LatestMeasurementCard({ forecast, config }) {
   const max = Math.max(...rows.map((r) => r.value), threshold)
 
   return (
-    <Panel className="p-5">
-      <h2 className="text-sm font-semibold text-gray-900">What was measured last?</h2>
+    <Panel className="p-3">
+      <h2>What was measured last?</h2>
       <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
-        <span className="text-4xl font-semibold">{formatValue(lastMeasurement.value)}</span>
+        <span className="text-2xl font-bold">{formatValue(lastMeasurement.value)}</span>
         <span className="text-gray-500">µg/g</span>
       </div>
       <div className="text-sm text-gray-700">
@@ -41,7 +40,7 @@ export default function LatestMeasurementCard({ forecast, config }) {
       </div>
       {anchorDate && isStale(lastMeasurement.date, anchorDate) && (
         <Caution>
-          <span className="font-medium">No recent sample.</span> Without one the forecast leans on older results and
+          <span className="font-bold">No recent sample.</span> Without one the forecast leans on older results and
           the time of year; give it less weight.
         </Caution>
       )}
@@ -52,19 +51,19 @@ export default function LatestMeasurementCard({ forecast, config }) {
             {rows.map((r) => (
               <div key={r.date} className="flex items-center gap-2 text-xs tabular-nums">
                 <span className="w-20 text-gray-500">{formatDate(r.date)}</span>
-                <div className="flex-1 h-1.5 bg-gray-100 relative">
+                <div className="flex-1 h-2.5 bg-white border border-gray-200 relative">
                   <div
                     className={`absolute inset-y-0 left-0 ${r.value >= threshold ? 'bg-gray-800' : 'bg-gray-400'}`}
                     style={{ width: `${Math.max((100 * r.value) / max, 0.5)}%` }}
                   />
-                  <div className="absolute -inset-y-0.5 w-px" style={{ left: `${(100 * threshold) / max}%`, background: RED }} />
+                  <div className="absolute -inset-y-1 w-0.5" style={{ left: `${(100 * threshold) / max}%`, background: 'var(--closure)' }} />
                 </div>
                 <span className="w-9 text-right">{formatValue(r.value)}</span>
               </div>
             ))}
           </div>
-          <div className="mt-1 text-[10px] text-gray-500">
-            <span className="inline-block w-px h-2 align-middle mr-1" style={{ background: RED }} />
+          <div className="mt-1 text-[11px] text-gray-500">
+            <span className="inline-block w-0.5 h-2.5 align-middle mr-1" style={{ background: 'var(--closure)' }} />
             {threshold} µg/g
           </div>
         </>

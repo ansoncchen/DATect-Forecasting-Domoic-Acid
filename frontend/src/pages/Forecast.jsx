@@ -8,23 +8,17 @@ import LatestMeasurementCard from '../components/forecast/LatestMeasurementCard'
 import GroundDataChart from '../components/forecast/GroundDataChart'
 import MoreDetail from '../components/forecast/MoreDetail'
 import AllSitesTable from '../components/forecast/AllSitesTable'
+import { storedSite, storeSite } from '../lib/storedSite'
 import Caution from '../components/ui/Caution'
 
 const SLOW_MS = 3000
 
-function storedSite(sites) {
-  try {
-    const s = localStorage.getItem('datect.site')
-    if (s && sites.includes(s)) return s
-  } catch {
-    // storage unavailable
-  }
-  return sites.includes('Long Beach') ? 'Long Beach' : sites[0] // sampled often, year after year
-}
+/** Sampled often, year after year. */
+const DEFAULT_SITE = 'Long Beach'
 
 export default function Forecast() {
   const { config } = useConfig()
-  const [site, setSite] = useState(() => storedSite(config.sites))
+  const [site, setSite] = useState(() => storedSite(config.sites) ?? DEFAULT_SITE)
   const [week, setWeek] = useState(config.latestWeek)
   const [forecast, setForecast] = useState(null)
   const [summary, setSummary] = useState(null)
@@ -64,15 +58,11 @@ export default function Forecast() {
 
   const chooseSite = (s) => {
     setSite(s)
-    try {
-      localStorage.setItem('datect.site', s)
-    } catch {
-      // storage unavailable
-    }
+    storeSite(s)
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <FilterBar
         config={config}
         summary={summary}
@@ -86,7 +76,7 @@ export default function Forecast() {
       {error && <Caution>{error}</Caution>}
       {summaryError && <Caution>The track record could not be loaded: {summaryError}</Caution>}
       {forecast && (
-        <div className={`grid grid-cols-1 md:grid-cols-3 gap-5 ${loading ? 'opacity-60' : ''}`}>
+        <div className={`grid grid-cols-1 md:grid-cols-3 gap-3 ${loading ? 'opacity-60' : ''}`}>
           <ForecastCard forecast={forecast} summary={summary} config={config} />
           <SpikeRiskCard forecast={forecast} summary={summary} config={config} />
           <LatestMeasurementCard forecast={forecast} config={config} />

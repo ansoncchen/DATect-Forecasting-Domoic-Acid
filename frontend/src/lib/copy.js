@@ -13,6 +13,11 @@ export function weakSiteText(site, reliability, holdoutLabel) {
   return `Less reliable at ${site}: in ${holdoutLabel} only ${inside} of ${nBanded} measurements landed inside the likely range.`
 }
 
+/** What the two shades of a range mean. The inner one misses as often as it holds, so say so. */
+export function rangeShadesText(bandLevel) {
+  return `Inner band: half of results land inside it, half outside. Outer band: about ${Math.round(bandLevel * 10)} in 10 land inside.`
+}
+
 /**
  * What the alert level means, in plain words. The level is the API's call.
  * @param {'already' | 'quiet' | 'watch' | 'warning' | 'unavailable'} level

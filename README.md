@@ -6,7 +6,7 @@ Written once a day by `.github/workflows/live-update.yml`; do not edit by hand.
   https://wdfw.wa.gov/fishing/basics/domoic-acid) and the Oregon Department of Agriculture (ODA,
   https://www.oregon.gov/oda/food-safety/shellfish/pages/shellfish-closures.aspx)
 - `forecasts.csv`: DATect's forecasts, saved before the results they are scored against
-- `latest.json`: what the site shows
+- `latest.json`, `weeks.json`: what the site shows
 
 For information only, not for commercial use, and not safety advice: check the official closures
 before harvesting. For the Washington results:

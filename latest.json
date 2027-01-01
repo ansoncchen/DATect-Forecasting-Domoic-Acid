@@ -1,7 +1,7 @@
 {
- "issued": "2026-12-28",
- "target": "2027-01-04",
- "newest_result": "2026-12-11",
+ "issued": "2026-12-31",
+ "target": "2027-01-07",
+ "newest_result": "2026-12-24",
  "max_result_age_days": 45,
  "sites": [
   {
@@ -55,12 +55,6 @@
    "site": "Copalis",
    "results": [
     {
-     "date": "2026-10-24",
-     "value": 8.0,
-     "printed": "8.0",
-     "species": "Razor Clams"
-    },
-    {
      "date": "2026-10-31",
      "value": 5.0,
      "printed": "5.0",
@@ -89,15 +83,21 @@
      "value": 4.0,
      "printed": "4.0",
      "species": "Razor Clams"
+    },
+    {
+     "date": "2026-12-22",
+     "value": 5.0,
+     "printed": "5.0",
+     "species": "Razor Clams"
     }
    ],
    "forecast": {
-    "value": 2.8356071744145313,
+    "value": 6.678181440936425,
     "band": {
-     "lo": 0.2775680672027383,
-     "hi": 13.012721070411954
+     "lo": 0.0,
+     "hi": 15.620074697493457
     },
-    "score": 0.008225763216614723,
+    "score": 0.018894195556640625,
     "alert": false,
     "level": "Quiet"
    }
@@ -105,12 +105,6 @@
   {
    "site": "Twin Harbors",
    "results": [
-    {
-     "date": "2026-10-24",
-     "value": 20.0,
-     "printed": "20.0",
-     "species": "Razor Clams"
-    },
     {
      "date": "2026-10-30",
      "value": 26.0,
@@ -140,15 +134,21 @@
      "value": 13.0,
      "printed": "13.0",
      "species": "Razor Clams"
+    },
+    {
+     "date": "2026-12-22",
+     "value": 16.0,
+     "printed": "16.0",
+     "species": "Razor Clams"
     }
    ],
    "forecast": {
-    "value": 13.353211929958684,
+    "value": 13.104904230938727,
     "band": {
-     "lo": 1.052609319026906,
-     "hi": 25.132653832755928
+     "lo": 0.5066414011650109,
+     "hi": 29.53126104436039
     },
-    "score": 0.26593583822250366,
+    "score": 0.29116523265838623,
     "alert": true,
     "level": "Watch"
    }
@@ -156,12 +156,6 @@
   {
    "site": "Long Beach",
    "results": [
-    {
-     "date": "2026-09-30",
-     "value": 22.0,
-     "printed": "22.0",
-     "species": "Razor Clams"
-    },
     {
      "date": "2026-10-12",
      "value": 18.0,
@@ -191,15 +185,21 @@
      "value": 42.0,
      "printed": "42.0",
      "species": "Razor Clams"
+    },
+    {
+     "date": "2026-12-21",
+     "value": 23.0,
+     "printed": "23.0",
+     "species": "Razor Clams"
     }
    ],
    "forecast": {
-    "value": 24.077786253733944,
+    "value": 24.483235745482705,
     "band": {
      "lo": 0.0,
-     "hi": 44.99079791141928
+     "hi": 47.06953177763257
     },
-    "score": 0.9573646187782288,
+    "score": 0.9777318835258484,
     "alert": true,
     "level": null
    }
@@ -207,12 +207,6 @@
   {
    "site": "Clatsop Beach",
    "results": [
-    {
-     "date": "2026-10-02",
-     "value": 44.0,
-     "printed": "44",
-     "species": "Razor Clams"
-    },
     {
      "date": "2026-10-19",
      "value": 96.0,
@@ -242,15 +236,21 @@
      "value": 93.0,
      "printed": "93",
      "species": "Razor Clams"
+    },
+    {
+     "date": "2026-12-24",
+     "value": 100.0,
+     "printed": "100",
+     "species": "Razor Clams"
     }
    ],
    "forecast": {
-    "value": 68.86206600680295,
+    "value": 98.2858393152512,
     "band": {
-     "lo": 0.9722519457989384,
-     "hi": 127.12184165237898
+     "lo": 1.8434080788677478,
+     "hi": 186.2848430905957
     },
-    "score": 0.9904168844223022,
+    "score": 0.9924752116203308,
     "alert": true,
     "level": null
    }
@@ -263,12 +263,6 @@
   {
    "site": "Newport",
    "results": [
-    {
-     "date": "2026-08-28",
-     "value": 0.0,
-     "printed": "<5.5",
-     "species": "Mussels"
-    },
     {
      "date": "2026-09-14",
      "value": 0.0,
@@ -298,15 +292,21 @@
      "value": 0.0,
      "printed": "<5.5",
      "species": "Mussels"
+    },
+    {
+     "date": "2026-12-24",
+     "value": 0.0,
+     "printed": "<5.5",
+     "species": "Mussels"
     }
    ],
    "forecast": {
-    "value": 0.8773854551966757,
+    "value": 0.40100496516808826,
     "band": {
      "lo": 0.0,
-     "hi": 5.85869994737794
+     "hi": 2.9415277101151074
     },
-    "score": 0.08153132349252701,
+    "score": 0.09342443197965622,
     "alert": false,
     "level": "Quiet"
    }
@@ -388,14 +388,14 @@
     }
    ],
    "forecast": {
-    "value": 1.5742028612949905,
+    "value": 0.6876504856168236,
     "band": {
      "lo": 0.0,
-     "hi": 8.404400668191217
+     "hi": 3.747964011140996
     },
-    "score": 0.08283432573080063,
-    "alert": false,
-    "level": "Quiet"
+    "score": 0.1406441032886505,
+    "alert": true,
+    "level": "Watch"
    }
   }
  ],

@@ -1,4 +1,6 @@
 source,site,place,species,date,raw,value,first_seen
+ODA,,Cape Meares,Mussels,2025-11-07,-,,2026-12-31
+ODA,,Cape Meares,Mussels,2025-11-10,<5.5,0.0,2026-12-31
 ODA,,Cape Meares,Mussels,2025-12-12,<5.5,0.0,
 ODA,,Cape Meares,Mussels,2025-12-24,<5.5,0.0,
 ODA,,Cape Meares,Mussels,2026-01-09,<5.5,0.0,
@@ -17,6 +19,9 @@ ODA,,Cape Meares,Mussels,2026-07-17,<5.5,0.0,
 ODA,,Cape Meares,Mussels,2026-07-31,<5.5,0.0,
 ODA,,Cape Meares,Mussels,2026-08-28,<5.5,0.0,
 ODA,,Cape Meares,Mussels,2026-10-30,<5.5,0.0,
+ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2025-11-07,-,,2026-12-31
+ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2025-11-10,6.1,6.1,2026-12-31
+ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2025-11-21,7.2,7.2,2026-12-31
 ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2025-12-12,<5.5,0.0,
 ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2026-01-09,<5.5,0.0,
 ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2026-01-23,<5.5,0.0,
@@ -42,13 +47,16 @@ ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2026-10-30,96,96.0
 ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2026-11-13,100,100.0,
 ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2026-11-30,85,85.0,
 ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2026-12-11,93,93.0,
-ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2026-12-24,-,,
+ODA,Clatsop Beach,"Clatsop Beaches, Sunset Beach",Razor Clams,2026-12-24,100,100.0,2026-12-31
 ODA,Coos Bay,Coos North Jetty Spit,Razor Clams,2025-12-12,<5.5,0.0,
 ODA,Coos Bay,Coos North Jetty Spit,Razor Clams,2026-01-09,<5.5,0.0,
 ODA,Coos Bay,Coos North Jetty Spit,Razor Clams,2026-01-23,<5.5,0.0,
 ODA,Coos Bay,Coos North Jetty Spit,Razor Clams,2026-02-20,<5.5,0.0,
 ODA,Coos Bay,Coos North Jetty Spit,Razor Clams,2026-03-06,<5.5,0.0,
 ODA,Coos Bay,Coos North Jetty Spit,Razor Clams,2026-04-24,TBD,,
+ODA,Gold Beach,Gold Beach,Mussels,2025-11-07,-,,2026-12-31
+ODA,Gold Beach,Gold Beach,Mussels,2025-11-10,<5.5,0.0,2026-12-31
+ODA,Gold Beach,Gold Beach,Mussels,2025-11-21,<5.5,0.0,2026-12-31
 ODA,Gold Beach,Gold Beach,Mussels,2025-12-12,<5.5,0.0,
 ODA,Gold Beach,Gold Beach,Mussels,2025-12-24,<5.5,0.0,
 ODA,Gold Beach,Gold Beach,Mussels,2026-01-09,<5.5,0.0,
@@ -87,8 +95,12 @@ ODA,Gold Beach,Gold Beach,Mussels,2026-10-30,<5.5,0.0,
 ODA,Gold Beach,Gold Beach,Mussels,2026-11-13,<5.5,0.0,
 ODA,Gold Beach,Gold Beach,Mussels,2026-11-30,<5.5,0.0,
 ODA,Gold Beach,Gold Beach,Mussels,2026-12-11,<5.5,0.0,
-ODA,Gold Beach,Gold Beach,Mussels,2026-12-24,-,,
-ODA,Gold Beach,Gold Beach,Razor Clams,2026-12-24,-,,
+ODA,Gold Beach,Gold Beach,Mussels,2026-12-24,*,,2026-12-31
+ODA,Gold Beach,Gold Beach,Razor Clams,2026-12-24,*,,2026-12-31
+ODA,,"Lincoln City, 15 Street",Mussels,2026-12-24,<5.5,0.0,2026-12-31
+ODA,,"Lincoln City, 15th Street",Mussels,2025-11-07,-,,2026-12-31
+ODA,,"Lincoln City, 15th Street",Mussels,2025-11-10,<5.5,0.0,2026-12-31
+ODA,,"Lincoln City, 15th Street",Mussels,2025-11-21,<5.5,0.0,2026-12-31
 ODA,,"Lincoln City, 15th Street",Mussels,2025-12-24,<5.5,0.0,
 ODA,,"Lincoln City, 15th Street",Mussels,2026-01-09,<5.5,0.0,
 ODA,,"Lincoln City, 15th Street",Mussels,2026-01-23,<5.5,0.0,
@@ -111,7 +123,6 @@ ODA,,"Lincoln City, 15th Street",Mussels,2026-10-30,<5.5,0.0,
 ODA,,"Lincoln City, 15th Street",Mussels,2026-11-13,7.8,7.8,
 ODA,,"Lincoln City, 15th Street",Mussels,2026-11-30,<5.5,0.0,
 ODA,,"Lincoln City, 15th Street",Mussels,2026-12-11,<5.5,0.0,
-ODA,,"Lincoln City, 15th Street",Mussels,2026-12-24,-,,
 ODA,Newport,"Newport Beach, North Jetty",Mussels,2026-07-17,<5.5,0.0,
 ODA,Newport,"Newport Beaches, Agate Beach",Razor Clams,2025-12-12,9.1,9.1,
 ODA,Newport,"Newport Beaches, Agate Beach",Razor Clams,2026-01-09,17.0,17.0,
@@ -122,6 +133,9 @@ ODA,Newport,"Newport Beaches, Agate Beach",Razor Clams,2026-05-22,12,12.0,
 ODA,Newport,"Newport Beaches, Agate Beach",Razor Clams,2026-06-18,<5.5,0.0,
 ODA,Newport,"Newport Beaches, Agate Beach",Razor Clams,2026-07-17,6.6,6.6,
 ODA,Newport,"Newport Beaches, Agate Beach",Razor Clams,2026-08-14,<5.5,0.0,
+ODA,Newport,Seal Rock State Park,Mussels,2025-11-07,-,,2026-12-31
+ODA,Newport,Seal Rock State Park,Mussels,2025-11-10,<5.5,0.0,2026-12-31
+ODA,Newport,Seal Rock State Park,Mussels,2025-11-21,<5.5,0.0,2026-12-31
 ODA,Newport,Seal Rock State Park,Mussels,2025-12-24,<5.5,0.0,
 ODA,Newport,Seal Rock State Park,Mussels,2026-01-09,<5.5,0.0,
 ODA,Newport,Seal Rock State Park,Mussels,2026-01-23,<5.5,0.0,
@@ -145,13 +159,13 @@ ODA,Newport,Seal Rock State Park,Mussels,2026-10-02,<5.5,0.0,
 ODA,Newport,Seal Rock State Park,Mussels,2026-10-30,6.2,6.2,
 ODA,Newport,Seal Rock State Park,Mussels,2026-11-13,<5.5,0.0,
 ODA,Newport,Seal Rock State Park,Mussels,2026-12-11,<5.5,0.0,
-ODA,Newport,Seal Rock State Park,Mussels,2026-12-24,-,,
+ODA,Newport,Seal Rock State Park,Mussels,2026-12-24,<5.5,0.0,2026-12-31
 ODA,,Siuslaw Bay,Razor Clams,2026-01-09,6.0,6.0,
 ODA,,Siuslaw Bay,Razor Clams,2026-04-24,<5.5,0.0,
 ODA,,Siuslaw Bay,Razor Clams,2026-08-14,10,10.0,
 ODA,,Siuslaw Bay,Razor Clams,2026-09-11,-,,
 ODA,,Siuslaw Bay,Razor Clams,2026-09-14,7.6,7.6,
-ODA,,Siuslaw Bay,Razor Clams,2026-12-24,-,,
+ODA,,Siuslaw Bay,Razor Clams,2026-12-24,*,,2026-12-31
 ODA,,Sparrow Park,Razor Clams,2026-05-08,<5.5,0.0,
 ODA,,Sparrow Park,Razor Clams,2026-05-22,<5.5,0.0,
 ODA,,Sparrow Park,Razor Clams,2026-06-05,<5.5,0.0,
@@ -165,7 +179,10 @@ ODA,,Sparrow Park,Razor Clams,2026-09-14,8.8,8.8,
 ODA,,Sparrow Park,Razor Clams,2026-10-16,-,,
 ODA,,Sparrow Park,Razor Clams,2026-10-19,8.4,8.4,
 ODA,,Sparrow Park,Razor Clams,2026-10-30,56,56.0,
-ODA,,Sparrow Park,Razor Clams,2026-12-24,-,,
+ODA,,Sparrow Park,Razor Clams,2026-12-24,*,,2026-12-31
+ODA,,Whiskey Run/Facerock,Mussels,2025-11-07,-,,2026-12-31
+ODA,,Whiskey Run/Facerock,Mussels,2025-11-10,<5.5,0.0,2026-12-31
+ODA,,Whiskey Run/Facerock,Mussels,2025-11-21,<5.5,0.0,2026-12-31
 ODA,,Whiskey Run/Facerock,Mussels,2025-12-12,<5.5,0.0,
 ODA,,Whiskey Run/Facerock,Mussels,2025-12-24,<5.5,0.0,
 ODA,,Whiskey Run/Facerock,Mussels,2026-01-09,<5.5,0.0,
@@ -194,7 +211,7 @@ ODA,,Whiskey Run/Facerock,Mussels,2026-10-30,<5.5,0.0,
 ODA,,Whiskey Run/Facerock,Mussels,2026-11-13,<5.5,0.0,
 ODA,,Whiskey Run/Facerock,Mussels,2026-11-30,<5.5,0.0,
 ODA,,Whiskey Run/Facerock,Mussels,2026-12-11,<5.5,0.0,
-ODA,,Whiskey Run/Facerock,Mussels,2026-12-24,-,,
+ODA,,Whiskey Run/Facerock,Mussels,2026-12-24,<5.5,0.0,2026-12-31
 WDFW,Copalis,copalis,Razor Clams,1999-01-04,42.0,42.0,
 WDFW,Copalis,copalis,Razor Clams,1999-02-01,29.0,29.0,
 WDFW,Copalis,copalis,Razor Clams,1999-03-01,45.0,45.0,
@@ -988,6 +1005,7 @@ WDFW,Copalis,copalis,Razor Clams,2026-11-09,5.0,5.0,
 WDFW,Copalis,copalis,Razor Clams,2026-11-21,5.0,5.0,
 WDFW,Copalis,copalis,Razor Clams,2026-11-28,7.0,7.0,
 WDFW,Copalis,copalis,Razor Clams,2026-12-11,4.0,4.0,
+WDFW,Copalis,copalis,Razor Clams,2026-12-22,5.0,5.0,2026-12-31
 WDFW,Kalaloch,kalaloch,Razor Clams,1999-01-04,238.0,238.0,
 WDFW,Kalaloch,kalaloch,Razor Clams,1999-02-02,214.0,214.0,
 WDFW,Kalaloch,kalaloch,Razor Clams,1999-03-15,185.0,185.0,
@@ -2091,6 +2109,7 @@ WDFW,Long Beach,long-beach,Razor Clams,2026-11-23,31.0,31.0,
 WDFW,Long Beach,long-beach,Razor Clams,2026-12-07,25.0,25.0,
 WDFW,Long Beach,long-beach,Razor Clams,2026-12-07,28.0,28.0,
 WDFW,Long Beach,long-beach,Razor Clams,2026-12-07,42.0,42.0,
+WDFW,Long Beach,long-beach,Razor Clams,2026-12-21,23.0,23.0,2026-12-31
 WDFW,Twin Harbors,twin-harbors,Razor Clams,1999-01-03,48.0,48.0,
 WDFW,Twin Harbors,twin-harbors,Razor Clams,1999-02-19,52.0,52.0,
 WDFW,Twin Harbors,twin-harbors,Razor Clams,1999-03-01,48.0,48.0,
@@ -2734,3 +2753,4 @@ WDFW,Twin Harbors,twin-harbors,Razor Clams,2026-11-29,13.0,13.0,
 WDFW,Twin Harbors,twin-harbors,Razor Clams,2026-11-29,15.0,15.0,
 WDFW,Twin Harbors,twin-harbors,Razor Clams,2026-11-29,17.0,17.0,
 WDFW,Twin Harbors,twin-harbors,Razor Clams,2026-12-11,13.0,13.0,
+WDFW,Twin Harbors,twin-harbors,Razor Clams,2026-12-22,16.0,16.0,2026-12-31

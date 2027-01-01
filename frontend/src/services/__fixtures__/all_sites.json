@@ -9,6 +9,11 @@
     "lo": 0.0,
     "hi": 4.049987363048149,
     "level": 0.8,
+    "inner": {
+     "lo": 0.0,
+     "hi": 1.1470402074670258,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.024,
     "category_probabilities": [
@@ -41,6 +46,11 @@
     "lo": 0.8235907928177363,
     "hi": 17.91569437577245,
     "level": 0.8,
+    "inner": {
+     "lo": 2.2406690724282514,
+     "hi": 7.042150100040578,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.088,
     "category_probabilities": [
@@ -73,6 +83,11 @@
     "lo": 0.0,
     "hi": 10.254221352890914,
     "level": 0.8,
+    "inner": {
+     "lo": 3.2618531344894817,
+     "hi": 6.783846406252898,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.012,
     "category_probabilities": [
@@ -105,6 +120,11 @@
     "lo": 0.0,
     "hi": 10.054025752757688,
     "level": 0.8,
+    "inner": {
+     "lo": 3.1860412040870614,
+     "hi": 6.645383534963773,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.012,
     "category_probabilities": [
@@ -137,6 +157,11 @@
     "lo": 0.8546211346237108,
     "hi": 18.237565085083617,
     "level": 0.8,
+    "inner": {
+     "lo": 2.2958125121700803,
+     "hi": 7.178995859210934,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.088,
     "category_probabilities": [
@@ -169,6 +194,11 @@
     "lo": 0.33153435862346775,
     "hi": 15.952337757495902,
     "level": 0.8,
+    "inner": {
+     "lo": 5.419668810774686,
+     "hi": 10.72487986451183,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.06,
     "category_probabilities": [
@@ -214,6 +244,11 @@
     "lo": 0.0,
     "hi": 10.83912010685552,
     "level": 0.8,
+    "inner": {
+     "lo": 3.4833480304737985,
+     "hi": 7.188384572094085,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.016,
     "category_probabilities": [
@@ -246,6 +281,11 @@
     "lo": 0.6754747373077226,
     "hi": 16.379320070085544,
     "level": 0.8,
+    "inner": {
+     "lo": 1.9774548019286182,
+     "hi": 6.388948978753425,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.084,
     "category_probabilities": [
@@ -278,6 +318,11 @@
     "lo": 0.0,
     "hi": 5.512313530604138,
     "level": 0.8,
+    "inner": {
+     "lo": 0.11570067845965848,
+     "hi": 1.7687592044584917,
+     "level": 0.5
+    },
     "n_calibration": 250,
     "p_exceed": 0.036,
     "category_probabilities": [

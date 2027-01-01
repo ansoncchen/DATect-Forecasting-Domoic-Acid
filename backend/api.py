@@ -245,7 +245,14 @@ def get_live():
     body = live.LATEST.get()
     if body is None:
         raise HTTPException(status_code=503, detail="The current forecasts could not be loaded.")
-    return body
+    sites = []
+    for row in body["sites"]:
+        made = row["forecast"]
+        if made and made["band"]:  # the daily update saves the 80% band only
+            band = {**made["band"], "inner": (forecast_band(made["value"], body["issued"]) or {}).get("inner")}
+            row = {**row, "forecast": {**made, "band": band}}
+        sites.append(row)
+    return {**body, "sites": sites}
 
 
 @app.get("/api/config")

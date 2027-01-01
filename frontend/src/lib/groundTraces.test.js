@@ -46,6 +46,17 @@ describe('buildGroundTraces', () => {
     expect(traces.filter((t) => t.fill)).toEqual([band])
   })
 
+  it('draws the darker half-of-results band inside the range, for the chosen week too', () => {
+    const rs = [
+      row({ date: '2023-01-02', innerLo: 3, innerHi: 6 }),
+      row({ date: '2023-01-09', innerLo: 4, innerHi: 7 }),
+    ]
+    const withInner = { ...fc, band: { ...fc.band, inner: { lo: 4, hi: 8 } } }
+    const { traces } = buildGroundTraces(rs, withInner, cfg, { range: 'all' })
+    expect(named(traces, 'Half of results').y).toEqual([6, 7, 4, 3])
+    expect(traces.find((t) => t.line?.width === 9).y).toEqual([4, 8])
+  })
+
   it('keeps a gap of exactly 21 days inside one segment and breaks at 22', () => {
     const x = (dates) => named(buildGroundTraces(rows(dates), fc, cfg, { range: 'all' }).traces, 'Forecast, made a week ahead').x
     expect(x(['2023-01-02', '2023-01-23'])).toEqual(['2023-01-02', '2023-01-23'])

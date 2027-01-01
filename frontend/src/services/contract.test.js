@@ -118,7 +118,7 @@ describe('contract adapters', () => {
     const rows = toHistory(historyFixture)
     expect(rows[0]).toEqual({
       date: '2019-01-09', actual: 0, predicted: 1.4643881592840915, lo: 0.30772237334590713, hi: 5.368568848627103,
-      probability: 0.015960747376084328, level: 'Quiet',
+      innerLo: 0.8356460134230488, innerHi: 2.7285765391463763, probability: 0.015960747376084328, level: 'Quiet',
     })
   })
 

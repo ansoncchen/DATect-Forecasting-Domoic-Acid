@@ -49,6 +49,11 @@
   "lo": 0.0,
   "hi": 10.83912010685552,
   "level": 0.8,
+  "inner": {
+   "lo": 3.4833480304737985,
+   "hi": 7.188384572094085,
+   "level": 0.5
+  },
   "n_calibration": 250,
   "p_exceed": 0.016,
   "category_probabilities": [

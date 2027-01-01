@@ -5,16 +5,17 @@ import { BLUE, RED } from '../../lib/colors'
 /**
  * Four gray category segments with the forecast tick, the range (when there is one)
  * and the closure-level line.
- * @param {{ value: number, band: { lo: number, hi: number } | null,
+ * @param {{ value: number, band: import('../../services/contract').Forecast['band'],
  *   config: import('../../services/contract').Config }} props
  */
 export default function CategoryScaleBar({ value, band, config }) {
   const { categories, spikeThreshold } = config
   const width = 100 / categories.length
-  const lo = band ? categoryScaleX(band.lo, categories) : 0
-  const hi = band ? categoryScaleX(band.hi, categories) : 0
-  const p = categoryScaleX(value, categories)
-  const line = categoryScaleX(spikeThreshold, categories)
+  const x = (v) => categoryScaleX(v, categories)
+  const lo = band ? x(band.lo) : 0
+  const hi = band ? x(band.hi) : 0
+  const p = x(value)
+  const line = x(spikeThreshold)
   const lastIdx = categories.length - 1
 
   return (
@@ -34,6 +35,12 @@ export default function CategoryScaleBar({ value, band, config }) {
               background: 'rgba(0,114,178,.2)',
               borderColor: '#4f86ad',
             }}
+          />
+        )}
+        {band?.inner && (
+          <div
+            className="absolute top-1.5 bottom-1.5"
+            style={{ left: `${x(band.inner.lo)}%`, width: `${x(band.inner.hi) - x(band.inner.lo)}%`, background: 'rgba(0,114,178,.38)' }}
           />
         )}
         <div className="absolute top-0 bottom-0 w-0.5 -ml-px" style={{ left: `${p}%`, background: BLUE }} />

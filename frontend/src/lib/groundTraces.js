@@ -9,6 +9,7 @@ const MONTHS_BACK = { '6m': 6 }
 const YEARS_BACK = { '1y': 1, '2y': 2 }
 
 const BAND_FILL = 'rgba(0,114,178,0.17)'
+const INNER_FILL = 'rgba(0,114,178,0.38)'
 const BAND_EDGE = '#4f86ad'
 
 const iso = (d) => fmtDate(d, 'yyyy-MM-dd')
@@ -68,9 +69,9 @@ function tip(r) {
  * @param {import('../services/contract').Config} config
  * @param {{ range: '6m' | '1y' | '2y' | 'all', showAfter?: boolean }} options
  */
-export function buildGroundTraces(rows, forecast, config, { range, showAfter = false }) {
+export function buildGroundTraces(rows, forecast, config, { range: span, showAfter = false }) {
   const end = forecast ? forecast.date : rows.length ? rows[rows.length - 1].date : null
-  const start = end ? windowStart(range, end) : null
+  const start = end ? windowStart(span, end) : null
   // A forecast that failed outright may not report its anchor; its own date then bounds the rows.
   const cutoff = forecast?.anchorDate ?? forecast?.date
   const shown = rows.filter(
@@ -94,18 +95,21 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
   const measured = shown.filter((r) => r.actual != null)
   const outside = measured.filter((r) => hasRange(r) && !isInside(r))
 
+  const inner = polygons.filter((seg) => seg.every((r) => r.innerLo != null && r.innerHi != null))
+  const range = (name, segs, lo, hi, fillcolor, width) => ({
+    x: joinPaths(segs.map((seg) => [...pick(seg, 'date'), ...reversed(pick(seg, 'date'))])),
+    y: joinPaths(segs.map((seg) => [...pick(seg, hi), ...reversed(pick(seg, lo))])),
+    mode: 'lines',
+    line: { color: BAND_EDGE, width },
+    fill: 'toself',
+    fillcolor,
+    name,
+    hoverinfo: 'skip',
+    connectgaps: false,
+  })
   const traces = [
-    {
-      x: joinPaths(polygons.map((seg) => [...pick(seg, 'date'), ...reversed(pick(seg, 'date'))])),
-      y: joinPaths(polygons.map((seg) => [...pick(seg, 'hi'), ...reversed(pick(seg, 'lo'))])),
-      mode: 'lines',
-      line: { color: BAND_EDGE, width: 0.75 },
-      fill: 'toself',
-      fillcolor: BAND_FILL,
-      name: `Likely range (${formatPct(config.bandLevel)})`,
-      hoverinfo: 'skip',
-      connectgaps: false,
-    },
+    range(`Likely range (${formatPct(config.bandLevel)})`, polygons, 'lo', 'hi', BAND_FILL, 0.75),
+    ...(inner.length ? [range('Half of results', inner, 'innerLo', 'innerHi', INNER_FILL, 0)] : []),
     {
       x: joinPaths(segments.map((seg) => pick(seg, 'date'))),
       y: joinPaths(segments.map((seg) => pick(seg, 'predicted'))),
@@ -152,6 +156,10 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
       hovertemplate: `${name} (${formatDate(forecast.date)})<br>Forecast ${formatValue(forecast.value)}${
         band ? ` [${formatValue(band.lo)}–${formatValue(band.hi)}]` : ''
       }<extra></extra>`,
+    }
+    if (band?.inner) {
+      const { lo, hi } = band.inner
+      traces.push({ x: [forecast.date, forecast.date], y: [lo, hi], mode: 'lines', line: { color: INNER_FILL, width: 9 }, showlegend: false, hoverinfo: 'skip' })
     }
     if (band) {
       chosen.error_y = {

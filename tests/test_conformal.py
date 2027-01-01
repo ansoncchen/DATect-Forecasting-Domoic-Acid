@@ -101,6 +101,7 @@ def test_serve_time_band_equals_the_evaluated_band():
         # expm1/log1p differ in the last bits across platforms (the file was written on a
         # Mac, CI runs Linux); the errors selected, and so the counted share, are exact
         assert (b["lo"], b["hi"]) == pytest.approx((r.band_lo, r.band_hi), rel=1e-12)
+        assert (b["inner"]["lo"], b["inner"]["hi"]) == pytest.approx((r["band_lo_0.5"], r["band_hi_0.5"]), rel=1e-12)
         assert b["p_exceed"] == r.p_exceed
         assert b["n_calibration"] == r.n_calibration and b["level"] == 0.8
 

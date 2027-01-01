@@ -14,6 +14,7 @@ import pandas as pd
 import requests
 
 import config
+from backend.band import forecast_band
 from backend.records import decode
 
 logger = logging.getLogger(__name__)
@@ -91,4 +92,7 @@ def history(site: str) -> pd.DataFrame:
     for column in ("date", "anchor_date"):
         if len(rows):
             rows[column] = pd.to_datetime(rows[column])
+    if len(rows):  # the daily update saves the 80% band only
+        inner = [(forecast_band(r.predicted_da, r.anchor_date) or {}).get("inner", {}) for r in rows.itertuples()]
+        rows["inner_lo"], rows["inner_hi"] = [b.get("lo") for b in inner], [b.get("hi") for b in inner]
     return rows

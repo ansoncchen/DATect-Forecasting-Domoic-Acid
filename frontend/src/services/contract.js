@@ -22,7 +22,7 @@ import { windowLabel } from '../lib/format'
  * @typedef {{
  *   site: string, date: string, anchorDate: string | null, error: string | null,
  *   value: number | null,
- *   band: { lo: number, hi: number } | null,
+ *   band: { lo: number, hi: number, inner: { lo: number, hi: number } | null } | null, // 80%, and 50% inside it
  *   bandReason: string | null,
  *   categoryChances: number[] | null, bandPExceed: number | null,
  *   alert: Alert | null,
@@ -33,8 +33,8 @@ import { windowLabel } from '../lib/format'
  *
  * @typedef {{
  *   date: string, actual: number | null, predicted: number | null,
- *   lo: number | null, hi: number | null, probability: number | null,
- *   level: string | null
+ *   lo: number | null, hi: number | null, innerLo: number | null, innerHi: number | null,
+ *   probability: number | null, level: string | null
  * }} HistoryRow
  *
  * @typedef {{ value: number, ci: [number, number] | null }} Stat
@@ -119,7 +119,7 @@ function toAlert(raw) {
 }
 
 function toBand(raw) {
-  return raw ? { lo: raw.lo, hi: raw.hi } : null
+  return raw ? { lo: raw.lo, hi: raw.hi, inner: raw.inner ? { lo: raw.inner.lo, hi: raw.inner.hi } : null } : null
 }
 
 function toDrivers(regression) {
@@ -178,6 +178,8 @@ export function toHistory(raw) {
     predicted: orNull(r.predicted_da),
     lo: orNull(r.band_lo),
     hi: orNull(r.band_hi),
+    innerLo: orNull(r.inner_lo),
+    innerHi: orNull(r.inner_hi),
     probability: orNull(r.spike_probability),
     level: orNull(r.level),
   }))
@@ -196,7 +198,7 @@ export function toLive(raw) {
     sites: raw.sites.map(({ site, results, forecast }) => ({
       site,
       value: forecast?.value ?? null,
-      band: forecast?.band ?? null,
+      band: toBand(forecast?.band),
       alert: forecast && {
         level: forecast.level,
         reason: forecast.level ? null : 'already_at_or_above_threshold',

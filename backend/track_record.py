@@ -22,7 +22,7 @@ from sklearn.metrics import mean_absolute_error, r2_score
 
 import config
 from backend import live
-from backend.band import REPO_ROOT
+from backend.band import INNER_COVERAGE, REPO_ROOT
 from forecasting.metrics import alert_parts, exceeds, onset_scores
 from forecasting.tuned_config import get_eval_windows
 
@@ -31,7 +31,7 @@ BAND_PREDICTIONS_PATH = "results/conformal_band/band_predictions.parquet"
 ROW_COLUMNS = ["date", "anchor_date", "site", "actual_da", "predicted_da", "naive_prediction",
                "predicted_da_linear", "spike_probability", "spike_alert", "band_lo", "band_hi", "p_exceed"]
 HISTORY_COLUMNS = ["date", "anchor_date", "site", "actual_da", "predicted_da", "naive_prediction",
-                   "spike_probability", "spike_alert", "band_lo", "band_hi", "p_exceed"]
+                   "spike_probability", "spike_alert", "band_lo", "band_hi", "inner_lo", "inner_hi", "p_exceed"]
 LEVELS = ("Quiet", "Watch", "Warning")
 MODELS = {"ensemble": "predicted_da", "naive": "naive_prediction", "linear": "predicted_da_linear"}
 MIN_ROWS_FOR_FIT = 3
@@ -53,7 +53,7 @@ def _band_predictions() -> pd.DataFrame:
     frame = pd.read_parquet(os.path.join(REPO_ROOT, BAND_PREDICTIONS_PATH))
     frame["date"] = pd.to_datetime(frame["date"])
     frame["anchor_date"] = pd.to_datetime(frame["anchor_date"])
-    return frame
+    return frame.rename(columns={f"band_{side}_{INNER_COVERAGE}": f"inner_{side}" for side in ("lo", "hi")})
 
 
 @lru_cache(maxsize=3)

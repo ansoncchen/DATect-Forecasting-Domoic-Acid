@@ -4,6 +4,7 @@ import { PLOT_CONFIG } from '../../utils/plotConfig'
 import Panel from '../ui/Panel'
 import Caution from '../ui/Caution'
 import { getSiteHistory } from '../../services/datect'
+import { rangeShadesText } from '../../lib/copy'
 import { buildGroundTraces, noRowsNote } from '../../lib/groundTraces'
 
 const RANGES = [
@@ -62,7 +63,7 @@ export default function GroundDataChart({ site, week, forecast, config, loading 
           <h2>Past measurements and forecasts, {shown ? shown.site : site}</h2>
           <p className="text-sm text-gray-600 max-w-3xl mt-0.5">
             Dots are lab measurements. The blue line is what the model forecast a week before each one, with its likely
-            range shaded; hollow dots fell outside that range. The dashed line marks {config.spikeThreshold} µg/g, where harvests close.
+            range shaded; hollow dots fell outside the light band. {rangeShadesText(config.bandLevel)} The dashed line marks {config.spikeThreshold} µg/g, where harvests close.
           </p>
           <p className="text-xs text-gray-500 max-w-3xl mt-1">
             Squares under the chart mark Watch and Warning weeks. Forecasts before {holdout.start.slice(0, 4)} overlap the years used

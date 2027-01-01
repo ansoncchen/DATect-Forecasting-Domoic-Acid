@@ -153,7 +153,7 @@ export default function TrackRecord() {
                     <h2>Measurements and forecasts, {site}</h2>
                     <p className="text-sm text-gray-600 max-w-3xl mt-0.5 mb-2">
                       Dots are lab measurements. The blue line is what the model forecast a week before each one, with its
-                      likely range shaded; hollow dots fell outside the light band. {rangeShadesText(config.bandLevel)}
+                      likely range shaded; hollow dots fell outside the outer band. {rangeShadesText(config.bandLevel)}
                     </p>
                     <HistoryChart site={site} config={config} since={data.window.start} until={data.window.end} />
                   </>

@@ -46,7 +46,7 @@ export default function BeachDetail({ row, live, reliability, config }) {
             </Suspense>
           </div>
           <p className="mt-1 text-xs text-gray-500">
-            {rangeShadesText(config.bandLevel)} Dots are lab results; hollow ones fell outside the light band. The line is what was forecast a week before
+            {rangeShadesText(config.bandLevel)} Dots are lab results; hollow ones fell outside the outer band. The line is what was forecast a week before
             each one. Results too low to measure are drawn at 0.
           </p>
         </>

@@ -1,7 +1,6 @@
 import React from 'react'
 import Panel from '../ui/Panel'
 import Caution from '../ui/Caution'
-import { RED } from '../../lib/colors'
 import { daysBetween, formatAge, formatDate, formatValue } from '../../lib/format'
 import { isStale } from '../../lib/risk'
 
@@ -57,14 +56,14 @@ export default function LatestMeasurementCard({ forecast, config }) {
                     className={`absolute inset-y-0 left-0 ${r.value >= threshold ? 'bg-gray-800' : 'bg-gray-400'}`}
                     style={{ width: `${Math.max((100 * r.value) / max, 0.5)}%` }}
                   />
-                  <div className="absolute -inset-y-1 w-0.5" style={{ left: `${(100 * threshold) / max}%`, background: RED }} />
+                  <div className="absolute -inset-y-1 w-0.5" style={{ left: `${(100 * threshold) / max}%`, background: 'var(--closure)' }} />
                 </div>
                 <span className="w-9 text-right">{formatValue(r.value)}</span>
               </div>
             ))}
           </div>
           <div className="mt-1 text-[11px] text-gray-500">
-            <span className="inline-block w-0.5 h-2.5 align-middle mr-1" style={{ background: RED }} />
+            <span className="inline-block w-0.5 h-2.5 align-middle mr-1" style={{ background: 'var(--closure)' }} />
             {threshold} µg/g
           </div>
         </>

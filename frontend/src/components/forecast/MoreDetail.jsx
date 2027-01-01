@@ -6,7 +6,7 @@ import { bandVsAlertText } from '../../lib/copy'
 import { siteReliability } from '../../lib/risk'
 import { featureLabel } from '../../lib/featureNames'
 
-const GRAY_RAMP = ['#dedede', '#ababab', '#636363', '#1a1a1a']
+const GRAY_RAMP = ['var(--gray-100)', 'var(--gray-300)', 'var(--gray-400)', 'var(--gray-700)']
 const TOP_DRIVERS = 5
 
 function Tile({ title, foot, children }) {

@@ -2,7 +2,6 @@ import React from 'react'
 import Panel from '../ui/Panel'
 import LevelTag from '../ui/LevelTag'
 import More from '../ui/More'
-import { INK } from '../../lib/colors'
 import { formatScore } from '../../lib/format'
 import { levelKey } from '../../lib/risk'
 import {
@@ -90,7 +89,7 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
                     ))}
                   <div
                     className="absolute -top-0.5 w-1 h-3.5 -ml-0.5"
-                    style={{ left: `${100 * Math.min(1, Math.max(0, score))}%`, background: INK }}
+                    style={{ left: `${100 * Math.min(1, Math.max(0, score))}%`, background: 'var(--gray-700)' }}
                   />
                 </div>
                 <p className="text-[11px] text-gray-500 tabular-nums">{levelCutoffsText(config.levels)}</p>

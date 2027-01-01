@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import Panel from '../ui/Panel'
 import Caution from '../ui/Caution'
 import LevelTag from '../ui/LevelTag'
+import SiteTable from '../ui/SiteTable'
 import { getAllSites } from '../../services/datect'
 import { daysBetween, formatAge, formatDate, formatValue } from '../../lib/format'
 import { STALE_DAYS, isStale, levelKey, siteReliability } from '../../lib/risk'
@@ -24,16 +25,16 @@ function LastCell({ forecast }) {
 }
 
 function ForecastCells({ forecast, config }) {
-  if (!forecast) return <td colSpan={2} className={`pr-3 ${muted}`}>No forecast</td>
-  if (forecast.error) return <td colSpan={2} className={`pr-3 ${muted}`}>{forecast.error}</td>
+  if (!forecast) return <td colSpan={2} className={muted}>No forecast</td>
+  if (forecast.error) return <td colSpan={2} className={muted}>{forecast.error}</td>
   const { band } = forecast
   return (
     <>
-      <td className="pr-3 whitespace-nowrap">
+      <td className="whitespace-nowrap">
         {forecast.value == null ? '—' : formatValue(forecast.value)}{' '}
         {band && <span className={muted}>(likely {formatValue(band.lo)}–{formatValue(band.hi)})</span>}
       </td>
-      <td className="pr-3 whitespace-nowrap">
+      <td className="whitespace-nowrap">
         <LevelTag level={levelKey(forecast.alert)} config={config} />
       </td>
     </>
@@ -69,8 +70,8 @@ export default function AllSitesTable({ week, site, ready, config, summary, onSe
   const holdout = summary?.reliability?.holdout
 
   return (
-    <Panel className="p-5">
-      <h2 className="text-base font-semibold">All sites{shown && `, week of ${formatDate(shown.week)}`}</h2>
+    <Panel className="p-3">
+      <h2>All sites{shown && `, week of ${formatDate(shown.week)}`}</h2>
       <p className="text-xs text-gray-500 mt-0.5">North to south. Click a site to see its forecast above.</p>
       {(loading || (!ready && !shown)) && (
         <p className="text-xs text-gray-500 mt-2">
@@ -79,49 +80,22 @@ export default function AllSitesTable({ week, site, ready, config, summary, onSe
       )}
       {error && <Caution>Could not load all sites: {error}</Caution>}
       {shown && (
-        <div className={`overflow-x-auto mt-3 ${loading ? 'opacity-60' : ''}`}>
-          <table className="w-full text-sm tabular-nums">
-            <thead className="text-left text-xs text-gray-500 border-b border-gray-200">
-              <tr>
-                <th className="py-2 pr-3 font-normal">Site</th>
-                <th className="pr-3 font-normal">Last measured (µg/g)</th>
-                <th className="pr-3 font-normal">Forecast (µg/g)</th>
-                <th className="pr-3 font-normal">Rise alert</th>
-              </tr>
-            </thead>
-            <tbody>
-              {config.sites.map((name) => {
-                const f = bySite.get(name)
-                const selected = name === site
-                return (
-                  <tr
-                    key={name}
-                    onClick={() => onSelectSite(name)}
-                    className={`border-b border-gray-100 last:border-0 cursor-pointer hover:bg-gray-50 ${selected ? 'bg-gray-50 font-medium' : ''}`}
-                  >
-                    <td className="py-1.5 pr-3 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onSelectSite(name)
-                        }}
-                        aria-current={selected ? 'true' : undefined}
-                        className="text-left"
-                      >
-                        {name}
-                      </button>
-                      {holdout && siteReliability(holdout.perSite[name]) === 'weak' && (
-                        <span className={`ml-1.5 text-xs font-normal ${muted}`}>less reliable</span>
-                      )}
-                    </td>
-                    <td className="pr-3 whitespace-nowrap"><LastCell forecast={f} /></td>
-                    <ForecastCells forecast={f} config={config} />
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <div className={`mt-2 ${loading ? 'opacity-60' : ''}`}>
+          <SiteTable
+            sites={config.sites}
+            selected={site}
+            onSelect={onSelectSite}
+            heads={[['Last measured (µg/g)'], ['Forecast (µg/g)'], ['Rise alert']]}
+            cells={(name) => (
+              <>
+                <td className="whitespace-nowrap"><LastCell forecast={bySite.get(name)} /></td>
+                <ForecastCells forecast={bySite.get(name)} config={config} />
+              </>
+            )}
+            tag={(name) => holdout && siteReliability(holdout.perSite[name]) === 'weak' && (
+              <span className={`ml-1.5 text-xs ${muted}`}>less reliable</span>
+            )}
+          />
         </div>
       )}
       {shown && (

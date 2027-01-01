@@ -24,7 +24,7 @@ function Tick({ cutoff }) {
   return (
     <>
       <div className="absolute top-0 h-2.5 w-px bg-gray-500" style={{ left }} />
-      <span className="absolute top-3 -translate-x-1/2 text-[10px] text-gray-500 whitespace-nowrap" style={{ left }}>
+      <span className="absolute top-3 -translate-x-1/2 text-[11px] text-gray-500 whitespace-nowrap" style={{ left }}>
         {formatScore(cutoff)}
       </span>
     </>
@@ -52,9 +52,9 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
   const recent = (recentMeasurements ?? []).slice(-5)
 
   return (
-    <Panel className="p-5">
-      <h2 className="text-sm font-semibold text-gray-900">Any sign of a sudden rise?</h2>
-      <div className="mt-2 text-3xl font-semibold">
+    <Panel className="p-3">
+      <h2>Any sign of a sudden rise?</h2>
+      <div className="mt-2 text-xl font-bold">
         <LevelTag level={level} config={config} />
       </div>
       <p className="mt-1 text-sm text-gray-700">{alertPlain(level, threshold)}</p>
@@ -78,7 +78,7 @@ export default function SpikeRiskCard({ forecast, summary, config }) {
             {score != null && (
               <div>
                 <div className="tabular-nums">
-                  <span className="text-xl font-semibold">{formatScore(score)}</span>{' '}
+                  <span className="text-xl font-bold">{formatScore(score)}</span>{' '}
                   <span className="text-gray-600">{scoreCaption(threshold)}</span>
                 </div>
                 <div className="relative mt-3 mb-5 h-4">

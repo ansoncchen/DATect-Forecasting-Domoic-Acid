@@ -176,7 +176,7 @@ describe('buildGroundTraces', () => {
 
   it('labels the threshold line from config', () => {
     const { layout } = buildGroundTraces([], fc, cfg, { range: 'all' })
-    expect(layout.annotations[0].text).toBe('20 µg/g')
+    expect(layout.annotations[0].text).toBe('closure, 20')
     expect(layout.shapes[0].y0).toBe(20)
   })
 })

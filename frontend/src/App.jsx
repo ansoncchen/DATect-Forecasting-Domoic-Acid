@@ -38,7 +38,7 @@ function App() {
     <ConfigProvider>
       <div className="min-h-screen bg-gray-50 text-gray-900">
         <Navigation />
-        <main className="max-w-6xl mx-auto px-4 py-5 space-y-5">
+        <main className="max-w-[82rem] mx-auto px-3 py-3 space-y-4">
           {/* The key clears a crash when the page changes */}
           <ErrorBoundary key={pathname}>
             <Pages />

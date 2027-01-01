@@ -1,4 +1,17 @@
 import { format } from 'date-fns'
+import { INK } from '../lib/colors'
+
+/** What every chart's layout shares. */
+export const PLOT_LAYOUT = {
+  hovermode: 'closest',
+  plot_bgcolor: 'white',
+  paper_bgcolor: 'white',
+  font: { family: '"Noto Sans", "Segoe UI", Tahoma, sans-serif', size: 12, color: INK },
+  hoverlabel: { bgcolor: 'white', bordercolor: '#8c8c8c', font: { color: INK } },
+}
+
+/** Axis lines and grid, drawn like the tables' frames. */
+export const PLOT_AXIS = { linecolor: '#333333', tickcolor: '#333333', gridcolor: '#e6e6e6', zeroline: false }
 
 /** The forecast charts' toolbar. */
 export const PLOT_CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'] }

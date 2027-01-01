@@ -8,9 +8,9 @@ const NOTES = { recent: 'newest', holdout: 'held out', validation: 'used for tun
  *   onWindow: (name: string) => void, onSite: (site: string) => void }} props
  */
 export default function WindowSelector({ config, windowName, site, onWindow, onSite }) {
-  const select = 'px-2 py-1.5 border border-gray-300 rounded text-sm min-w-[14rem] bg-white'
+  const select = 'field min-w-[14rem]'
   return (
-    <Panel className="px-4 py-3">
+    <Panel className="px-3 py-2">
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <label htmlFor="window" className="block text-xs text-gray-500 mb-1">Years</label>

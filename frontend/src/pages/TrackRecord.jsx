@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useConfig } from '../context/ConfigContext'
-import { getLive, getSiteHistory, getTrackRecord } from '../services/datect'
-import { buildGroundTraces } from '../lib/groundTraces'
+import { getLive, getTrackRecord } from '../services/datect'
 import { exportCsv } from '../lib/csv'
 import { jumpDefinition, rangeAtRisesText } from '../lib/copy'
 import { formatPct, formatStat, formatValue } from '../lib/format'
@@ -9,8 +8,7 @@ import Panel from '../components/ui/Panel'
 import More from '../components/ui/More'
 import Caution from '../components/ui/Caution'
 import LiveScore from '../components/LiveScore'
-import Plot from '../utils/Plot'
-import { PLOT_CONFIG } from '../utils/plotConfig'
+import HistoryChart from '../components/HistoryChart'
 import AlertLevelTable from '../components/trackrecord/AlertLevelTable'
 import WindowSelector from '../components/trackrecord/WindowSelector'
 import PerSiteTable, { RangeHeld } from '../components/trackrecord/PerSiteTable'
@@ -32,44 +30,9 @@ function BigStat({ label, value, note }) {
   return (
     <div>
       <dt className="text-sm text-gray-700">{label}</dt>
-      <dd className="mt-0.5 text-2xl font-semibold tabular-nums">{value}</dd>
+      <dd className="mt-0.5 text-xl font-bold tabular-nums">{value}</dd>
       {note && <dd className="text-xs text-gray-500 mt-0.5">{note}</dd>}
     </div>
-  )
-}
-
-function SiteHistoryChart({ site, window, config }) {
-  const [history, setHistory] = useState(null) // { site, rows }
-  const [error, setError] = useState(null)
-  const latest = useRef(0)
-
-  useEffect(() => {
-    const id = ++latest.current
-    setError(null)
-    getSiteHistory(site, config.dateRange.min)
-      .then((r) => latest.current === id && setHistory({ site, rows: r }))
-      .catch((e) => latest.current === id && (setHistory(null), setError(e?.message || String(e))))
-  }, [site, config.dateRange.min])
-
-  const built = useMemo(() => {
-    if (!history || history.site !== site) return null
-    const inWindow = history.rows.filter((r) => r.date >= window.start && r.date < window.end)
-    return buildGroundTraces(inWindow, null, config, { range: 'all' })
-  }, [history, site, window, config])
-
-  return (
-    <>
-      <h2 className="text-base font-semibold">Measurements and forecasts, {site}</h2>
-      <p className="text-sm text-gray-600 max-w-3xl mt-0.5">
-        Dots are lab measurements. The blue line is what the model forecast a week before each one, with its likely range
-        shaded; hollow dots fell outside that range.
-      </p>
-      {error && <Caution>{error}</Caution>}
-      {built && (
-        <Plot data={built.traces} layout={built.layout} config={PLOT_CONFIG} useResizeHandler style={{ width: '100%', height: 400 }} />
-      )}
-      {!built && !error && <p className="mt-2 text-sm text-gray-500">Loading</p>}
-    </>
   )
 }
 
@@ -111,9 +74,9 @@ export default function TrackRecord() {
   const rows = useMemo(() => (data ? data.rows.filter((r) => !site || r.site === site) : []), [data, site])
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold text-gray-900">Track record</h1>
+        <h1 className="text-xl font-bold text-gray-900">Track record</h1>
         <p className="text-sm text-gray-700 mt-1 max-w-3xl">
           How good were past forecasts? Each lab measurement here was forecast one week ahead, using only data
           available at the time, and then compared with what the lab found.
@@ -124,9 +87,9 @@ export default function TrackRecord() {
       {error && <Caution>{error}</Caution>}
       {loading && !data && !error && <p className="text-sm text-gray-500">Loading</p>}
       {data && (
-        <div className={`space-y-5 ${loading ? 'opacity-60' : ''}`}>
-          <Panel className="p-5">
-            <h2 className="text-base font-semibold">{site || 'All sites'}, {label}</h2>
+        <div className={`space-y-4 ${loading ? 'opacity-60' : ''}`}>
+          <Panel className="p-3">
+            <h2>{site || 'All sites'}, {label}</h2>
             <p className="text-xs text-gray-500 mt-0.5">
               {scope ? `${scope.n} lab measurements. ` : ''}
               {{
@@ -184,23 +147,30 @@ export default function TrackRecord() {
 
           {scope && (
             <>
-              <Panel className="p-5">
+              <Panel className="p-3">
                 {site ? (
-                  <SiteHistoryChart site={site} window={data.window} config={config} />
+                  <>
+                    <h2>Measurements and forecasts, {site}</h2>
+                    <p className="text-sm text-gray-600 max-w-3xl mt-0.5 mb-2">
+                      Dots are lab measurements. The blue line is what the model forecast a week before each one, with its
+                      likely range shaded; hollow dots fell outside that range.
+                    </p>
+                    <HistoryChart site={site} config={config} since={data.window.start} until={data.window.end} />
+                  </>
                 ) : (
                   <>
-                    <h2 className="text-base font-semibold">Forecast against measurement, all sites</h2>
+                    <h2>Forecast against measurement, all sites</h2>
                     <p className="text-sm text-gray-600 max-w-3xl mt-0.5">
                       Each point is one measurement. A point on the gray line was forecast exactly; points above it were
-                      over-forecast, points below it under-forecast. The dotted red lines mark {config.spikeThreshold} µg/g.
+                      over-forecast, points below it under-forecast. The dashed lines mark {config.spikeThreshold} µg/g.
                     </p>
-                    <PredictedVsActualChart rows={rows} config={config} />
+                    <div className="mt-2 border border-gray-300"><PredictedVsActualChart rows={rows} config={config} /></div>
                   </>
                 )}
               </Panel>
 
-              <Panel className="p-5">
-                <h2 className="text-base font-semibold">What each alert level meant, {site || 'all sites'}</h2>
+              <Panel className="p-3">
+                <h2>What each alert level meant, {site || 'all sites'}</h2>
                 <p className="text-sm text-gray-600 mt-0.5 max-w-3xl">
                   How many weeks at each level were followed by a sudden rise. Weeks already at or above{' '}
                   {config.spikeThreshold} µg/g are left out, because the alert does not apply to them.
@@ -209,8 +179,8 @@ export default function TrackRecord() {
                 <AlertLevelTable reliability={scope} config={config} />
               </Panel>
 
-              <Panel className="p-5">
-                <h2 className="text-base font-semibold">Compared with simpler methods, {site || 'all sites'}</h2>
+              <Panel className="p-3">
+                <h2>Compared with simpler methods, {site || 'all sites'}</h2>
                 <p className="text-sm text-gray-600 mt-0.5 max-w-3xl">
                   The simplest forecast is to repeat the last measurement. A useful model should beat it on the same
                   measurements.
@@ -227,7 +197,7 @@ export default function TrackRecord() {
               type="button"
               disabled={rows.length === 0}
               onClick={() => exportCsv(rows, `datect_track_record_${shownName}_${site ? site.replace(/\s+/g, '_') : 'all'}.csv`)}
-              className="px-3 py-1.5 border border-gray-300 rounded text-sm bg-white hover:bg-gray-50 disabled:opacity-50"
+              className="btn"
             >
               Download CSV
             </button>

@@ -11,26 +11,12 @@ const NAV_ITEMS = [
 
 const Navigation = () => {
   return (
-    <nav className="bg-white border-b border-gray-200">
-      <div className="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-y-1 sm:h-14">
-        <div>
-          <div className="text-lg font-bold text-blue-600 leading-tight">DATect</div>
-          <div className="text-xs text-gray-500">Domoic Acid Forecasting</div>
-        </div>
-        <div className="flex flex-wrap -mx-3 sm:mx-0 sm:gap-4 text-sm">
-          {NAV_ITEMS.map(({ path, label }) => (
-            <NavLink
-              key={path}
-              to={path}
-              end
-              className={({ isActive }) => `px-3 py-1.5 rounded ${
-                isActive ? 'bg-gray-100 text-gray-900 font-medium' : 'text-gray-600 hover:text-gray-900'
-              }`}
-            >
-              {label}
-            </NavLink>
-          ))}
-        </div>
+    <nav className="border-b border-gray-400" style={{ background: '#c4c4c4' }}>
+      <div className="max-w-[82rem] mx-auto px-3 py-1.5 flex flex-wrap items-center gap-1">
+        <span className="font-bold mr-2">DATect</span>
+        {NAV_ITEMS.map(({ path, label }) => (
+          <NavLink key={path} to={path} end className="btn px-2 sm:px-3">{label}</NavLink>
+        ))}
       </div>
     </nav>
   )

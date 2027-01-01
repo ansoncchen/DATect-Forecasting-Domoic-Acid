@@ -22,7 +22,7 @@ export default function CategoryScaleBar({ value, band, config }) {
       <div className="relative h-6">
         <div className="absolute inset-0 flex gap-0.5">
           {categories.map((c) => (
-            <div key={c.label} className="flex-1 bg-gray-100" />
+            <div key={c.label} className="flex-1 bg-white border border-gray-200" />
           ))}
         </div>
         {band && (
@@ -31,27 +31,27 @@ export default function CategoryScaleBar({ value, band, config }) {
             style={{
               left: `${lo}%`,
               width: `${Math.max(hi - lo, 0.8)}%`,
-              background: 'rgba(37,99,235,.18)',
-              borderColor: 'rgba(37,99,235,.6)',
+              background: 'rgba(0,114,178,.2)',
+              borderColor: '#4f86ad',
             }}
           />
         )}
         <div className="absolute top-0 bottom-0 w-0.5 -ml-px" style={{ left: `${p}%`, background: BLUE }} />
-        <div className="absolute -top-1 -bottom-1 w-px" style={{ left: `${line}%`, background: RED }} />
+        <div className="absolute -top-1 -bottom-1 w-0.5 -ml-px" style={{ left: `${line}%`, background: RED }} />
       </div>
-      <div className="relative h-4 mt-0.5 text-[10px] text-gray-500 tabular-nums">
+      <div className="relative h-4 mt-0.5 text-[11px] text-gray-500 tabular-nums">
         {categories.map((c, i) => (
           <span
             key={c.label}
             className="absolute -translate-x-1/2"
-            style={{ left: `${i * width}%`, ...(c.lo === spikeThreshold ? { color: RED } : {}) }}
+            style={{ left: `${i * width}%` }}
           >
             {c.lo}
           </span>
         ))}
         <span className="absolute right-0">{categories[lastIdx].lo * 2}+</span>
       </div>
-      <div className="grid text-[10px] text-gray-500 text-center" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}>
+      <div className="grid text-[11px] text-gray-500 text-center" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}>
         {categories.map((c) => (
           <span key={c.label}>{c.label}</span>
         ))}

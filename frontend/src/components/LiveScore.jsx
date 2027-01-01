@@ -6,8 +6,8 @@ import { formatDate } from '../lib/format'
 /** The live forecasts' record: only forecasts saved before the lab result was public count. */
 export default function LiveScore({ score, config }) {
   return (
-    <Panel className="p-5">
-      <h2 className="text-base font-semibold">How the live forecasts are doing</h2>
+    <Panel className="p-3">
+      <h2>How the live forecasts are doing</h2>
       <div className="mt-2 text-sm text-gray-700 space-y-1">
         {liveScoreText(score, config.spikeThreshold).map((line) => <p key={line}>{line}</p>)}
       </div>

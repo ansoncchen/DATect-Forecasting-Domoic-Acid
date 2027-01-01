@@ -1,4 +1,5 @@
 import { parseISO, subMonths, subYears, addDays, format as fmtDate } from 'date-fns'
+import { PLOT_AXIS, PLOT_LAYOUT } from '../utils/plotConfig'
 import { BLUE, INK, LEVEL_COLORS, RED } from './colors'
 import { daysBetween, formatDate, formatPct, formatScore, formatValue } from './format'
 
@@ -7,8 +8,8 @@ const END_PAD_DAYS = 12
 const MONTHS_BACK = { '6m': 6 }
 const YEARS_BACK = { '1y': 1, '2y': 2 }
 
-const BAND_FILL = 'rgba(37,99,235,0.12)'
-const LONE_BAR = 'rgba(37,99,235,0.35)'
+const BAND_FILL = 'rgba(0,114,178,0.17)'
+const BAND_EDGE = '#4f86ad'
 
 const iso = (d) => fmtDate(d, 'yyyy-MM-dd')
 
@@ -86,6 +87,7 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
     mode: 'markers',
     name,
     marker,
+    cliponaxis: false,
     text: list.map(tip),
     hovertemplate: '%{text}<extra></extra>',
   })
@@ -97,7 +99,7 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
       x: joinPaths(polygons.map((seg) => [...pick(seg, 'date'), ...reversed(pick(seg, 'date'))])),
       y: joinPaths(polygons.map((seg) => [...pick(seg, 'hi'), ...reversed(pick(seg, 'lo'))])),
       mode: 'lines',
-      line: { width: 0 },
+      line: { color: BAND_EDGE, width: 0.75 },
       fill: 'toself',
       fillcolor: BAND_FILL,
       name: `Likely range (${formatPct(config.bandLevel)})`,
@@ -129,7 +131,7 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
         symmetric: false,
         array: lone.map((r) => r.hi - r.predicted),
         arrayminus: lone.map((r) => r.predicted - r.lo),
-        color: LONE_BAR,
+        color: BAND_EDGE,
         thickness: 2,
         width: 0,
       },
@@ -140,13 +142,14 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
 
   if (forecast && forecast.value != null) {
     const band = forecast.band
+    const name = forecast.label ?? 'Chosen week'
     const chosen = {
       x: [forecast.date],
       y: [forecast.value],
       mode: 'markers',
-      name: 'Chosen week',
+      name,
       marker: { color: BLUE, size: 9, symbol: 'diamond' },
-      hovertemplate: `Chosen week (${formatDate(forecast.date)})<br>Forecast ${formatValue(forecast.value)}${
+      hovertemplate: `${name} (${formatDate(forecast.date)})<br>Forecast ${formatValue(forecast.value)}${
         band ? ` [${formatValue(band.lo)}–${formatValue(band.hi)}]` : ''
       }<extra></extra>`,
     }
@@ -173,7 +176,7 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
       yaxis: 'y2',
       mode: 'markers',
       name: level.name,
-      marker: { color, symbol: 'line-ns', size: 10, line: { color, width: 1.5 } },
+      marker: { color, symbol: 'square', size: 8, line: { color: '#555555', width: 1 } },
       text: flagged.map(tip),
       hovertemplate: '%{text}<extra></extra>',
     })
@@ -193,24 +196,20 @@ export function buildGroundTraces(rows, forecast, config, { range, showAfter = f
   const xEndBase = forecast && !showAfter ? forecast.date : [forecast?.date, last].filter(Boolean).sort().pop()
   const xRange = xEndBase ? [first ?? xEndBase, iso(addDays(parseISO(xEndBase), END_PAD_DAYS))] : undefined
 
-  const shapes = [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: threshold, y1: threshold, line: { color: RED, width: 1, dash: 'dot' } }]
+  const shapes = [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: threshold, y1: threshold, line: { color: RED, width: 1.5, dash: 'dash' } }]
   if (forecast?.anchorDate && showAfter) {
-    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: forecast.anchorDate, x1: forecast.anchorDate, y0: 0, y1: 1, line: { color: '#9ca3af', width: 1 } })
+    shapes.push({ type: 'line', xref: 'x', yref: 'paper', x0: forecast.anchorDate, x1: forecast.anchorDate, y0: 0, y1: 1, line: { color: '#8c8c8c', width: 1 } })
   }
 
   const layout = {
     margin: { l: 48, r: 12, t: 6, b: 36 },
-    hovermode: 'closest',
-    plot_bgcolor: 'white',
-    paper_bgcolor: 'white',
-    font: { family: '-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif', size: 11, color: '#4b5563' },
-    hoverlabel: { bgcolor: 'white', bordercolor: '#d1d5db', font: { color: INK } },
-    legend: { orientation: 'h', y: -0.13, x: 0, font: { size: 11 }, traceorder: 'normal' },
-    xaxis: { showgrid: false, linecolor: '#d1d5db', ticks: 'outside', tickcolor: '#d1d5db', ...(xRange ? { range: xRange } : {}) },
-    yaxis: { domain: [0.18, 1], title: { text: 'DA (µg/g)', font: { size: 11 } }, gridcolor: '#f3f4f6', zeroline: false, range: [0, ymax], linecolor: '#d1d5db' },
+    ...PLOT_LAYOUT,
+    legend: { orientation: 'h', y: -0.05, x: 0, traceorder: 'normal' },
+    xaxis: { ...PLOT_AXIS, showgrid: false, ticks: 'outside', ...(xRange ? { range: xRange } : {}) },
+    yaxis: { ...PLOT_AXIS, domain: [0.18, 1], title: { text: 'DA (µg/g)' }, range: [0, ymax] },
     yaxis2: { domain: [0, 0.04], range: [0, 1], showticklabels: false, showgrid: false, zeroline: false },
     shapes,
-    annotations: [{ xref: 'paper', x: 1, y: threshold, yanchor: 'bottom', xanchor: 'right', text: `${threshold} µg/g`, showarrow: false, font: { size: 10, color: RED } }],
+    annotations: [{ xref: 'paper', x: 0, y: threshold, yanchor: 'bottom', xanchor: 'left', text: `closure, ${threshold}`, showarrow: false, font: { size: 11 } }],
   }
   return { traces, layout, empty: shown.length === 0 }
 }

@@ -56,26 +56,26 @@ export default function GroundDataChart({ site, week, forecast, config, loading 
   const past = forecast.date < config.latestWeek
 
   return (
-    <Panel className="p-5">
+    <Panel className="p-3">
       <div className="flex flex-wrap items-start gap-3">
         <div>
-          <h2 className="text-base font-semibold">Past measurements and forecasts, {shown ? shown.site : site}</h2>
+          <h2>Past measurements and forecasts, {shown ? shown.site : site}</h2>
           <p className="text-sm text-gray-600 max-w-3xl mt-0.5">
             Dots are lab measurements. The blue line is what the model forecast a week before each one, with its likely
-            range shaded; hollow dots fell outside that range. The red line marks {config.spikeThreshold} µg/g.
+            range shaded; hollow dots fell outside that range. The dashed line marks {config.spikeThreshold} µg/g, where harvests close.
           </p>
           <p className="text-xs text-gray-500 max-w-3xl mt-1">
-            Ticks under the chart mark Watch and Warning weeks. Forecasts before {holdout.start.slice(0, 4)} overlap the years used
+            Squares under the chart mark Watch and Warning weeks. Forecasts before {holdout.start.slice(0, 4)} overlap the years used
             to tune the model; {holdout.label} was held out when the model was chosen, and {recent.label} came after.
           </p>
         </div>
-        <div className="ml-auto flex text-xs border border-gray-300 rounded overflow-hidden divide-x divide-gray-300">
+        <div className="ml-auto flex gap-1">
           {RANGES.map(([k, label]) => (
             <button
               key={k}
               type="button"
               aria-pressed={k === range}
-              className={`px-2 py-1 ${k === range ? 'bg-gray-100 text-gray-900' : 'text-gray-600 hover:bg-gray-50'}`}
+              className="btn"
               onClick={() => setRange(k)}
             >
               {label}
@@ -92,7 +92,7 @@ export default function GroundDataChart({ site, week, forecast, config, loading 
       {error && <Caution>{error}</Caution>}
       {built?.empty && <p className="mt-2 text-sm text-gray-500">{noRowsNote(history.rows, forecast, config.dateRange.min)}</p>}
       {shown && (
-        <div className={`mt-2 ${loading || stale ? 'opacity-60' : ''}`}>
+        <div className={`mt-2 border border-gray-300 ${loading || stale ? 'opacity-60' : ''}`}>
           <Plot
             data={shown.traces}
             layout={shown.layout}
